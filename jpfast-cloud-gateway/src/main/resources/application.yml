@@ -1,0 +1,51 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: jpfast-gateway
+  threads:
+    virtual:
+      enabled: true
+  cloud:
+    nacos:
+      discovery:
+        server-addr: ${NACOS_ADDR:127.0.0.1:8848}
+        namespace: ${NACOS_NAMESPACE:}
+      config:
+        server-addr: ${NACOS_ADDR:127.0.0.1:8848}
+        namespace: ${NACOS_NAMESPACE:}
+        file-extension: yml
+        shared-configs:
+          - data-id: jpfast-common.yml
+            group: DEFAULT_GROUP
+            refresh: true
+    gateway:
+      server:
+        webmvc:
+          routes:
+            - id: system-service
+              uri: lb://jpfast-system-service
+              predicates:
+                - Path=/api/system/**
+              filters:
+                - StripPrefix=1
+            - id: auth-service
+              uri: lb://jpfast-system-service
+              predicates:
+                - Path=/api/auth/**
+              filters:
+                - StripPrefix=1
+
+sa-token:
+  token-name: token
+  timeout: 86400
+  is-concurrent: true
+  is-share: true
+  token-style: uuid
+  is-log: false
+
+logging:
+  level:
+    io.github.jpfast: debug
+    org.springframework.cloud.gateway: info
