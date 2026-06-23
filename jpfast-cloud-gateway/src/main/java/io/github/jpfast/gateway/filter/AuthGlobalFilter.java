@@ -1,6 +1,7 @@
 package io.github.jpfast.gateway.filter;
 
 import cn.dev33.satoken.stp.StpUtil;
+import io.github.jpfast.gateway.handler.GatewayExceptionHandler;
 import jakarta.servlet.Filter;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -11,7 +12,9 @@ import jakarta.servlet.http.HttpServletRequestWrapper;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
+import org.springframework.util.AntPathMatcher;
 
 import java.io.IOException;
 import java.util.Collections;
@@ -20,6 +23,16 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+/**
+ * 网关鉴权过滤器。
+ * <p>
+ * 职责：
+ * <ul>
+ *   <li>验证 Sa-Token 有效性（白名单路径跳过）</li>
+ *   <li>将 X-User-Id 注入请求 Header 传递给下游</li>
+ *   <li>鉴权失败返回标准 JSON 错误响应</li>
+ * </ul>
+ */
 @Component
 @Order(Ordered.HIGHEST_PRECEDENCE + 100)
 public class AuthGlobalFilter implements Filter {
@@ -29,10 +42,12 @@ public class AuthGlobalFilter implements Filter {
             "/auth/captcha",
             "/auth/register",
             "/doc.html",
-            "/webjars/",
-            "/v3/api-docs",
-            "/actuator"
+            "/webjars/**",
+            "/v3/api-docs/**",
+            "/actuator/**"
     );
+
+    private final AntPathMatcher pathMatcher = new AntPathMatcher();
 
     @Override
     public void doFilter(ServletRequest request, ServletResponse response, FilterChain chain)
@@ -42,7 +57,7 @@ public class AuthGlobalFilter implements Filter {
         String path = httpRequest.getRequestURI();
 
         for (String excludePath : EXCLUDE_PATHS) {
-            if (path.contains(excludePath)) {
+            if (pathMatcher.match(excludePath, path)) {
                 chain.doFilter(request, response);
                 return;
             }
@@ -50,7 +65,8 @@ public class AuthGlobalFilter implements Filter {
 
         String token = httpRequest.getHeader("token");
         if (token == null || token.isEmpty()) {
-            httpResponse.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+            GatewayExceptionHandler.writeJsonResponse(httpResponse,
+                    HttpStatus.UNAUTHORIZED.value(), "未登录或 Token 未传递");
             return;
         }
 
@@ -58,12 +74,14 @@ public class AuthGlobalFilter implements Filter {
         try {
             loginId = StpUtil.getLoginIdByToken(token);
         } catch (Exception e) {
-            httpResponse.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+            GatewayExceptionHandler.writeJsonResponse(httpResponse,
+                    HttpStatus.UNAUTHORIZED.value(), "Token 无效或已过期");
             return;
         }
 
         if (loginId == null) {
-            httpResponse.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+            GatewayExceptionHandler.writeJsonResponse(httpResponse,
+                    HttpStatus.UNAUTHORIZED.value(), "Token 无效或已过期");
             return;
         }
 

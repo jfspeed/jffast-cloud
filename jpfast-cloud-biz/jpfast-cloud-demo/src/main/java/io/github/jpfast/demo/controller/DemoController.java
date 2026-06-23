@@ -1,10 +1,10 @@
 package io.github.jpfast.demo.controller;
 
-import io.github.jpfast.common.base.BaseController;
-import io.github.jpfast.common.domain.R;
-import io.github.jpfast.common.util.page.PageReq;
-import io.github.jpfast.common.util.page.PageRes;
-import io.github.jpfast.common.util.page.PageUtil;
+import io.github.jpfast.common.data.base.BaseController;
+import io.github.jpfast.common.web.domain.dto.R;
+import io.github.jpfast.common.core.util.page.PageReq;
+import io.github.jpfast.common.core.util.page.PageRes;
+import io.github.jpfast.common.data.util.page.PageUtil;
 import io.github.jpfast.log.annotation.SLog;
 import io.github.jpfast.security.annotation.RateLimit;
 import io.github.jpfast.demo.entity.DemoEntity;

@@ -1,6 +1,6 @@
 package io.github.jpfast.demo.entity;
 
-import io.github.jpfast.common.base.BaseEntity;
+import io.github.jpfast.common.data.base.BaseEntity;
 import com.baomidou.mybatisplus.annotation.TableName;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;

@@ -20,6 +20,7 @@
 
     <modules>
         <module>jpfast-cloud-common</module>
+        <module>jpfast-cloud-feign</module>
         <module>jpfast-cloud-gateway</module>
         <module>jpfast-cloud-biz</module>
     </modules>
@@ -49,6 +50,11 @@
             <dependency>
                 <groupId>io.github.jpfast</groupId>
                 <artifactId>jpfast-cloud-common</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>io.github.jpfast</groupId>
+                <artifactId>jpfast-cloud-feign</artifactId>
                 <version>${project.version}</version>
             </dependency>
         </dependencies>
