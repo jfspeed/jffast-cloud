@@ -1,0 +1,255 @@
+package io.github.jpfast.system.controller;
+
+
+import cn.dev33.satoken.annotation.SaCheckPermission;
+import cn.hutool.core.convert.Convert;
+import cn.hutool.core.util.StrUtil;
+import io.github.jpfast.common.security.util.RSAUtil;
+import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
+import io.github.jpfast.system.domain.dto.SysPasswordRequest;
+import io.github.jpfast.common.core.base.BaseConstant;
+import io.github.jpfast.redis.util.RedisUtil;
+import io.github.jpfast.common.data.base.BaseController;
+import io.github.jpfast.common.security.util.LoginUtil;
+import io.github.jpfast.common.core.util.page.PageReq;
+import io.github.jpfast.system.entity.SysUser;
+import io.github.jpfast.file.service.FileStorageService;
+import io.github.jpfast.system.service.SysSafeService;
+import io.github.jpfast.system.service.SysUserService;
+import io.github.jpfast.log.annotation.SLog;
+import io.github.jpfast.security.annotation.DistributedLock;
+import io.github.jpfast.security.annotation.Idempotent;
+import io.github.jpfast.security.annotation.RateLimit;
+import io.github.jpfast.common.security.util.EncryptionUtil;
+import io.github.jpfast.common.web.domain.dto.R;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import org.springdoc.core.annotations.ParameterObject;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.validation.annotation.Validated;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
+
+import jakarta.annotation.Resource;
+import java.io.IOException;
+import java.security.NoSuchAlgorithmException;
+import java.security.spec.InvalidKeySpecException;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
+
+@RestController
+@RequestMapping("/sys/user")
+@Tag(name = "用户管理")
+public class SysUserController extends BaseController<SysUserService,SysUser> {
+
+    @Resource
+    private SysSafeService sysSafeService;
+    @Resource
+    private FileStorageService fileStorageService;
+
+    @GetMapping("/getLoginUser")
+    @Operation(summary = "获取当前登录用户信息")
+    public R getLoginUserInfo() {
+        Map<String,Object> map = new HashMap<>();
+        SysUser user = (SysUser) LoginUtil.getLoginSysUser();
+        if ("1".equals(user.getIsBusinessUser())) {
+            map.put("user",user);
+            map.put("permissions", LoginUtil.getPermList(Convert.toList(Long.class,user.getRoleId())));
+        } else {
+            if (user.getUpdatePwdTime() == null){
+                SysUser byId = service.getById(user.getId());
+                user.setUpdatePwdTime(byId.getUpdatePwdTime());
+            }
+            sysSafeService.getPwdCycle(map,user.getUpdatePwdTime());
+            map.put("user",user);
+            List<Long> roleIdList = user.getRoleList() == null ? new ArrayList<>() : user.getRoleList().stream().map(t->t.getId()).collect(Collectors.toList());
+            map.put("permissions", LoginUtil.getPermList(roleIdList));
+        }
+        return R.success(map);
+    }
+
+    @GetMapping("/page")
+    @SaCheckPermission(orRole = BaseConstant.ROLE_SUPER_ADMIN, value = "system:user:view")
+    @Operation(summary = "用户列表")
+    public R list(@RequestParam Map<String,Object> map, @ParameterObject PageReq pageReq) {
+        pageReq.setQueryBean(map);
+        return R.success(service.page(pageReq));
+    }
+
+    @GetMapping("/all")
+    @Operation(summary = "获取全部用户")
+    public R<List<SysUser>> all() {
+        List<SysUser> users = service.list();
+        users.forEach(user -> {
+            user.setPassword(null);
+            user.setSalt(null);
+        });
+        return R.success(users);
+    }
+
+    @GetMapping("/detail/{id}")
+    @Operation(summary = "根据id获取用户")
+    public R<SysUser> getById(@PathVariable("id")Long id) {
+        SysUser user = service.getUser(id, null, null);
+        if (user != null) {
+            user.setPassword(null);
+            user.setSalt(null);
+        }
+        return R.success(user);
+    }
+
+    @SLog(title = "新增用户")
+    @PostMapping("/create")
+    @SaCheckPermission(orRole = BaseConstant.ROLE_SUPER_ADMIN, value = "system:user:add")
+    @RateLimit(value = "default")
+    @Idempotent(expire = 5, message = "请勿重复提交新增用户请求")
+    @Operation(summary = "新增用户")
+    public R insert(@RequestBody SysUser user) throws NoSuchAlgorithmException, InvalidKeySpecException {
+        if (service.checkUserNameAndPhone(user.getUserName(),user.getPhone(), user.getId())) {
+            return R.error("用户名或手机号码已存在");
+        }
+        String password = RSAUtil.decryptPwd(user.getPassword());
+        password = EncryptionUtil.getEncryptPassowrd(password);
+        user.setPassword(password);
+        service.saveUser(user);
+        return R.success();
+    }
+
+    @SLog(title = "修改用户")
+    @PutMapping("/update")
+    @SaCheckPermission(orRole = BaseConstant.ROLE_SUPER_ADMIN, value = "system:user:update")
+    @DistributedLock(key = "'user:' + #user.id", expireTime = 10000)
+    @Operation(summary = "修改用户")
+    public R update(@RequestBody @Validated SysUser user) {
+        if (service.checkUserNameAndPhone(user.getUserName(),user.getPhone(), user.getId())) {
+            return R.error("用户名或手机号码已存在");
+        }
+        service.saveUser(user);
+        if (user.getId().equals(loginId())){
+            SysUser userById = service.getUser(user.getId(),null,null);
+            service.setDataScope(userById);
+            LoginUtil.updateUser(userById);
+        }
+        return R.success();
+    }
+
+    @SLog(title = "删除用户")
+    @DeleteMapping("/{id}")
+    @SaCheckPermission(orRole = BaseConstant.ROLE_SUPER_ADMIN, value = "system:user:delete")
+    @Operation(summary = "删除用户")
+    public R delete(@PathVariable("id") Long id) {
+        SysUser user = service.getById(id);
+        if (user != null && BaseConstant.SUPER_ADMIN.equals(user.getUserName())) {
+            return R.error("admin用户禁止删除");
+        }
+        service.removeById(id);
+        return R.success();
+    }
+
+    @SLog(title = "修改密码")
+    @PostMapping("/updatePassword")
+    @Operation(summary = "修改密码")
+    public R updatePassword(@RequestBody @Validated SysPasswordRequest passwordDto) throws InvalidKeySpecException, NoSuchAlgorithmException {
+        String oldPassword = RSAUtil.decryptPwd(passwordDto.getOldPassword());
+        String newPassword = RSAUtil.decryptPwd(passwordDto.getNewPassword());
+        if (StrUtil.isEmpty(oldPassword) || StrUtil.isEmpty(newPassword)){
+            return R.error("数据解密失败");
+        }
+        if (BaseConstant.initPassword.equals(newPassword)){
+            return R.error("新密码不可与初始密码相同");
+        }
+        if (!validatePasswordStrength(newPassword)) {
+            return R.error("密码强度不足：需8-20位，包含大小写字母、数字和特殊字符");
+        }
+        SysUser user = service.getById(passwordDto.getUserId());
+        if (user == null) {
+            return R.error("用户不存在");
+        }
+        boolean authenticate = EncryptionUtil.verifyPassword(oldPassword, user.getPassword());
+        if (!authenticate){
+            return R.error("旧密码错误");
+        }
+        String password = EncryptionUtil.getEncryptPassowrd(newPassword);
+        UpdateWrapper<SysUser> updateWrapper = new UpdateWrapper<>();
+        updateWrapper.set("password", password);
+        updateWrapper.set("update_pwd_time", LocalDateTime.now());
+        updateWrapper.eq("id",user.getId());
+        service.update(updateWrapper);
+        return R.success();
+    }
+
+    @SLog(title = "重置密码")
+    @SaCheckPermission(orRole = BaseConstant.ROLE_SUPER_ADMIN, value = "system:user:resetPassword")
+    @PostMapping("/resetPassword")
+    @Operation(summary = "重置密码")
+    public R resetPassword(@RequestBody @Validated SysPasswordRequest passwordDto) throws InvalidKeySpecException, NoSuchAlgorithmException {
+        SysUser user = service.getById(passwordDto.getUserId());
+        if (user == null){
+            return R.error("用户不存在");
+        }
+        String password = EncryptionUtil.getEncryptPassowrd(BaseConstant.initPassword);
+        UpdateWrapper<SysUser> updateWrapper = new UpdateWrapper<>();
+        updateWrapper.set("password", password);
+        updateWrapper.set("update_pwd_time", LocalDateTime.now());
+        updateWrapper.eq("id",user.getId());
+        service.update(updateWrapper);
+        return R.success();
+    }
+
+    @SLog(title = "解锁账号")
+    @SaCheckPermission(orRole = BaseConstant.ROLE_SUPER_ADMIN, value = "system:user:unlock")
+    @PostMapping("/unlock")
+    @Operation(summary = "解锁账号（清除登录失败计数）")
+    public R unlock(@RequestParam Long userId) {
+        SysUser user = service.getById(userId);
+        if (user == null) {
+            return R.error("用户不存在");
+        }
+        RedisUtil.del(BaseConstant.CACHE_ERROR_COUNT + user.getUserName());
+        return R.success("账号解锁成功");
+    }
+
+    /**
+     * 密码强度校验：8-20位，包含大小写字母、数字和特殊字符
+     */
+    private boolean validatePasswordStrength(String password) {
+        if (password == null || password.length() < 8 || password.length() > 20) {
+            return false;
+        }
+        boolean hasUpper = false, hasLower = false, hasDigit = false, hasSpecial = false;
+        for (char c : password.toCharArray()) {
+            if (Character.isUpperCase(c)) hasUpper = true;
+            else if (Character.isLowerCase(c)) hasLower = true;
+            else if (Character.isDigit(c)) hasDigit = true;
+            else hasSpecial = true;
+        }
+        return hasUpper && hasLower && hasDigit && hasSpecial;
+    }
+
+    @SLog(title = "上传文件")
+    @PostMapping("/upload")
+    @Operation(summary = "上传文件")
+    public R upload(@RequestParam MultipartFile file) throws IOException {
+        String fileName = file.getOriginalFilename();
+        String imgUrl = fileStorageService.uploadFile("bi-single", fileName, file);
+        return R.success(imgUrl);
+    }
+
+    @SLog(title = "上传头像")
+    @PostMapping("/uploadHead")
+    @Operation(summary = "上传头像")
+    public R uploadHead(@RequestParam MultipartFile file) throws IOException {
+        String fileName = file.getOriginalFilename();
+        String imgUrl = fileStorageService.uploadImgFile("insurance-validation", fileName, file);
+        UpdateWrapper<SysUser> updateWrapper = new UpdateWrapper<>();
+        updateWrapper.set("picture",imgUrl);
+        updateWrapper.eq("id", loginId());
+        service.update(updateWrapper);
+        return R.success(imgUrl);
+    }
+
+}

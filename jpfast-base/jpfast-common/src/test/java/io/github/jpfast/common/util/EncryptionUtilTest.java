@@ -1,0 +1,90 @@
+package io.github.jpfast.common.util;
+
+import io.github.jpfast.common.security.util.EncryptionUtil;
+import io.github.jpfast.common.core.exception.BusinessException;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Nested;
+import org.junit.jupiter.api.Test;
+
+import java.util.HashMap;
+import java.util.Map;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+class EncryptionUtilTest {
+
+    @Nested
+    @DisplayName("密码加密与验证")
+    class Password {
+
+        @Test
+        @DisplayName("加密后的密码应能通过验证")
+        void shouldVerifyEncryptedPassword() {
+            String raw = "A@123456";
+            String encrypted = EncryptionUtil.getEncryptPassowrd(raw);
+
+            assertNotNull(encrypted);
+            assertTrue(EncryptionUtil.verifyPassword(raw, encrypted));
+        }
+
+        @Test
+        @DisplayName("错误密码不应通过验证")
+        void shouldRejectWrongPassword() {
+            String encrypted = EncryptionUtil.getEncryptPassowrd("A@123456");
+            assertFalse(EncryptionUtil.verifyPassword("wrong", encrypted));
+        }
+    }
+
+    @Nested
+    @DisplayName("generateRandom")
+    class GenerateRandom {
+
+        @Test
+        @DisplayName("应生成指定长度的随机字符串")
+        void shouldGenerateCorrectLength() {
+            String random = EncryptionUtil.generateRandom(10, false);
+            assertEquals(10, random.length());
+        }
+
+        @Test
+        @DisplayName("纯数字模式应只包含数字")
+        void shouldGenerateOnlyNumbers() {
+            String random = EncryptionUtil.generateRandom(20, true);
+            assertTrue(random.matches("\\d+"));
+        }
+    }
+
+    @Nested
+    @DisplayName("API 签名")
+    class ApiSignature {
+
+        @Test
+        @DisplayName("生成的签名应能通过验证")
+        void shouldVerifyGeneratedSignature() {
+            String secretKey = "testKey";
+            Map<String, String> params = new HashMap<>();
+            params.put("productCode", "test");
+            params.put("timestamp", String.valueOf(System.currentTimeMillis()));
+
+            Map<String, String> signed = EncryptionUtil.generateAndAddApiSecret(secretKey, params);
+            assertNotNull(signed.get("sign"));
+
+            assertDoesNotThrow(() -> EncryptionUtil.verifyFromApiParams(secretKey, signed));
+        }
+
+        @Test
+        @DisplayName("篡改参数后签名验证应失败")
+        void shouldFailOnTamperedParams() {
+            String secretKey = "testKey";
+            Map<String, String> params = new HashMap<>();
+            params.put("productCode", "test");
+            params.put("timestamp", String.valueOf(System.currentTimeMillis()));
+
+            Map<String, String> signed = EncryptionUtil.generateAndAddApiSecret(secretKey, params);
+            signed.put("productCode", "tampered");
+
+            assertThrows(BusinessException.class,
+                    () -> EncryptionUtil.verifyFromApiParams(secretKey, signed));
+        }
+    }
+}

@@ -1,0 +1,156 @@
+package io.github.jpfast.system.controller;
+
+
+import cn.dev33.satoken.annotation.SaCheckPermission;
+import io.github.jpfast.common.core.util.generator.IdUtils;
+import cn.hutool.extra.pinyin.PinyinUtil;
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import io.github.jpfast.system.domain.dto.SysDictQueryRequest;
+import io.github.jpfast.log.annotation.SLog;
+import io.github.jpfast.security.annotation.DistributedLock;
+import io.github.jpfast.security.annotation.RateLimit;
+import io.github.jpfast.common.core.base.BaseConstant;
+import io.github.jpfast.common.data.base.BaseController;
+import io.github.jpfast.common.web.domain.dto.R;
+import io.github.jpfast.common.core.util.TreeUtil;
+import io.github.jpfast.common.core.util.page.PageReq;
+import io.github.jpfast.system.entity.SysDict;
+import io.github.jpfast.system.service.SysDictService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.*;
+
+@RestController
+@RequestMapping("/sys/dict")
+@Tag(name = "字典管理")
+public class SysDictController extends BaseController<SysDictService,SysDict> {
+
+    @GetMapping("/dictTypeList")
+    @SaCheckPermission(orRole = BaseConstant.ROLE_SUPER_ADMIN, value = "system:dict:view")
+    @Operation(summary = "字典类型树形列表")
+    public R dictTypeList(@RequestParam Map<String,String> map) {
+        List<SysDict> list = service.dictTypeList(map);
+        return R.success(TreeUtil.buildTreeIsRoot(list,BaseConstant.PARENT_ID));
+    }
+
+    @GetMapping("/page")
+    @SaCheckPermission(orRole = BaseConstant.ROLE_SUPER_ADMIN, value = "system:dict:view")
+    @Operation(summary = "字典项列表")
+    public R page(SysDictQueryRequest sysDictQuery) {
+        return R.success(service.page(sysDictQuery));
+    }
+
+    @GetMapping("/detail/{id}")
+    @Operation(summary = "根据id获取信息")
+    public R getById(@PathVariable("id") Long id) {
+        return R.success(service.getById(id));
+    }
+
+    @SLog(title = "生成字典编码")
+    @GetMapping("/createDictCode")
+    @Operation(summary = "生成字典编码")
+    public R createDictCode(String dictName) {
+        String dictCode = PinyinUtil.getFirstLetter(dictName,"").toUpperCase();
+        return R.success(dictCode);
+    }
+
+    @GetMapping("/hasDictByName")
+    @Operation(summary = "判断字典名称是否重复")
+    public R hasDictByName(String dictName, Long id){
+        boolean flag = service.hasDictByNameAndCode(dictName, null,id);
+        Map<String,Object> map = new HashMap<>();
+        map.put("isRepeat",flag);
+        if (flag){
+            dictName = service.createName(dictName);
+            String dictCode = PinyinUtil.getFirstLetter(dictName,"").toUpperCase();
+            map.put("dictName",dictName);
+            map.put("dictCode",dictCode);
+        }
+        return R.success(map);
+    }
+
+    @GetMapping("/hasDictByCode")
+    @Operation(summary = "判断字典代码是否重复")
+    public R hasDictByCode(String dictCode, Long id){
+        boolean flag = service.hasDictByNameAndCode(null, dictCode,id);
+        Map<String,Object> map = new HashMap<>();
+        map.put("isRepeat",flag);
+        if (flag){
+            map.put("dictCode",service.createCode(dictCode));
+        }
+        return R.success(map);
+    }
+
+    @SLog(title = "新增字典")
+    @PostMapping("/create")
+    @SaCheckPermission(orRole = BaseConstant.ROLE_SUPER_ADMIN, value = "system:dict:add")
+    @RateLimit(value = "default")
+    @Operation(summary = "新增字典")
+    public R insert(@RequestBody SysDict dict) {
+        if (service.hasDictByNameAndCode(dict.getName(), null,dict.getId())){
+            String name = service.createName(dict.getName());
+            dict.setName(name);
+        }
+        if (service.hasDictByNameAndCode(null, dict.getCode(), dict.getId())){
+            String code = service.createCode(dict.getCode());
+            dict.setCode(code);
+        }
+        dict.setId(IdUtils.snowflakeShort());
+        service.save(dict);
+        service.clearDictCache(dict.getCode());
+        return R.success();
+    }
+
+    @SLog(title = "修改字典")
+    @PutMapping("/update")
+    @SaCheckPermission(orRole = BaseConstant.ROLE_SUPER_ADMIN, value = "system:dict:update")
+    @DistributedLock(key = "'dict:' + #dict.id", expireTime = 10000)
+    @Operation(summary = "修改")
+    public R update(@RequestBody SysDict dict) {
+        if (service.hasDictByNameAndCode(dict.getName(), null,dict.getId())){
+            String name = service.createName(dict.getName());
+            dict.setName(name);
+        }
+        if (service.hasDictByNameAndCode(null, dict.getCode(), dict.getId())){
+            String code = service.createCode(dict.getCode());
+            dict.setCode(code);
+        }
+        service.updateById(dict);
+        service.clearDictCache(dict.getCode());
+        return R.success();
+    }
+
+    @SLog(title = "删除字典")
+    @DeleteMapping("/{id}")
+    @SaCheckPermission(orRole = BaseConstant.ROLE_SUPER_ADMIN, value = "system:dict:delete")
+    @Operation(summary = "删除")
+    public R delete(@PathVariable("id") Long id) {
+        SysDict byId = service.getById(id);
+        if (byId != null && byId.getIsType()==1){
+            if (service.hasDictByParent(byId.getId())){
+                return R.error("删除失败，该字典类型还存在子项");
+            }
+        }
+        service.removeById(id);
+        if (byId != null) {
+            service.clearDictCache(byId.getCode());
+        }
+        return R.success();
+    }
+
+    @GetMapping("/getByTypeCode")
+    @Operation(summary = "根据字典类型代码查询字典项列表")
+    public R getByTypeCode(String dictCode) {
+        SysDict one = service.getByDictCode(dictCode);
+        if (Objects.nonNull(one)){
+            LambdaQueryWrapper<SysDict> query = new LambdaQueryWrapper<>();
+            query.eq(SysDict::getParentId,one.getId());
+            query.eq(SysDict::getIsType,"2");
+            query.orderByAsc(SysDict::getSort);
+            return R.success(service.list(query));
+        }
+        return R.success();
+    }
+}

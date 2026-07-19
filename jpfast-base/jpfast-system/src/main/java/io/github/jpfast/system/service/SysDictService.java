@@ -1,0 +1,184 @@
+package io.github.jpfast.system.service;
+
+import cn.hutool.core.util.NumberUtil;
+import cn.hutool.core.util.StrUtil;
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import io.github.jpfast.system.domain.dto.SysDictQueryRequest;
+import io.github.jpfast.common.data.base.BaseService;
+import io.github.jpfast.common.core.util.page.PageRes;
+import io.github.jpfast.common.data.util.page.PageUtil;
+import io.github.jpfast.redis.util.RedisUtil;
+import io.github.jpfast.system.entity.SysDict;
+import io.github.jpfast.system.mapper.SysDictMapper;
+import org.springframework.stereotype.Service;
+
+import java.util.List;
+import java.util.Map;
+
+/**
+ * 字典 服务实现*
+ */
+@Service
+public class SysDictService extends BaseService<SysDictMapper, SysDict>{
+
+    private static final String CACHE_DICT_TYPE = "jpfast:dict:type:";
+    private static final long CACHE_DICT_TTL = 3600;
+
+    /**
+     * 字典类型列表
+     */
+    public List<SysDict> dictTypeList(Map<String,String> map){
+        QueryWrapper<SysDict> queryWrapper = new QueryWrapper<>();
+        queryWrapper.eq("is_type",1);
+        if (StrUtil.isNotBlank(map.get("name"))){
+            queryWrapper.like("name",map.get("name"));
+        }
+        queryWrapper.orderByDesc("parent_id,sort");
+        return baseMapper.selectList(queryWrapper);
+    }
+
+    /**
+     * 字典项列*
+     */
+    public PageRes<SysDict> page(SysDictQueryRequest sysDictQuery) {
+
+        LambdaQueryWrapper<SysDict> queryWrapper = new LambdaQueryWrapper<>();
+        queryWrapper.like(StrUtil.isNotBlank(sysDictQuery.getName()),SysDict::getName, sysDictQuery.getName());
+        queryWrapper.like(StrUtil.isNotBlank(sysDictQuery.getCode()),SysDict::getCode, sysDictQuery.getCode());
+        queryWrapper.eq(sysDictQuery.getParentId()!=null,SysDict::getParentId, sysDictQuery.getParentId());
+        queryWrapper.ne(SysDict::getIsType, 1);
+
+        queryWrapper.orderByAsc(SysDict::getParentId,SysDict::getSort);
+        Page<SysDict> page = this.page(sysDictQuery.getPage(), queryWrapper);
+        return PageUtil.resultPageMp(page);
+    }
+
+    private List<SysDict> list(String dictName, String dictCode){
+        QueryWrapper<SysDict> queryWrapper = new QueryWrapper<>();
+        if (StrUtil.isNotBlank(dictName)){
+            queryWrapper.likeRight("name",dictName);
+        }
+        if (StrUtil.isNotBlank(dictCode)){
+            queryWrapper.likeRight("code",dictCode);
+        }
+        queryWrapper.select("name,code");
+        queryWrapper.orderByDesc("create_time");
+        return baseMapper.selectList(queryWrapper);
+    }
+
+    /**
+     * 生成字段名称或字典代*
+     */
+    public String createNameOrCode(String nameOrCode,String create){
+        int strIndex = nameOrCode.lastIndexOf("_");
+        if (strIndex != -1){
+            nameOrCode = nameOrCode.substring(strIndex+1);
+            boolean isInt = NumberUtil.isInteger(nameOrCode);
+            if (isInt){
+                int i = Integer.parseInt(nameOrCode)+1;
+                create = create + "_" + i;
+            }else {
+                create =  create+ "_" + 1;
+            }
+        }else {
+            create =  create+ "_" + 1;
+        }
+        return create;
+    }
+
+    /**
+     * 生成字典名称
+     */
+    public String createName(String dictName){
+        int index = dictName.lastIndexOf("_");
+        if (index != -1){
+            dictName = dictName.substring(0,index);
+        }
+        List<SysDict> list = list(dictName, null);
+        if (!list.isEmpty()) {
+            return createNameOrCode(list.get(0).getName(),dictName);
+        }
+        return dictName;
+    }
+
+    /**
+     * 生成字典代码
+     */
+    public String createCode(String dictCode){
+        int index = dictCode.lastIndexOf("_");
+        if (index != -1){
+            dictCode = dictCode.substring(0,index);
+        }
+        List<SysDict> list = list(null, dictCode);
+        if (!list.isEmpty()) {
+            return createNameOrCode(list.get(0).getCode(),dictCode);
+        }
+        return dictCode;
+    }
+
+    /**
+     * 判断字典名称和编码是否已存在
+     */
+    public boolean hasDictByNameAndCode(String dictName,String dictCode,Long id) {
+        QueryWrapper<SysDict> queryWrapper = new QueryWrapper<>();
+        if (StrUtil.isNotBlank(dictCode)){
+            queryWrapper.eq("code",dictCode);
+        }
+        if (StrUtil.isNotBlank(dictName)){
+            queryWrapper.eq("name",dictName);
+        }
+        queryWrapper.ne(id!=null,"id",id);
+        long count = baseMapper.selectCount(queryWrapper);
+        return count > 0 ? true : false;
+    }
+
+    /**
+     * 判断字典类型是否存在子级
+     */
+    public boolean hasDictByParent(Long id) {
+        QueryWrapper<SysDict> queryWrapper = new QueryWrapper<>();
+        queryWrapper.eq("parent_id",id);
+        long count = baseMapper.selectCount(queryWrapper);
+        return count > 0 ? true : false;
+    }
+
+    /**
+     * 根据字典编码查询字典
+     */
+    public SysDict getByDictCode(String dictCode){
+        QueryWrapper<SysDict> queryWrapper = new QueryWrapper<>();
+        queryWrapper.eq("code",dictCode);
+        return baseMapper.selectOne(queryWrapper);
+    }
+
+    /**
+     * 根据字典类型编码查询字典项列表（带缓存）
+     */
+    @SuppressWarnings("unchecked")
+    public List<SysDict> getListByDictCode(String dictCode){
+        String cacheKey = CACHE_DICT_TYPE + dictCode;
+        Object cached = RedisUtil.get(cacheKey);
+        if (cached != null) {
+            return (List<SysDict>) cached;
+        }
+        SysDict dict = getByDictCode(dictCode);
+        if (dict == null) {
+            return List.of();
+        }
+        QueryWrapper<SysDict> queryWrapper = new QueryWrapper<>();
+        queryWrapper.eq("parent_id",dict.getId());
+        queryWrapper.select("id,name");
+        List<SysDict> list = baseMapper.selectList(queryWrapper);
+        RedisUtil.set(cacheKey, list, CACHE_DICT_TTL);
+        return list;
+    }
+
+    /**
+     * 清除字典缓存
+     */
+    public void clearDictCache(String dictCode) {
+        RedisUtil.del(CACHE_DICT_TYPE + dictCode);
+    }
+}

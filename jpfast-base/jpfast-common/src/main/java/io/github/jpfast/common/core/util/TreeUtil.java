@@ -1,0 +1,100 @@
+package io.github.jpfast.common.core.util;
+
+import io.github.jpfast.common.core.exception.BusinessException;
+import java.lang.reflect.Field;
+import java.util.ArrayList;
+import java.util.Iterator;
+import java.util.List;
+import lombok.extern.slf4j.Slf4j;
+
+@Slf4j
+
+public class TreeUtil {
+    private TreeUtil() {
+    }
+
+    private static <T> Field getField(T t, String fieldName) {
+        Class<?> clazz = t.getClass();
+        while (clazz != null) {
+            try {
+                Field field = clazz.getDeclaredField(fieldName);
+                field.setAccessible(true);
+                return field;
+            } catch (NoSuchFieldException e) {
+                clazz = clazz.getSuperclass();
+            }
+        }
+        throw new BusinessException(-1, "反射异常，NoSuchFieldException");
+    }
+
+    private static <T> Object getFieldValue(T t, String fieldName) {
+        try {
+            Field field = getField(t, fieldName);
+            return field.get(t);
+        } catch (IllegalAccessException var3) {
+            throw new BusinessException(-1, "反射异常，IllegalAccessException");
+        }
+    }
+
+    public static <T> List<T> buildTreeIsRoot(List<T> list, Long parentId) {
+        // 复制列表避免修改原始数据
+        List<T> copyList = new ArrayList<>(list);
+        List<T> root = buildTree(copyList, parentId);
+        getChild(root, copyList);
+        return root;
+    }
+
+    public static <T> List<T> buildTreeNotRoot(List<T> list) {
+        // 复制列表避免修改原始数据
+        List<T> sources = new ArrayList<>(list);
+        List<T> result = new ArrayList();
+        Iterator<T> var3 = sources.iterator();
+
+        while(var3.hasNext()) {
+            T t =  var3.next();
+            Long parentId = (Long)getFieldValue(t, "parentId");
+            List<T> copyList = new ArrayList<>(list);
+            List<T> root = buildTree(copyList, parentId);
+            getChild(root, copyList);
+            result.addAll(root);
+        }
+
+        return result;
+    }
+
+    public static <T> List<T> buildTree(List<T> list, Object pId) {
+        List<T> root = new ArrayList();
+        Iterator<T> it = list.iterator();
+
+        while(it.hasNext()) {
+            T t = it.next();
+            Object parentIdObj = getFieldValue(t, "parentId");
+            if (parentIdObj != null && String.valueOf(parentIdObj).equals(String.valueOf(pId))) {
+                root.add(t);
+                it.remove();
+            }
+        }
+
+        return root;
+    }
+
+    public static <T> void getChild(List<T> root, List<T> list) {
+        try {
+            Iterator<T> var2 = root.iterator();
+
+            while(var2.hasNext()) {
+                T nav = var2.next();
+                Object idObj = getFieldValue(nav, "id");
+                // 复制列表避免递归时修改原始list影响其他节点
+                List<T> copyList = new ArrayList<>(list);
+                List<T> childList = buildTree(copyList, idObj);
+                getChild(childList, copyList);
+                Field child = getField(nav, "children");
+                child.set(nav, childList);
+            }
+        } catch (Exception var7) {
+            log.error("Operation failed", var7);
+        }
+
+    }
+}
