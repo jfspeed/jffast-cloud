@@ -14,3 +14,7 @@ Thumbs.db
 
 *.log
 logs/
+### Editor lock files ###
+.LCK*
+*.LCK*
+*~
