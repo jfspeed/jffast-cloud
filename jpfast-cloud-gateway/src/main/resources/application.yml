@@ -36,6 +36,34 @@ spring:
                 - Path=/api/auth/**
               filters:
                 - StripPrefix=1
+    sentinel:
+      # Sentinel Transport 控制台地址（启动后需在控制台手动接入机器）
+      transport:
+        dashboard: ${SENTINEL_DASHBOARD:127.0.0.1:8858}
+        # 与控制台心跳间隔（毫秒）
+        heartbeat-interval-ms: 10000
+      # 是否提前初始化（避免首次请求才加载）
+      eager: true
+      # URL 级阻塞处理由 io.github.jpfast.gateway.config.SentinelConfig 注册 BlockExceptionHandler Bean
+      datasource:
+        # 网关 URL 级流控规则（WebMVC 模式，resource 为 URL path）
+        flow:
+          nacos:
+            server-addr: ${NACOS_ADDR:127.0.0.1:8848}
+            namespace: ${NACOS_NAMESPACE:}
+            group-id: SENTINEL_GROUP
+            data-id: ${spring.application.name}-flow-rules.json
+            data-type: json
+            rule-type: flow
+        # 熔断降级规则
+        degrade:
+          nacos:
+            server-addr: ${NACOS_ADDR:127.0.0.1:8848}
+            namespace: ${NACOS_NAMESPACE:}
+            group-id: SENTINEL_GROUP
+            data-id: ${spring.application.name}-degrade-rules.json
+            data-type: json
+            rule-type: degrade
 
 sa-token:
   token-name: token

@@ -48,6 +48,19 @@
             <groupId>io.github.jpfast</groupId>
             <artifactId>jpfast-starter-excel</artifactId>
         </dependency>
+        <!-- 数据库驱动：jpfast-starter-mybatis 的驱动依赖为 optional，由应用层显式声明 -->
+        <!-- 切换数据库时改这里：MySQL → PostgreSQL / Oracle / DM / Kingbase -->
+        <!-- 详见文档站 /guide/multi-database.md -->
+        <dependency>
+            <groupId>com.mysql</groupId>
+            <artifactId>mysql-connector-j</artifactId>
+            <scope>runtime</scope>
+        </dependency>
+        <!-- Sentinel 限流熔断：服务层方法级限流（@SentinelResource）+ 规则存 Nacos -->
+        <dependency>
+            <groupId>com.alibaba.cloud</groupId>
+            <artifactId>spring-cloud-starter-alibaba-sentinel</artifactId>
+        </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-web</artifactId>

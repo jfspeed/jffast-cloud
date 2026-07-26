@@ -1,0 +1,72 @@
+version: '3.8'
+
+# SkyWalking 全链路追踪：OAP（后端）+ UI（前端）+ Elasticsearch（存储）
+# 启动：docker compose -f docker/skywalking/docker-compose.yml up -d
+# 访问：http://localhost:8080/skywalking
+#
+# 端口说明：
+#   11800 - OAP gRPC（agent 上报用）
+#   12800 - OAP HTTP（UI 查询用）
+#   8080  - UI Web（与 Gateway 端口冲突时改这里）
+#   9200  - Elasticsearch HTTP
+
+services:
+  elasticsearch:
+    image: elasticsearch:8.11.1
+    container_name: jpfast-skywalking-es
+    environment:
+      - discovery.type=single-node
+      - xpack.security.enabled=false
+      - ES_JAVA_OPTS=-Xms512m -Xmx512m
+      - cluster.name=skywalking-cluster
+    ports:
+      - "9200:9200"
+    volumes:
+      - skywalking-es-data:/usr/share/elasticsearch/data
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:9200/_cluster/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 60s
+    restart: unless-stopped
+
+  oap:
+    image: apache/skywalking-oap-server:9.4.0
+    container_name: jpfast-skywalking-oap
+    depends_on:
+      elasticsearch:
+        condition: service_healthy
+    environment:
+      - SW_STORAGE=elasticsearch
+      - SW_STORAGE_ES_CLUSTER_NODES=elasticsearch:9200
+      - SW_STORAGE_ES_HTTP_PROTOCOL=http
+      - SW_HEALTH_CHECKER=${SW_HEALTH_CHECKER:-default}
+      - JAVA_OPTS=-Xms512m -Xmx512m
+    ports:
+      - "11800:11800"
+      - "12800:12800"
+    healthcheck:
+      test: ["CMD", "/skywalking/bin/swctl", "ch"]
+      interval: 30s
+      timeout: 15s
+      retries: 10
+      start_period: 60s
+    restart: unless-stopped
+
+  ui:
+    image: apache/skywalking-ui:9.4.0
+    container_name: jpfast-skywalking-ui
+    depends_on:
+      oap:
+        condition: service_healthy
+    environment:
+      - SW_OAP_ADDRESS=http://oap:12800
+    ports:
+      # ⚠️ 默认 8080 与 Cloud Gateway 端口冲突
+      # 生产环境建议改为 8088，或通过反向代理转发
+      - "8088:8080"
+    restart: unless-stopped
+
+volumes:
+  skywalking-es-data:

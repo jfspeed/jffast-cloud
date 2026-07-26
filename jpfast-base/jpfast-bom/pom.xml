@@ -70,6 +70,16 @@
             </dependency>
             <dependency>
                 <groupId>io.github.jpfast</groupId>
+                <artifactId>jpfast-starter-flowable</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>io.github.jpfast</groupId>
+                <artifactId>jpfast-flow</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>io.github.jpfast</groupId>
                 <artifactId>jpfast-starter-social</artifactId>
                 <version>${project.version}</version>
             </dependency>
@@ -203,6 +213,32 @@
                 <groupId>org.dom4j</groupId>
                 <artifactId>dom4j</artifactId>
                 <version>2.1.4</version>
+            </dependency>
+
+            <!-- ─── Flowable 工作流引擎 ─── -->
+            <!-- 仅引入 process 引擎（BPMN 2.0），不含 CMMN/DMN/IDM，减小体积 -->
+            <!-- Base 版定位为轻量工作流，复杂能力（动态表单/案例管理）由 Pro 扩展 -->
+            <dependency>
+                <groupId>org.flowable</groupId>
+                <artifactId>flowable-spring-boot-starter-process</artifactId>
+                <version>7.1.0</version>
+            </dependency>
+
+            <!-- ─── 多数据库 JDBC 驱动版本管理 ─── -->
+            <!-- MyBatis-Plus 代码层原生支持多数据库（PaginationInnerInterceptor 自动识别 DbType）， -->
+            <!-- 业务项目按需在 jpfast-starter-mybatis 之外引入对应驱动即可。 -->
+            <!-- MySQL / PostgreSQL / Oracle 驱动版本由 Spring Boot 自带 BOM 管理，此处不再重复声明； -->
+            <!-- DM / Kingbase 驱动 Spring Boot 不管理，由 jpfast-bom 统一管控版本。 -->
+            <!-- 注意：DM / Kingbase 驱动可能不在 Maven Central，需用户从官方获取后 install 到本地仓库或私服。 -->
+            <dependency>
+                <groupId>com.dameng</groupId>
+                <artifactId>DmJdbcDriver18</artifactId>
+                <version>8.1.3.140</version>
+            </dependency>
+            <dependency>
+                <groupId>cn.com.kingbase</groupId>
+                <artifactId>kingbase8</artifactId>
+                <version>8.6.0</version>
             </dependency>
         </dependencies>
     </dependencyManagement>

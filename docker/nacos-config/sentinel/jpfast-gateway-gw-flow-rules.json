@@ -1,0 +1,24 @@
+[
+  {
+    "resource": "system-service",
+    "resourceMode": 0,
+    "grade": 1,
+    "count": 200,
+    "intervalSec": 1,
+    "burst": 0,
+    "controlBehavior": 0,
+    "maxQueueingTimeoutMs": 500,
+    "paramItem": null
+  },
+  {
+    "resource": "auth-service",
+    "resourceMode": 0,
+    "grade": 1,
+    "count": 50,
+    "intervalSec": 1,
+    "burst": 0,
+    "controlBehavior": 0,
+    "maxQueueingTimeoutMs": 500,
+    "paramItem": null
+  }
+]

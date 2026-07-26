@@ -1,0 +1,97 @@
+version: '3.8'
+
+# SkyWalking 全链路追踪编排（基础设施 + 应用 Agent 注入）
+#
+# 用法：与主 docker-compose.yml 合并使用
+#   docker compose -f docker/docker-compose.yml \
+#                  -f docker/docker-compose.skywalking.yml up -d
+#
+# 前置：先下载 agent 到 docker/skywalking/agent 目录
+#   powershell docker/skywalking/download-agent.ps1
+#
+# 启动后访问 SkyWalking UI：http://localhost:8088/skywalking
+
+services:
+  # ─── SkyWalking 基础设施 ────────────────────────────────
+  elasticsearch:
+    image: elasticsearch:8.11.1
+    container_name: jpfast-skywalking-es
+    environment:
+      - discovery.type=single-node
+      - xpack.security.enabled=false
+      - ES_JAVA_OPTS=-Xms512m -Xmx512m
+      - cluster.name=skywalking-cluster
+    ports:
+      - "9200:9200"
+    volumes:
+      - skywalking-es-data:/usr/share/elasticsearch/data
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:9200/_cluster/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 60s
+    restart: unless-stopped
+
+  oap:
+    image: apache/skywalking-oap-server:9.4.0
+    container_name: jpfast-skywalking-oap
+    depends_on:
+      elasticsearch:
+        condition: service_healthy
+    environment:
+      - SW_STORAGE=elasticsearch
+      - SW_STORAGE_ES_CLUSTER_NODES=elasticsearch:9200
+      - SW_STORAGE_ES_HTTP_PROTOCOL=http
+      - JAVA_OPTS=-Xms512m -Xmx512m
+    ports:
+      - "11800:11800"
+      - "12800:12800"
+    healthcheck:
+      test: ["CMD", "/skywalking/bin/swctl", "ch"]
+      interval: 30s
+      timeout: 15s
+      retries: 10
+      start_period: 60s
+    restart: unless-stopped
+
+  ui:
+    image: apache/skywalking-ui:9.4.0
+    container_name: jpfast-skywalking-ui
+    depends_on:
+      oap:
+        condition: service_healthy
+    environment:
+      - SW_OAP_ADDRESS=http://oap:12800
+    ports:
+      # 用 8088 避开 Gateway 的 8080
+      - "8088:8080"
+    restart: unless-stopped
+
+  # ─── 应用 Agent 注入（覆盖主 compose 的同名服务）─────
+  gateway:
+    environment:
+      SW_AGENT_NAME: jpfast-gateway
+      SW_AGENT_COLLECTOR_BACKEND_SERVICES: oap:11800
+      SW_AGENT_TRACE_IGNORE_PATH: "/actuator/**"
+      JAVA_TOOL_OPTIONS: "-javaagent:/skywalking/agent/skywalking-agent.jar"
+    volumes:
+      - ./skywalking/agent:/skywalking/agent:ro
+    depends_on:
+      oap:
+        condition: service_healthy
+
+  system-service:
+    environment:
+      SW_AGENT_NAME: jpfast-system-service
+      SW_AGENT_COLLECTOR_BACKEND_SERVICES: oap:11800
+      SW_AGENT_TRACE_IGNORE_PATH: "/actuator/**"
+      JAVA_TOOL_OPTIONS: "-javaagent:/skywalking/agent/skywalking-agent.jar"
+    volumes:
+      - ./skywalking/agent:/skywalking/agent:ro
+    depends_on:
+      oap:
+        condition: service_healthy
+
+volumes:
+  skywalking-es-data:
