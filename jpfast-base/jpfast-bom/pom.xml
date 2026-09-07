@@ -83,36 +83,6 @@
                 <artifactId>jpfast-starter-social</artifactId>
                 <version>${project.version}</version>
             </dependency>
-            <dependency>
-                <groupId>io.github.jpfast</groupId>
-                <artifactId>jpfast-starter-ai-vision</artifactId>
-                <version>${project.version}</version>
-            </dependency>
-            <dependency>
-                <groupId>io.github.jpfast</groupId>
-                <artifactId>jpfast-starter-ai</artifactId>
-                <version>${project.version}</version>
-            </dependency>
-            <dependency>
-                <groupId>io.github.jpfast</groupId>
-                <artifactId>jpfast-starter-tenant</artifactId>
-                <version>${project.version}</version>
-            </dependency>
-            <dependency>
-                <groupId>io.github.jpfast</groupId>
-                <artifactId>jpfast-starter-data-scope</artifactId>
-                <version>${project.version}</version>
-            </dependency>
-            <dependency>
-                <groupId>io.github.jpfast</groupId>
-                <artifactId>jpfast-pro-demo</artifactId>
-                <version>${project.version}</version>
-            </dependency>
-            <dependency>
-                <groupId>io.github.jpfast</groupId>
-                <artifactId>jpfast-cloud-common</artifactId>
-                <version>${project.version}</version>
-            </dependency>
 
             <dependency>
                 <groupId>com.baomidou</groupId>
