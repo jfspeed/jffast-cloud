@@ -6,6 +6,9 @@ import cn.hutool.core.convert.Convert;
 import cn.hutool.core.util.StrUtil;
 import io.github.jpfast.common.security.util.RSAUtil;
 import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import io.github.jpfast.system.entity.SysLog;
+import io.github.jpfast.system.service.SysLogService;
 import io.github.jpfast.system.domain.dto.SysPasswordRequest;
 import io.github.jpfast.common.core.base.BaseConstant;
 import io.github.jpfast.redis.util.RedisUtil;
@@ -50,6 +53,8 @@ public class SysUserController extends BaseController<SysUserService,SysUser> {
     private SysSafeService sysSafeService;
     @Resource
     private FileStorageService fileStorageService;
+    @Resource
+    private SysLogService sysLogService;
 
     @GetMapping("/getLoginUser")
     @Operation(summary = "获取当前登录用户信息")
@@ -246,10 +251,49 @@ public class SysUserController extends BaseController<SysUserService,SysUser> {
         String fileName = file.getOriginalFilename();
         String imgUrl = fileStorageService.uploadImgFile("insurance-validation", fileName, file);
         UpdateWrapper<SysUser> updateWrapper = new UpdateWrapper<>();
-        updateWrapper.set("picture",imgUrl);
+        updateWrapper.set("avatar",imgUrl);
         updateWrapper.eq("id", loginId());
         service.update(updateWrapper);
         return R.success(imgUrl);
+    }
+
+    /**
+     * 修改个人资料（仅当前登录用户本人）
+     */
+    @SLog(title = "修改个人资料")
+    @PostMapping("/updateProfile")
+    @Operation(summary = "修改个人资料")
+    public R updateProfile(@RequestBody SysUser user) {
+        Long currentId = loginId();
+        if (user.getId() == null || !user.getId().equals(currentId)) {
+            return R.error("只能修改本人资料");
+        }
+        if (StrUtil.isNotBlank(user.getPhone()) && service.checkUserNameAndPhone(null, user.getPhone(), currentId)) {
+            return R.error("手机号码已被占用");
+        }
+        SysUser update = new SysUser();
+        update.setId(currentId);
+        update.setRealName(user.getRealName());
+        update.setNickName(user.getNickName());
+        update.setEmail(user.getEmail());
+        update.setPhone(user.getPhone());
+        update.setAvatar(user.getAvatar());
+        service.updateById(update);
+        SysUser fresh = service.getUser(currentId, null, null);
+        service.setDataScope(fresh);
+        LoginUtil.updateUser(fresh);
+        return R.success(fresh);
+    }
+
+    @Operation(summary = "当前用户登录日志")
+    @GetMapping("/loginLogs")
+    public R loginLogs() {
+        LambdaQueryWrapper<SysLog> query = new LambdaQueryWrapper<>();
+        query.eq(SysLog::getCreateBy, loginId());
+        query.eq(SysLog::getTitle, "用户登录");
+        query.orderByDesc(SysLog::getCreateTime);
+        query.last("limit 20");
+        return R.success(sysLogService.list(query));
     }
 
 }
