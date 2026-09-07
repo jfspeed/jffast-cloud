@@ -1,6 +1,7 @@
 package io.github.jpfast.gateway.filter;
 
 import cn.dev33.satoken.stp.StpUtil;
+import io.github.jpfast.cloud.common.util.SignatureUtil;
 import io.github.jpfast.gateway.handler.GatewayExceptionHandler;
 import jakarta.servlet.Filter;
 import jakarta.servlet.FilterChain;
@@ -12,8 +13,10 @@ import jakarta.servlet.http.HttpServletRequestWrapper;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
+import org.springframework.core.env.Environment;
 import org.springframework.util.AntPathMatcher;
 
 import java.io.IOException;
@@ -29,7 +32,7 @@ import java.util.Map;
  * 职责：
  * <ul>
  *   <li>验证 Sa-Token 有效性（白名单路径跳过）</li>
- *   <li>将 X-User-Id 注入请求 Header 传递给下游</li>
+ *   <li>将 X-User-Id 及对应 X-User-Sign（HmacSHA256 签名）注入请求 Header 传递给下游，供下游验签</li>
  *   <li>鉴权失败返回标准 JSON 错误响应</li>
  * </ul>
  */
@@ -37,17 +40,62 @@ import java.util.Map;
 @Order(Ordered.HIGHEST_PRECEDENCE + 100)
 public class AuthGlobalFilter implements Filter {
 
-    private static final List<String> EXCLUDE_PATHS = List.of(
+    private static final String HEADER_USER_ID = "X-User-Id";
+    private static final String HEADER_USER_SIGN = "X-User-Sign";
+
+    /**
+     * 任何环境都放行的白名单（登录相关）。
+     */
+    private static final List<String> AUTH_EXCLUDE_COMMON = List.of(
             "/auth/login",
             "/auth/captcha",
-            "/auth/register",
+            "/auth/register"
+    );
+
+    /**
+     * 仅开发/测试环境放行的文档与监控端点，生产环境一律要求鉴权，避免信息暴露。
+     */
+    private static final List<String> AUTH_EXCLUDE_DEV_ONLY = List.of(
             "/doc.html",
             "/webjars/**",
             "/v3/api-docs/**",
             "/actuator/**"
     );
 
+    private final String signSecret;
+    private final Environment environment;
     private final AntPathMatcher pathMatcher = new AntPathMatcher();
+
+    public AuthGlobalFilter(@Value("${jpfast.cloud.internal.sign-secret:}") String signSecret,
+                            Environment environment) {
+        this.signSecret = signSecret;
+        this.environment = environment;
+    }
+
+    private boolean isExcluded(String path) {
+        for (String excludePath : AUTH_EXCLUDE_COMMON) {
+            if (pathMatcher.match(excludePath, path)) {
+                return true;
+            }
+        }
+        if (!isProduction()) {
+            for (String excludePath : AUTH_EXCLUDE_DEV_ONLY) {
+                if (pathMatcher.match(excludePath, path)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private boolean isProduction() {
+        for (String profile : environment.getActiveProfiles()) {
+            if ("prod".equals(profile) || "production".equals(profile)) {
+                return true;
+            }
+        }
+        return false;
+    }
 
     @Override
     public void doFilter(ServletRequest request, ServletResponse response, FilterChain chain)
@@ -56,11 +104,9 @@ public class AuthGlobalFilter implements Filter {
         HttpServletResponse httpResponse = (HttpServletResponse) response;
         String path = httpRequest.getRequestURI();
 
-        for (String excludePath : EXCLUDE_PATHS) {
-            if (pathMatcher.match(excludePath, path)) {
-                chain.doFilter(request, response);
-                return;
-            }
+        if (isExcluded(path)) {
+            chain.doFilter(request, response);
+            return;
         }
 
         String token = httpRequest.getHeader("token");
@@ -85,8 +131,11 @@ public class AuthGlobalFilter implements Filter {
             return;
         }
 
+        String userId = loginId.toString();
+        String sign = SignatureUtil.sign(signSecret, userId);
         chain.doFilter(new HeaderWrapper(httpRequest, Map.of(
-                "X-User-Id", loginId.toString()
+                HEADER_USER_ID, userId,
+                HEADER_USER_SIGN, sign
         )), response);
     }
 

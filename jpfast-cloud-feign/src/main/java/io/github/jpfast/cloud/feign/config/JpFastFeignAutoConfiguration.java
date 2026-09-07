@@ -11,7 +11,7 @@ import org.springframework.context.annotation.Bean;
 /**
  * OpenFeign 自动配置。
  * 提供：
- * 1. 用户上下文传递拦截器（X-User-Id / X-User-Name Header）
+ * 1. 用户上下文传递拦截器（X-User-Id / X-User-Sign Header）
  * 2. 统一异常解码器（将下游服务的错误响应转换为 BusinessException）
  */
 @AutoConfiguration

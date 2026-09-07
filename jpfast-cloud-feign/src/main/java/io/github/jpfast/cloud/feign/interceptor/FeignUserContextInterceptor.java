@@ -10,14 +10,14 @@ import org.slf4j.MDC;
  * <p>
  * 传递内容：
  * <ul>
- *   <li>X-User-Id / X-User-Name — 用户身份，下游 UserContextFilter 自动解析</li>
+ *   <li>X-User-Id / X-User-Sign — 用户身份及网关签名，下游 UserContextFilter 验签后自动解析</li>
  *   <li>X-Trace-Id — 链路追踪 ID，下游 TraceIdFilter 自动解析</li>
  * </ul>
  */
 public class FeignUserContextInterceptor implements RequestInterceptor {
 
     private static final String HEADER_USER_ID = "X-User-Id";
-    private static final String HEADER_USER_NAME = "X-User-Name";
+    private static final String HEADER_USER_SIGN = "X-User-Sign";
     private static final String HEADER_TRACE_ID = "X-Trace-Id";
     private static final String MDC_TRACE_ID = "traceId";
 
@@ -28,9 +28,9 @@ public class FeignUserContextInterceptor implements RequestInterceptor {
             template.header(HEADER_USER_ID, String.valueOf(userId));
         }
 
-        String userName = UserContext.getUserName();
-        if (userName != null) {
-            template.header(HEADER_USER_NAME, userName);
+        String userSign = UserContext.getUserSign();
+        if (userSign != null) {
+            template.header(HEADER_USER_SIGN, userSign);
         }
 
         // 传递 TraceId，保持链路完整
