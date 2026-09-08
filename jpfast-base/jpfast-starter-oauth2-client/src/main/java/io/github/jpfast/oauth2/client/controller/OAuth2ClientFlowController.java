@@ -6,6 +6,7 @@ import io.github.jpfast.oauth2.client.domain.OAuth2ClientToken;
 import io.github.jpfast.oauth2.client.service.OAuth2ClientService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.util.StringUtils;
 import org.springframework.web.bind.annotation.*;
 
@@ -16,8 +17,12 @@ import org.springframework.web.bind.annotation.*;
  * 2. 用户在第三方确认授权后回调 GET /oauth2/client/callback/{provider}?code=&state=
  * <p>
  * 令牌换发后会缓存到系统 Redis，之后业务方经 getToken(provider) 复用。
+ * <p>
+ * 加 @ConditionalOnProperty：本类位于 io.github.jpfast 扫描包内，组件扫描会无条件发现它，
+ * 若 Starter 关闭（enabled=false）时不拦截，构造器注入的 OAuth2ClientService Bean 不存在会导致启动失败。
  */
 @RestController
+@ConditionalOnProperty(name = "jpfast.oauth2.client.enabled", havingValue = "true")
 @RequestMapping("/oauth2/client")
 @Tag(name = "OAuth2客户端授权流程")
 public class OAuth2ClientFlowController {

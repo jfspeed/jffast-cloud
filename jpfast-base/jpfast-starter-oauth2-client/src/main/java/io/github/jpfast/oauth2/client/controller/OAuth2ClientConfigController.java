@@ -14,12 +14,17 @@ import io.github.jpfast.oauth2.client.service.OAuth2ClientService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.web.bind.annotation.*;
 
 /**
  * OAuth2 客户端接入配置管理（sys_oauth2_client_config，页面可维护）。
+ * <p>
+ * 加 @ConditionalOnProperty：Starter 关闭时本类不注册（否则构造器注入的 Service Bean
+ * 不存在会导致启动失败），业务方引入依赖但不启用时零影响。
  */
 @RestController
+@ConditionalOnProperty(name = "jpfast.oauth2.client.enabled", havingValue = "true")
 @RequestMapping("/oauth2/client/config")
 @Tag(name = "OAuth2客户端接入配置")
 public class OAuth2ClientConfigController {
@@ -72,7 +77,12 @@ public class OAuth2ClientConfigController {
     @SaCheckPermission(orRole = BaseConstant.ROLE_SUPER_ADMIN, value = "system:oauth2client:update")
     @Operation(summary = "修改接入配置")
     public R update(@RequestBody OAuth2ClientConfig cfg) {
+        // 记录旧 provider：改名场景下旧标识的令牌缓存也要清掉
+        OAuth2ClientConfig old = cfg.getId() != null ? configService.getById(cfg.getId()) : null;
         configService.saveOrUpdate(cfg);
+        if (old != null && old.getProvider() != null && !old.getProvider().equals(cfg.getProvider())) {
+            clientService.evict(old.getProvider());
+        }
         if (cfg.getProvider() != null) {
             clientService.evict(cfg.getProvider());
         }
@@ -84,7 +94,12 @@ public class OAuth2ClientConfigController {
     @SaCheckPermission(orRole = BaseConstant.ROLE_SUPER_ADMIN, value = "system:oauth2client:delete")
     @Operation(summary = "删除接入配置")
     public R delete(@PathVariable("id") Long id) {
+        OAuth2ClientConfig cfg = configService.getById(id);
         configService.removeById(id);
+        // 删除后同步清理该 provider 的令牌缓存，避免 Redis 残留到 TTL 结束
+        if (cfg != null && cfg.getProvider() != null) {
+            clientService.evict(cfg.getProvider());
+        }
         return R.success();
     }
 
