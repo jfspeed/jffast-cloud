@@ -1,0 +1,101 @@
+package io.github.jpfast.oauth2.client.controller;
+
+import cn.dev33.satoken.annotation.SaCheckPermission;
+import io.github.jpfast.common.core.base.BaseConstant;
+import io.github.jpfast.common.core.util.generator.IdUtils;
+import io.github.jpfast.common.web.domain.dto.R;
+import io.github.jpfast.log.annotation.SLog;
+import io.github.jpfast.oauth2.client.domain.OAuth2ClientToken;
+import io.github.jpfast.oauth2.client.domain.dto.OAuth2ClientConfigQueryRequest;
+import io.github.jpfast.oauth2.client.entity.OAuth2ClientConfig;
+import io.github.jpfast.oauth2.client.service.OAuth2ClientConfigService;
+import io.github.jpfast.oauth2.client.service.OAuth2ClientService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import org.springframework.web.bind.annotation.*;
+
+/**
+ * OAuth2 客户端接入配置管理（sys_oauth2_client_config，页面可维护）。
+ */
+@RestController
+@RequestMapping("/oauth2/client/config")
+@Tag(name = "OAuth2客户端接入配置")
+public class OAuth2ClientConfigController {
+
+    private final OAuth2ClientConfigService configService;
+    private final OAuth2ClientService clientService;
+
+    public OAuth2ClientConfigController(OAuth2ClientConfigService configService, OAuth2ClientService clientService) {
+        this.configService = configService;
+        this.clientService = clientService;
+    }
+
+    @GetMapping("/page")
+    @SaCheckPermission(orRole = BaseConstant.ROLE_SUPER_ADMIN, value = "system:oauth2client:view")
+    @Operation(summary = "接入配置分页")
+    public R page(OAuth2ClientConfigQueryRequest req) {
+        return R.success(configService.page(req));
+    }
+
+    @GetMapping("/list")
+    @SaCheckPermission(orRole = BaseConstant.ROLE_SUPER_ADMIN, value = "system:oauth2client:view")
+    @Operation(summary = "接入配置全量列表")
+    public R list() {
+        return R.success(configService.listAll());
+    }
+
+    @GetMapping("/detail/{id}")
+    @SaCheckPermission(orRole = BaseConstant.ROLE_SUPER_ADMIN, value = "system:oauth2client:view")
+    @Operation(summary = "接入配置详情")
+    public R detail(@PathVariable("id") Long id) {
+        return R.success(configService.getById(id));
+    }
+
+    @SLog(title = "新增OAuth2客户端接入配置")
+    @PostMapping("/create")
+    @SaCheckPermission(orRole = BaseConstant.ROLE_SUPER_ADMIN, value = "system:oauth2client:add")
+    @Operation(summary = "新增接入配置")
+    public R create(@RequestBody OAuth2ClientConfig cfg) {
+        cfg.setId(IdUtils.snowflakeShort());
+        configService.saveOrUpdate(cfg);
+        return R.success();
+    }
+
+    @SLog(title = "修改OAuth2客户端接入配置")
+    @PutMapping("/update")
+    @SaCheckPermission(orRole = BaseConstant.ROLE_SUPER_ADMIN, value = "system:oauth2client:update")
+    @Operation(summary = "修改接入配置")
+    public R update(@RequestBody OAuth2ClientConfig cfg) {
+        configService.saveOrUpdate(cfg);
+        if (cfg.getProvider() != null) {
+            clientService.evict(cfg.getProvider());
+        }
+        return R.success();
+    }
+
+    @SLog(title = "删除OAuth2客户端接入配置")
+    @DeleteMapping("/{id}")
+    @SaCheckPermission(orRole = BaseConstant.ROLE_SUPER_ADMIN, value = "system:oauth2client:delete")
+    @Operation(summary = "删除接入配置")
+    public R delete(@PathVariable("id") Long id) {
+        configService.removeById(id);
+        return R.success();
+    }
+
+    @GetMapping("/token/{provider}")
+    @SaCheckPermission(orRole = BaseConstant.ROLE_SUPER_ADMIN, value = "system:oauth2client:token")
+    @Operation(summary = "获取某provider访问令牌")
+    public R token(@PathVariable("provider") String provider) {
+        OAuth2ClientToken token = clientService.getToken(provider);
+        return R.success(token.getAccessToken());
+    }
+
+    @SLog(title = "清除OAuth2客户端令牌缓存")
+    @DeleteMapping("/evict/{provider}")
+    @SaCheckPermission(orRole = BaseConstant.ROLE_SUPER_ADMIN, value = "system:oauth2client:update")
+    @Operation(summary = "清除指定provider的令牌缓存")
+    public R evict(@PathVariable("provider") String provider) {
+        clientService.evict(provider);
+        return R.success();
+    }
+}

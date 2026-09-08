@@ -85,7 +85,7 @@ public class LoginUtil {
     }
 
     public static LoginUser getLoginUser() {
-        Object userObj = StpUtil.getSession().get("user");
+        Object userObj = getLoginSysUser();
         if (userObj == null) {
             return null;
         }
@@ -95,7 +95,12 @@ public class LoginUtil {
     }
 
     public static Object getLoginSysUser() {
-        return StpUtil.getSession().get("user");
+        try {
+            return StpUtil.getSession().get("user");
+        } catch (cn.dev33.satoken.exception.SaTokenContextException | cn.dev33.satoken.exception.NotLoginException e) {
+            // 无 SaToken 上下文（如启动 Runner、无请求的非 Web 线程）或当前请求无有效登录态（如匿名访问）时视为未登录
+            return null;
+        }
     }
 
     public static LoginUser getLoginUser(String token) {

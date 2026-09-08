@@ -28,7 +28,9 @@ public class SaTokenConfig implements WebMvcConfigurer {
             "/wxback", "/sendMsg", "/getFriendList",
             "/api/favicon.ico", "/upload/**", "/static/**", "/error",
             "/doc.html", "/webjars/**", "/v3/api-docs/swagger-config", "/v3/api-docs/**",
-            "/index.html", "/ws/**"
+            "/index.html", "/ws/**",
+            "/oauth2/**",
+            "/open/**" // 开放接口前缀，由平台扩展拦截器独立鉴权，不参与登录态校验
     );
 
     @Override

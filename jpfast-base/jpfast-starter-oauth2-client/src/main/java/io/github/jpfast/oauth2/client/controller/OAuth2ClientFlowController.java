@@ -1,0 +1,52 @@
+package io.github.jpfast.oauth2.client.controller;
+
+import io.github.jpfast.common.core.exception.BusinessException;
+import io.github.jpfast.common.web.domain.dto.R;
+import io.github.jpfast.oauth2.client.domain.OAuth2ClientToken;
+import io.github.jpfast.oauth2.client.service.OAuth2ClientService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import org.springframework.util.StringUtils;
+import org.springframework.web.bind.annotation.*;
+
+/**
+ * OAuth2 客户端授权流程端点（authorization_code）：
+ * <p>
+ * 1. GET /oauth2/client/authorize/{provider} —— 生成授权引导 URL
+ * 2. 用户在第三方确认授权后回调 GET /oauth2/client/callback/{provider}?code=&state=
+ * <p>
+ * 令牌换发后会缓存到系统 Redis，之后业务方经 getToken(provider) 复用。
+ */
+@RestController
+@RequestMapping("/oauth2/client")
+@Tag(name = "OAuth2客户端授权流程")
+public class OAuth2ClientFlowController {
+
+    private final OAuth2ClientService clientService;
+
+    public OAuth2ClientFlowController(OAuth2ClientService clientService) {
+        this.clientService = clientService;
+    }
+
+    @GetMapping("/authorize/{provider}")
+    @Operation(summary = "生成授权引导URL")
+    public R authorize(@PathVariable("provider") String provider) {
+        return R.success(clientService.buildAuthorizeUrl(provider));
+    }
+
+    @GetMapping("/callback/{provider}")
+    @Operation(summary = "授权回调")
+    public R callback(@PathVariable("provider") String provider,
+                      @RequestParam(value = "code", required = false) String code,
+                      @RequestParam(value = "state", required = false) String state,
+                      @RequestParam(value = "error", required = false) String error) {
+        if (StringUtils.hasText(error)) {
+            throw new BusinessException("第三方授权失败: " + error);
+        }
+        if (!StringUtils.hasText(code)) {
+            throw new BusinessException("授权回调缺少 code");
+        }
+        OAuth2ClientToken token = clientService.handleCallback(provider, code, state);
+        return R.success("授权成功，令牌已缓存");
+    }
+}
