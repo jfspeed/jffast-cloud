@@ -8,16 +8,18 @@ import io.github.resilience4j.ratelimiter.RateLimiterRegistry;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 
 @AutoConfiguration
 @ConditionalOnClass(cn.dev33.satoken.stp.StpInterface.class)
+@EnableConfigurationProperties(SecurityProperties.class)
 public class JpFastSecurityAutoConfiguration {
 
     @Bean
     @ConditionalOnMissingBean
-    public SaTokenConfig saTokenConfig() {
-        return new SaTokenConfig();
+    public SaTokenConfig saTokenConfig(SecurityProperties securityProperties) {
+        return new SaTokenConfig(securityProperties);
     }
 
     @Bean

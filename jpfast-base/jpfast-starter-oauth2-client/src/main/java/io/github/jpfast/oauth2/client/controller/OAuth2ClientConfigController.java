@@ -2,6 +2,7 @@ package io.github.jpfast.oauth2.client.controller;
 
 import cn.dev33.satoken.annotation.SaCheckPermission;
 import io.github.jpfast.common.core.base.BaseConstant;
+import io.github.jpfast.common.core.exception.BusinessException;
 import io.github.jpfast.common.core.util.generator.IdUtils;
 import io.github.jpfast.common.web.domain.dto.R;
 import io.github.jpfast.log.annotation.SLog;
@@ -12,6 +13,7 @@ import io.github.jpfast.oauth2.client.service.OAuth2ClientConfigService;
 import io.github.jpfast.oauth2.client.service.OAuth2ClientService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.web.bind.annotation.*;
 
 /**
@@ -24,6 +26,10 @@ public class OAuth2ClientConfigController {
 
     private final OAuth2ClientConfigService configService;
     private final OAuth2ClientService clientService;
+
+    /** 是否暴露调试令牌接口，默认关闭；用 @Value 而非注入 Properties Bean，避免 Starter 关闭时控制器装配失败 */
+    @Value("${jpfast.oauth2.client.expose-token:false}")
+    private boolean exposeToken;
 
     public OAuth2ClientConfigController(OAuth2ClientConfigService configService, OAuth2ClientService clientService) {
         this.configService = configService;
@@ -84,8 +90,11 @@ public class OAuth2ClientConfigController {
 
     @GetMapping("/token/{provider}")
     @SaCheckPermission(orRole = BaseConstant.ROLE_SUPER_ADMIN, value = "system:oauth2client:token")
-    @Operation(summary = "获取某provider访问令牌")
+    @Operation(summary = "获取某provider访问令牌（需 jpfast.oauth2.client.expose-token=true）")
     public R token(@PathVariable("provider") String provider) {
+        if (!exposeToken) {
+            throw new BusinessException("调试令牌接口未开放，请配置 jpfast.oauth2.client.expose-token=true");
+        }
         OAuth2ClientToken token = clientService.getToken(provider);
         return R.success(token.getAccessToken());
     }

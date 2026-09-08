@@ -14,7 +14,6 @@ public class OAuth2ClientState {
 
     private String provider;
     private String nonce;
-    private String redirectTo;
 
     public String encode() {
         String json = JSONUtil.toJsonStr(this);

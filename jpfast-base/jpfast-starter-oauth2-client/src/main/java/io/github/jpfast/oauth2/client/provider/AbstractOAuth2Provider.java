@@ -99,18 +99,29 @@ public abstract class AbstractOAuth2Provider implements OAuth2ClientProvider {
         token.setRefreshToken(map.get("refresh_token"));
         long now = System.currentTimeMillis();
         token.setIssuedAt(now);
-        long expiresIn;
-        if (map.containsKey("expires_in") && StringUtils.hasText(map.get("expires_in"))) {
-            expiresIn = Long.parseLong(map.get("expires_in"));
-        } else if (cfg.getTtl() != null && cfg.getTtl() > 0) {
-            expiresIn = cfg.getTtl();
-        } else {
-            expiresIn = 3600L;
-        }
-        token.setAccessTokenExpiresIn(expiresIn);
-        token.setExpiresAt(now + expiresIn * 1000L);
+        token.setAccessTokenExpiresIn(resolveExpiresIn(map, cfg));
+        token.setExpiresAt(now + token.getAccessTokenExpiresIn() * 1000L);
         token.setRaw(body);
         return token;
+    }
+
+    /** 解析 expires_in：响应值非法（缺失/非数字/非正数）时回退配置 ttl，再回退默认 1 小时 */
+    private long resolveExpiresIn(Map<String, String> map, OAuth2ClientConfig cfg) {
+        String raw = map.get("expires_in");
+        if (StringUtils.hasText(raw)) {
+            try {
+                long v = Long.parseLong(raw.trim());
+                if (v > 0) {
+                    return v;
+                }
+            } catch (NumberFormatException e) {
+                // 非标准响应（如错误页/form 文本），按无 expires_in 处理走回退
+            }
+        }
+        if (cfg.getTtl() != null && cfg.getTtl() > 0) {
+            return cfg.getTtl();
+        }
+        return 3600L;
     }
 
     /** 将 JSON 或 form 响应体解析为扁平 Map */
