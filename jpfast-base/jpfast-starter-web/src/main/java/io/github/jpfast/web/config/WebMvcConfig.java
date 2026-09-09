@@ -18,9 +18,19 @@ import org.springframework.web.servlet.config.annotation.CorsRegistry;
 import org.springframework.web.servlet.config.annotation.ResourceHandlerRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
+import java.io.File;
+import java.nio.file.Paths;
+
 @Slf4j
 @Configuration
 public class WebMvcConfig implements WebMvcConfigurer {
+
+    /**
+     * 本地文件存储根目录，与 {@code io.github.jpfast.file.service.LocalFileStorageService}
+     * 使用的 {@code storage.local.path}（默认 upload）保持一致，确保静态映射与实际落盘路径一致。
+     */
+    @org.springframework.beans.factory.annotation.Value("${storage.local.path:upload}")
+    private String uploadBasePath;
     // 监听请求处理完成事件
     @EventListener(ServletRequestHandledEvent.class)
     public void onServletRequestHandled(ServletRequestHandledEvent event) {
@@ -44,7 +54,8 @@ public class WebMvcConfig implements WebMvcConfigurer {
 
     public void addResourceHandlers(ResourceHandlerRegistry registry) {
         String path = System.getProperty("user.dir") + System.getProperty("file.separator")+ "upload" + System.getProperty("file.separator");
-//        registry.addResourceHandler("/"+ BaseConstant.ROOT_PATH +"/upload/**").addResourceLocations("file:" + path);
+        // 本地文件存储访问映射：/upload/** 直接对外提供（与 storage.local.access-path=/upload 对应）
+        registry.addResourceHandler("/upload/**").addResourceLocations("file:" + path);
 //        registry.addResourceHandler("/static/**").addResourceLocations("classpath:/static/");
         /** 配置knife4j 显示文档 */
         registry.addResourceHandler("/doc.html").addResourceLocations("classpath:/META-INF/resources/");
