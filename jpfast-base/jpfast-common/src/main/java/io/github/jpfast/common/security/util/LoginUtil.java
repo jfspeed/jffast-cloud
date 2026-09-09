@@ -13,6 +13,7 @@ import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
 
 import jakarta.servlet.http.HttpServletRequest;
+import java.io.Serializable;
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -312,7 +313,7 @@ public class LoginUtil {
             Object id = current.getClass().getMethod("getId").invoke(current);
             Class<?> serviceClass = Class.forName("io.github.jpfast.system.service.SysUserService");
             Object service = SpringUtil.getBean(serviceClass);
-            Object fresh = serviceClass.getMethod("getById", Object.class).invoke(service, id);
+            Object fresh = serviceClass.getMethod("getById", Serializable.class).invoke(service, id);
             if (fresh != null) {
                 Object roleList = current.getClass().getMethod("getRoleList").invoke(current);
                 fresh.getClass().getMethod("setRoleList", List.class).invoke(fresh, roleList);

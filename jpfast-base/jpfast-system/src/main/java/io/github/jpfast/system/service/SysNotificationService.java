@@ -32,13 +32,42 @@ import io.github.jpfast.system.mapper.SysNotificationMapper;
 import io.github.jpfast.system.mapper.SysUserDeptMapper;
 import io.github.jpfast.system.mapper.SysUserMapper;
 import io.github.jpfast.system.mapper.SysUserRoleMapper;
+import jakarta.annotation.PostConstruct;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+
+import java.lang.reflect.Method;
 
 @Slf4j
 @Service
 @ConditionalOnProperty(name = "jpfast.system.notification.enabled", havingValue = "true")
 public class SysNotificationService extends BaseService<SysNotificationMapper, SysNotification> {
+
+    /**
+     * 启动期反射自检缓存的句柄。若 WebSocketService 在类路径上但 sendToAll(String) 签名不匹配，
+     * 应用启动时即失败（fail-fast），避免运行到发通知时才 NoSuchMethodException 被吞掉。
+     */
+    private volatile Class<?> webSocketServiceClass;
+    private volatile Method sendToAllMethod;
+    private volatile boolean webSocketAvailable;
+
+    @PostConstruct
+    public void init() {
+        try {
+            Class<?> clazz = Class.forName("io.github.jpfast.biz.websocket.service.WebSocketService");
+            this.webSocketServiceClass = clazz;
+            this.sendToAllMethod = clazz.getMethod("sendToAll", String.class);
+            this.webSocketAvailable = true;
+            log.info("SysNotificationService 反射自检通过：WebSocketService.sendToAll(String) 签名匹配");
+        } catch (ClassNotFoundException e) {
+            log.debug("WebSocketService 不在类路径，WebSocket 通知将跳过");
+            this.webSocketAvailable = false;
+        } catch (NoSuchMethodException e) {
+            throw new IllegalStateException(
+                    "通知服务反射自检失败：WebSocketService.sendToAll(String) 方法签名不匹配，请检查"
+                            + " io.github.jpfast.biz.websocket.service.WebSocketService。", e);
+        }
+    }
 
     @Autowired
     private SysNotificationRecordService sysNotificationRecordService;
@@ -103,16 +132,15 @@ public class SysNotificationService extends BaseService<SysNotificationMapper, S
     }
 
     private void sendWebSocketMessage(SysNotification notification) {
+        if (!webSocketAvailable || webSocketServiceClass == null || sendToAllMethod == null) {
+            return;
+        }
         try {
-            Class<?> webSocketServiceClass = Class.forName("io.github.jpfast.biz.websocket.service.WebSocketService");
             Object webSocketService = SpringUtil.getBean(webSocketServiceClass);
             Map<String, Object> msg = new HashMap<>();
             msg.put("type", "notification");
             msg.put("data", notification);
-            webSocketServiceClass.getMethod("sendToAll", String.class)
-                    .invoke(webSocketService, JSONUtil.toJsonStr(msg));
-        } catch (ClassNotFoundException e) {
-            log.debug("WebSocketService not available, skipping websocket notification");
+            sendToAllMethod.invoke(webSocketService, JSONUtil.toJsonStr(msg));
         } catch (Exception e) {
             log.warn("发送WebSocket通知失败", e);
         }

@@ -3,6 +3,7 @@ package io.github.jpfast.security.aspect;
 import io.github.jpfast.security.annotation.DistributedLock;
 import io.github.jpfast.common.core.exception.BusinessException;
 import cn.hutool.extra.spring.SpringUtil;
+import jakarta.annotation.PostConstruct;
 import lombok.extern.slf4j.Slf4j;
 import org.aspectj.lang.ProceedingJoinPoint;
 import org.aspectj.lang.annotation.Around;
@@ -14,8 +15,8 @@ import org.springframework.expression.EvaluationContext;
 import org.springframework.expression.Expression;
 import org.springframework.expression.spel.standard.SpelExpressionParser;
 import org.springframework.expression.spel.support.StandardEvaluationContext;
-import org.springframework.stereotype.Component;
 
+import java.lang.reflect.Method;
 import java.util.UUID;
 
 @Slf4j
@@ -24,6 +25,37 @@ public class DistributedLockAspect {
 
     private final SpelExpressionParser parser = new SpelExpressionParser();
     private final ParameterNameDiscoverer nameDiscoverer = new DefaultParameterNameDiscoverer();
+
+    /**
+     * 启动期反射自检缓存的 Method 句柄。
+     * 通过 {@link #init()} 在应用启动时解析一次：若 RedisUtil 在类路径上但
+     * tryLock/releaseLock 签名不匹配，则直接抛异常让应用启动失败（fail-fast），
+     * 避免像此前那样“编译通过、运行到保存时才 NoSuchMethodException → 系统繁忙”。
+     */
+    private volatile Class<?> redisUtilClass;
+    private volatile Method tryLockMethod;
+    private volatile Method releaseLockMethod;
+
+    @PostConstruct
+    public void init() {
+        try {
+            Class<?> clazz = Class.forName("io.github.jpfast.redis.util.RedisUtil");
+            this.redisUtilClass = clazz;
+            this.tryLockMethod = clazz.getMethod("tryLock", String.class, String.class, long.class, int.class);
+            this.releaseLockMethod = clazz.getMethod("releaseLock", String.class, String.class);
+            log.info("DistributedLockAspect 反射自检通过：RedisUtil.tryLock(String,String,long,int) / releaseLock(String,String) 签名匹配");
+        } catch (ClassNotFoundException e) {
+            // RedisUtil 不在类路径（如某些不引入 redis 的场景）：保持运行时降级，不阻断启动
+            log.warn("RedisUtil 不在类路径，分布式锁将在运行时降级为不生效");
+            this.redisUtilClass = null;
+            this.tryLockMethod = null;
+            this.releaseLockMethod = null;
+        } catch (NoSuchMethodException e) {
+            throw new IllegalStateException(
+                    "分布式锁切面反射自检失败：RedisUtil 方法签名不匹配，请检查 io.github.jpfast.redis.util.RedisUtil。"
+                            + "期望 tryLock(String,String,long,int) 与 releaseLock(String,String)。", e);
+        }
+    }
 
     @Around("@annotation(distributedLock)")
     public Object around(ProceedingJoinPoint point, DistributedLock distributedLock) throws Throwable {
@@ -48,15 +80,14 @@ public class DistributedLockAspect {
     }
 
     private boolean redisTryLock(String lockKey, String requestId, long expireTime) {
-        try {
-            Class<?> redisUtilClass = Class.forName("io.github.jpfast.redis.util.RedisUtil");
-            Object redisUtil = SpringUtil.getBean(redisUtilClass);
-            Object result = redisUtilClass.getMethod("tryLock", String.class, String.class, long.class, long.class)
-                    .invoke(redisUtil, lockKey, requestId, expireTime, 0L);
-            return Boolean.TRUE.equals(result);
-        } catch (ClassNotFoundException e) {
-            log.warn("RedisUtil not available, distributed lock disabled");
+        if (redisUtilClass == null || tryLockMethod == null) {
+            log.warn("RedisUtil 不可用，分布式锁降级为不生效");
             return true;
+        }
+        try {
+            Object redisUtil = SpringUtil.getBean(redisUtilClass);
+            Object result = tryLockMethod.invoke(redisUtil, lockKey, requestId, expireTime, 0);
+            return Boolean.TRUE.equals(result);
         } catch (Exception e) {
             log.error("RedisUtil.tryLock failed", e);
             return false;
@@ -64,14 +95,13 @@ public class DistributedLockAspect {
     }
 
     private boolean redisReleaseLock(String lockKey, String requestId) {
-        try {
-            Class<?> redisUtilClass = Class.forName("io.github.jpfast.redis.util.RedisUtil");
-            Object redisUtil = SpringUtil.getBean(redisUtilClass);
-            Object result = redisUtilClass.getMethod("releaseLock", String.class, String.class)
-                    .invoke(redisUtil, lockKey, requestId);
-            return Boolean.TRUE.equals(result);
-        } catch (ClassNotFoundException e) {
+        if (redisUtilClass == null || releaseLockMethod == null) {
             return true;
+        }
+        try {
+            Object redisUtil = SpringUtil.getBean(redisUtilClass);
+            Object result = releaseLockMethod.invoke(redisUtil, lockKey, requestId);
+            return Boolean.TRUE.equals(result);
         } catch (Exception e) {
             log.error("RedisUtil.releaseLock failed", e);
             return false;
