@@ -129,4 +129,13 @@ public class SysJobController extends BaseController<SysJobService, SysJob> {
         List<JobTargetInfo> targets = jobAnnotationScanner.getJobTargets();
         return R.success(targets);
     }
+
+    @GetMapping("/log/page")
+    @SaCheckPermission(orRole = BaseConstant.ROLE_SUPER_ADMIN, value = "system:job:view")
+    @Operation(summary = "任务执行日志分页查询")
+    public R logPage(@RequestParam(required = false) Long jobId,
+                     @RequestParam(defaultValue = "1") Integer pageNo,
+                     @RequestParam(defaultValue = "10") Integer pageSize) {
+        return R.success(service.pageJobLog(jobId, pageNo, pageSize));
+    }
 }

@@ -11,9 +11,11 @@ import io.github.jpfast.system.entity.SysLog;
 import io.github.jpfast.system.entity.SysUser;
 import io.github.jpfast.system.mapper.SysLogMapper;
 import io.github.jpfast.system.mapper.SysUserMapper;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 
 import jakarta.annotation.Resource;
+import java.time.LocalDateTime;
 import java.util.List;
 
 
@@ -39,6 +41,8 @@ public class SysLogService extends BaseService<SysLogMapper, SysLog>{
         }
         queryWrapper.like(StrUtil.isNotBlank(sysLog.getIp()),SysLog::getIp,sysLog.getIp());
         queryWrapper.eq(StrUtil.isNotBlank(sysLog.getState()),SysLog::getState,sysLog.getState());
+        queryWrapper.eq(StrUtil.isNotBlank(sysLog.getLevel()),SysLog::getLevel,sysLog.getLevel());
+        queryWrapper.like(StrUtil.isNotBlank(sysLog.getRequestUri()),SysLog::getRequestUri,sysLog.getRequestUri());
         queryWrapper.le(StrUtil.isNotBlank(sysLog.getEndTime()),SysLog::getCreateTime,sysLog.getEndTime());
         queryWrapper.ge(StrUtil.isNotBlank(sysLog.getStartTime()),SysLog::getCreateTime,sysLog.getStartTime());
 
@@ -48,5 +52,14 @@ public class SysLogService extends BaseService<SysLogMapper, SysLog>{
 
     public List<String> titleList(){
         return baseMapper.selectTitleList();
+    }
+
+    /**
+     * 清理指定天数前的日志
+     */
+    public int cleanLogs(int days) {
+        LocalDateTime before = LocalDateTime.now().minusDays(days);
+        return baseMapper.delete(new LambdaQueryWrapper<SysLog>()
+                .lt(SysLog::getCreateTime, before));
     }
 }

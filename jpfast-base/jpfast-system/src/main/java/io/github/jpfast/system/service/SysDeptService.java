@@ -106,7 +106,7 @@ public class SysDeptService extends BaseService<SysDeptMapper, SysDept>{
             queryWrapper.lambda().ne(SysDept::getId,dept.getId());
         }
         long count = this.baseMapper.selectCount(queryWrapper);
-        return count>0 ? true : false;
+        return count > 0;
     }
 
     /**
@@ -115,29 +115,29 @@ public class SysDeptService extends BaseService<SysDeptMapper, SysDept>{
     public boolean hasChildByDeptId(Long deptId) {
         QueryWrapper<SysDept> queryWrapper = new QueryWrapper<>();
         queryWrapper.eq("parent_id",deptId);
-        return baseMapper.selectCount(queryWrapper) > 0 ? true : false;
+        return baseMapper.selectCount(queryWrapper) > 0;
     }
 
     /**
      * 查询部门是否存在用户
      * @param deptId 部门ID
-     * @return 结果 true 存在 false 不存*
+     * @return 结果 true 存在 false 不存在
      */
     public boolean checkDeptExistUser(Long deptId) {
         QueryWrapper<SysUser> queryWrapper = new QueryWrapper<>();
         queryWrapper.eq("dept_id",deptId);
-        return sysUserMapper.selectCount(queryWrapper) > 0 ? true : false;
+        return sysUserMapper.selectCount(queryWrapper) > 0;
     }
 
     /**
-     * 查询部门是否分配了角*
+     * 查询部门是否分配了角色
      * @param deptId 部门ID
-     * @return 结果 true 存在 false 不存*
+     * @return 结果 true 存在 false 不存在
      */
     public boolean checkDeptExistRole(Long deptId) {
         QueryWrapper<SysRoleDept> queryWrapper = new QueryWrapper<>();
         queryWrapper.eq("dept_id",deptId);
-        return sysRoleDeptMapper.selectCount(queryWrapper) > 0 ? true : false;
+        return sysRoleDeptMapper.selectCount(queryWrapper) > 0;
     }
 
     /**

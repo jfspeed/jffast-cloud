@@ -8,7 +8,6 @@ import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -32,6 +31,7 @@ import io.github.jpfast.system.mapper.SysNotificationMapper;
 import io.github.jpfast.system.mapper.SysUserDeptMapper;
 import io.github.jpfast.system.mapper.SysUserMapper;
 import io.github.jpfast.system.mapper.SysUserRoleMapper;
+import jakarta.annotation.Resource;
 import jakarta.annotation.PostConstruct;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -69,16 +69,16 @@ public class SysNotificationService extends BaseService<SysNotificationMapper, S
         }
     }
 
-    @Autowired
+    @Resource
     private SysNotificationRecordService sysNotificationRecordService;
 
-    @Autowired
+    @Resource
     private SysUserMapper sysUserMapper;
 
-    @Autowired
+    @Resource
     private SysUserRoleMapper sysUserRoleMapper;
 
-    @Autowired
+    @Resource
     private SysUserDeptMapper sysUserDeptMapper;
 
     public PageRes<SysNotification> page(SysNotification param, PageReq pageReq) {

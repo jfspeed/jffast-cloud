@@ -156,4 +156,19 @@ public class SysJobService extends BaseService<SysJobMapper, SysJob> {
         params.put("concurrent", job.getConcurrent());
         return params;
     }
+
+    /**
+     * 分页查询任务执行日志
+     */
+    public PageRes<SysJobLog> pageJobLog(Long jobId, Integer pageNo, Integer pageSize) {
+        LambdaQueryWrapper<SysJobLog> queryWrapper = new LambdaQueryWrapper<>();
+        if (jobId != null) {
+            SysJob job = getById(jobId);
+            if (job != null) {
+                queryWrapper.eq(SysJobLog::getJobName, job.getJobName());
+            }
+        }
+        queryWrapper.orderByDesc(SysJobLog::getCreateTime);
+        return PageUtil.resultPageMp(sysJobLogService.page(new com.baomidou.mybatisplus.extension.plugins.pagination.Page<>(pageNo, pageSize), queryWrapper));
+    }
 }

@@ -164,10 +164,4 @@ public class HttpApiUtil {
             throw new RuntimeException("HTTP请求执行失败: " + request.getUrl() + " | " + e.getMessage(), e);
         }
     }
-
-    public static void main(String[] args) {
-        log.info("{}", System.currentTimeMillis());
-        log.info("{}", DateUtil.formatDateTime(new Date(1758101639284L)));
-        log.info("{}", DateUtil.formatDateTime(new Date(1758098803 * 1000L)));
-    }
 }

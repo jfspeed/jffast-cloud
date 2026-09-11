@@ -312,22 +312,4 @@ public class ULID implements Serializable, Comparable<ULID> {
             return new ULID(this.lastULID);
         }
     }
-
-    public static void main(String[] args) {
-        // 测试生成 + 解析
-        for (int i = 0; i < 10; i++) {
-            String ulidStr = ULID.ulidStr();
-            ULID ulid = ULID.fromString(ulidStr);
-            log.info("原字符串：{}", ulidStr);
-            log.info("解析后相等：{}", ulidStr.equals(ulid.toString()));
-            log.info("时间戳：{}", ulid.getTimestamp());
-            log.info("------------------------");
-        }
-
-        // 测试单调生成器
-        MonotonicULIDSpi spi = ULID.monotonicUlid();
-        for (int i = 0; i < 5; i++) {
-            log.info("单调ULID：{}", spi.next().toString());
-        }
-    }
 }

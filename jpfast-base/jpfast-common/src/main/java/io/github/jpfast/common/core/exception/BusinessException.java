@@ -1,11 +1,14 @@
 package io.github.jpfast.common.core.exception;
 
 import io.github.jpfast.common.core.enums.IErrorCode;
+import io.github.jpfast.common.core.util.MessageUtil;
 
 public class BusinessException extends RuntimeException {
     private Integer code;
     private String message;
     private String method;
+    private String messageCode;
+    private Object[] messageArgs;
 
     public Integer getCode() {
         return this.code;
@@ -16,6 +19,9 @@ public class BusinessException extends RuntimeException {
     }
 
     public String getMessage() {
+        if (this.messageCode != null) {
+            return MessageUtil.getMessage(this.messageCode, this.messageArgs, this.message);
+        }
         return this.message;
     }
 
@@ -29,6 +35,14 @@ public class BusinessException extends RuntimeException {
 
     public void setMethod(String method) {
         this.method = method;
+    }
+
+    public String getMessageCode() {
+        return this.messageCode;
+    }
+
+    public Object[] getMessageArgs() {
+        return this.messageArgs;
     }
 
     private BusinessException() {
@@ -58,5 +72,40 @@ public class BusinessException extends RuntimeException {
     public BusinessException(IErrorCode errorCode) {
         this.code = errorCode.getCode();
         this.message = errorCode.getMsg();
+    }
+
+    /**
+     * 使用国际化消息代码构造异常
+     *
+     * @param code HTTP 状态码
+     * @param messageCode 消息代码
+     * @param args 消息参数
+     */
+    public BusinessException(Integer code, String messageCode, Object... args) {
+        this.code = code;
+        this.messageCode = messageCode;
+        this.messageArgs = args;
+        this.message = messageCode;
+    }
+
+    /**
+     * 使用国际化消息代码构造异常（默认 400 状态码）
+     *
+     * @param messageCode 消息代码
+     * @param args 消息参数
+     */
+    public static BusinessException of(String messageCode, Object... args) {
+        return new BusinessException(400, messageCode, args);
+    }
+
+    /**
+     * 使用国际化消息代码构造异常
+     *
+     * @param code HTTP 状态码
+     * @param messageCode 消息代码
+     * @param args 消息参数
+     */
+    public static BusinessException of(Integer code, String messageCode, Object... args) {
+        return new BusinessException(code, messageCode, args);
     }
 }

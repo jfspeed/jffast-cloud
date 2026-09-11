@@ -34,18 +34,8 @@ import lombok.extern.slf4j.Slf4j;
 
 public class ClassUtil {
 
-    public static void main(String[] args) throws Exception{
-        String package1 = "io.github.jpfast.common.util";
-        List<String> classes = ClassUtil.getClasses(package1);
-
-        for (String clas :classes) {
-            log.info(clas);
-        }
-
-    }
-
     /**
-     * 取得某个接口下所有实现这个接口的*
+     * 取得某个接口下所有实现这个接口的类
      */
     public static List getAllClassByInterface(Class c) {
 

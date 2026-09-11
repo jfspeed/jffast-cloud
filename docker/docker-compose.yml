@@ -113,6 +113,21 @@ services:
       start_period: 90s
     restart: unless-stopped
 
+  sentinel:
+    image: bladex/sentinel-dashboard:latest
+    container_name: jpfast-sentinel
+    ports:
+      - "8858:8858"
+    environment:
+      - JAVA_OPT=-Dserver.port=8858 -Dcsp.sentinel.dashboard.server=localhost:8858 -Dproject.name=sentinel-dashboard
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8858/"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    restart: unless-stopped
+
 volumes:
   nacos-data:
   mysql-data:

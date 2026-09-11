@@ -1,0 +1,164 @@
+package io.github.jpfast.system.controller;
+
+import cn.dev33.satoken.annotation.SaCheckPermission;
+import io.github.jpfast.common.core.base.BaseConstant;
+import io.github.jpfast.common.web.domain.dto.R;
+import io.github.jpfast.system.domain.vo.CacheInfo;
+import io.github.jpfast.system.domain.vo.RedisInfo;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.annotation.Resource;
+import org.springframework.data.redis.connection.RedisConnection;
+import org.springframework.data.redis.core.RedisCallback;
+import org.springframework.data.redis.core.RedisTemplate;
+import org.springframework.data.redis.core.ScanOptions;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.*;
+
+/**
+ * 缓存管理
+ */
+@Tag(name = "缓存管理")
+@RestController
+@RequestMapping("/sys/cache")
+public class SysCacheController {
+
+    @Resource
+    private RedisTemplate<String, Object> redisTemplate;
+
+    @SaCheckPermission(orRole = BaseConstant.ROLE_SUPER_ADMIN, value = "system:cache:view")
+    @Operation(summary = "获取 Redis 信息")
+    @GetMapping("/redis/info")
+    public R<RedisInfo> getRedisInfo() {
+        RedisInfo info = new RedisInfo();
+
+        Properties props = redisTemplate.execute((RedisCallback<Properties>) conn -> conn.info());
+        if (props != null) {
+            info.setRedisVersion(props.getProperty("redis_version", ""));
+            info.setMode(props.getProperty("redis_mode", ""));
+            info.setPort(props.getProperty("tcp_port", ""));
+            info.setConnectedClients(Long.parseLong(props.getProperty("connected_clients", "0")));
+            info.setUptimeInSeconds(Long.parseLong(props.getProperty("uptime_in_seconds", "0")));
+            info.setUsedMemory(Long.parseLong(props.getProperty("used_memory", "0")));
+            info.setUsedMemoryHuman(props.getProperty("used_memory_human", ""));
+            info.setAofEnabled(props.getProperty("aof_enabled", "0"));
+            info.setRdbLastBgsaveStatus(props.getProperty("rdb_last_bgsave_status", ""));
+            info.setInstantaneousInputKbps(Long.parseLong(props.getProperty("instantaneous_input_kbps", "0")));
+            info.setInstantaneousOutputKbps(Long.parseLong(props.getProperty("instantaneous_output_kbps", "0")));
+
+            long uptime = info.getUptimeInSeconds();
+            long days = uptime / 86400;
+            long hours = (uptime % 86400) / 3600;
+            long minutes = (uptime % 3600) / 60;
+            info.setUptimeStr(days + "天" + hours + "小时" + minutes + "分钟");
+        }
+
+        Long size = redisTemplate.execute((RedisCallback<Long>) RedisConnection::dbSize);
+        info.setDbKeys(size != null ? size : 0);
+
+        return R.success(info);
+    }
+
+    @SaCheckPermission(orRole = BaseConstant.ROLE_SUPER_ADMIN, value = "system:cache:view")
+    @Operation(summary = "获取缓存名称列表")
+    @GetMapping("/names")
+    public R<List<String>> getCacheNames() {
+        Set<String> cacheNames = new TreeSet<>();
+        ScanOptions options = ScanOptions.scanOptions().match("*").count(1000).build();
+        redisTemplate.execute((RedisCallback<Void>) conn -> {
+            try (var cursor = conn.scan(options)) {
+                while (cursor.hasNext()) {
+                    String key = cursor.next();
+                    int index = key.indexOf(":");
+                    if (index > 0) {
+                        cacheNames.add(key.substring(0, index));
+                    }
+                }
+            }
+            return null;
+        });
+        return R.success(new ArrayList<>(cacheNames));
+    }
+
+    @SaCheckPermission(orRole = BaseConstant.ROLE_SUPER_ADMIN, value = "system:cache:view")
+    @Operation(summary = "根据缓存名称获取键列表")
+    @GetMapping("/keys/{cacheName}")
+    public R<CacheInfo> getCacheKeys(@PathVariable String cacheName) {
+        CacheInfo cacheInfo = new CacheInfo();
+        cacheInfo.setCacheName(cacheName);
+
+        List<String> keyList = new ArrayList<>();
+        ScanOptions options = ScanOptions.scanOptions().match(cacheName + ":*").count(1000).build();
+        redisTemplate.execute((RedisCallback<Void>) conn -> {
+            try (var cursor = conn.scan(options)) {
+                while (cursor.hasNext()) {
+                    keyList.add(cursor.next());
+                }
+            }
+            return null;
+        });
+        cacheInfo.setKeys(keyList);
+        cacheInfo.setKeyCount(keyList.size());
+
+        return R.success(cacheInfo);
+    }
+
+    @SaCheckPermission(orRole = BaseConstant.ROLE_SUPER_ADMIN, value = "system:cache:view")
+    @Operation(summary = "根据缓存名和键名获取缓存值")
+    @GetMapping("/value")
+    public R<Object> getCacheValue(@RequestParam String cacheName, @RequestParam String key) {
+        String fullKey = cacheName + ":" + key;
+        Object value = redisTemplate.opsForValue().get(fullKey);
+        return R.success(value);
+    }
+
+    @SaCheckPermission(orRole = BaseConstant.ROLE_SUPER_ADMIN, value = "system:cache:delete")
+    @Operation(summary = "根据键名删除缓存")
+    @DeleteMapping("/delete")
+    public R<Void> deleteCache(@RequestParam String cacheName, @RequestParam String key) {
+        String fullKey = cacheName + ":" + key;
+        Boolean result = redisTemplate.delete(fullKey);
+        return result != null && result ? R.success() : R.error("删除失败");
+    }
+
+    @SaCheckPermission(orRole = BaseConstant.ROLE_SUPER_ADMIN, value = "system:cache:delete")
+    @Operation(summary = "清空指定缓存名称")
+    @DeleteMapping("/clear/{cacheName}")
+    public R<Void> clearCacheName(@PathVariable String cacheName) {
+        List<String> keys = new ArrayList<>();
+        ScanOptions options = ScanOptions.scanOptions().match(cacheName + ":*").count(1000).build();
+        redisTemplate.execute((RedisCallback<Void>) conn -> {
+            try (var cursor = conn.scan(options)) {
+                while (cursor.hasNext()) {
+                    keys.add(cursor.next());
+                }
+            }
+            return null;
+        });
+        if (!keys.isEmpty()) {
+            redisTemplate.delete(keys);
+        }
+        return R.success();
+    }
+
+    @SaCheckPermission(orRole = BaseConstant.ROLE_SUPER_ADMIN, value = "system:cache:delete")
+    @Operation(summary = "清空全部缓存")
+    @DeleteMapping("/clearAll")
+    public R<Void> clearAll() {
+        List<String> keys = new ArrayList<>();
+        ScanOptions options = ScanOptions.scanOptions().match("*").count(1000).build();
+        redisTemplate.execute((RedisCallback<Void>) conn -> {
+            try (var cursor = conn.scan(options)) {
+                while (cursor.hasNext()) {
+                    keys.add(cursor.next());
+                }
+            }
+            return null;
+        });
+        if (!keys.isEmpty()) {
+            redisTemplate.delete(keys);
+        }
+        return R.success();
+    }
+}

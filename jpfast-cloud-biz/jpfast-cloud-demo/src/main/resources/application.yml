@@ -20,6 +20,33 @@ spring:
           - data-id: jpfast-common.yml
             group: DEFAULT_GROUP
             refresh: true
+    sentinel:
+      # Sentinel Transport 控制台地址
+      transport:
+        dashboard: ${SENTINEL_DASHBOARD:127.0.0.1:8858}
+        heartbeat-interval-ms: 10000
+      eager: true
+      # URL 级别阻塞处理由 io.github.jpfast.demo.config.SentinelConfig 注册 BlockExceptionHandler Bean
+      # 方法级 @SentinelResource 阻塞处理在注解的 blockHandler 属性中指定
+      datasource:
+        # 流控规则
+        flow:
+          nacos:
+            server-addr: ${NACOS_ADDR:127.0.0.1:8848}
+            namespace: ${NACOS_NAMESPACE:}
+            group-id: SENTINEL_GROUP
+            data-id: ${spring.application.name}-flow-rules.json
+            data-type: json
+            rule-type: flow
+        # 熔断降级规则
+        degrade:
+          nacos:
+            server-addr: ${NACOS_ADDR:127.0.0.1:8848}
+            namespace: ${NACOS_NAMESPACE:}
+            group-id: SENTINEL_GROUP
+            data-id: ${spring.application.name}-degrade-rules.json
+            data-type: json
+            rule-type: degrade
   datasource:
     driver-class-name: com.mysql.cj.jdbc.Driver
     url: jdbc:mysql://${MYSQL_HOST:127.0.0.1}:${MYSQL_PORT:3306}/${MYSQL_DB:jp_fast}?useUnicode=true&characterEncoding=utf-8&useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true

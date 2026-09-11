@@ -4,6 +4,7 @@ import io.swagger.v3.oas.models.ExternalDocumentation;
 import io.swagger.v3.oas.models.OpenAPI;
 import io.swagger.v3.oas.models.info.Contact;
 import io.swagger.v3.oas.models.info.Info;
+import org.springdoc.core.models.GroupedOpenApi;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -24,6 +25,38 @@ public class Knife4jConfig {
                 .externalDocs(new ExternalDocumentation()
                         .description(appName + " 补充文档")
                         .url("https://jptool.cn"));
+    }
+
+    @Bean
+    public GroupedOpenApi systemApi() {
+        return GroupedOpenApi.builder()
+                .group("系统管理")
+                .pathsToMatch("/sys/**")
+                .build();
+    }
+
+    @Bean
+    public GroupedOpenApi demoApi() {
+        return GroupedOpenApi.builder()
+                .group("示例模块")
+                .pathsToMatch("/demo/**")
+                .build();
+    }
+
+    @Bean
+    public GroupedOpenApi authApi() {
+        return GroupedOpenApi.builder()
+                .group("认证授权")
+                .pathsToMatch("/auth/**")
+                .build();
+    }
+
+    @Bean
+    public GroupedOpenApi flowApi() {
+        return GroupedOpenApi.builder()
+                .group("工作流")
+                .pathsToMatch("/flow/**", "/wf/**")
+                .build();
     }
 
 }

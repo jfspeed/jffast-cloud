@@ -5,12 +5,14 @@ import io.github.jpfast.common.core.base.BaseConstant;
 import io.github.jpfast.common.web.domain.dto.R;
 import io.github.jpfast.common.security.util.LoginUtil;
 import io.github.jpfast.log.annotation.SLog;
+import io.github.jpfast.security.annotation.RateLimit;
 import io.github.jpfast.system.service.SysOnlineService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.web.bind.annotation.*;
 
 import jakarta.annotation.Resource;
+import java.util.List;
 import java.util.Objects;
 
 @RestController
@@ -23,6 +25,7 @@ public class SysOnlineController {
 
     @GetMapping("/list")
     @SaCheckPermission(orRole = BaseConstant.ROLE_SUPER_ADMIN, value = "system:online:view")
+    @RateLimit(value = "default")
     @Operation(summary = "在线用户列表")
     public R list() {
         return R.success(service.onlineList());
@@ -38,6 +41,19 @@ public class SysOnlineController {
             return R.error("不能强制下线当前登录账号");
         }
         service.kick(loginId);
+        return R.success();
+    }
+
+    @SLog(title = "批量强制下线用户")
+    @DeleteMapping("/kickBatch")
+    @SaCheckPermission(orRole = BaseConstant.ROLE_SUPER_ADMIN, value = "system:online:kick")
+    @Operation(summary = "批量强制下线")
+    public R kickBatch(@RequestBody List<Long> loginIds) {
+        Long current = LoginUtil.getLoginUserId();
+        if (loginIds.contains(current)) {
+            return R.error("不能强制下线当前登录账号");
+        }
+        service.kickBatch(loginIds);
         return R.success();
     }
 }

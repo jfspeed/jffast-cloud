@@ -3,6 +3,7 @@ package io.github.jpfast.system.service;
 import cn.dev33.satoken.stp.StpUtil;
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.date.DateUtil;
+import cn.hutool.core.util.StrUtil;
 import io.github.jpfast.system.domain.vo.SysOnlineVO;
 import io.github.jpfast.system.entity.SysUser;
 import org.springframework.stereotype.Service;
@@ -48,6 +49,13 @@ public class SysOnlineService {
                 long createTime = StpUtil.getSessionByLoginId(loginIdObj).getCreateTime();
                 vo.setLoginTime(DateUtil.formatDateTime(new Date(createTime)));
             }
+            // 获取登录 IP
+            try {
+                String loginIp = StpUtil.getSessionByLoginId(loginIdObj).get("loginIp").toString();
+                vo.setLoginIp(StrUtil.isNotBlank(loginIp) ? loginIp : "未知");
+            } catch (Exception e) {
+                vo.setLoginIp("未知");
+            }
             list.add(vo);
         }
         return list;
@@ -58,5 +66,14 @@ public class SysOnlineService {
      */
     public void kick(Long loginId) {
         StpUtil.kickout(loginId);
+    }
+
+    /**
+     * 批量强制下线
+     */
+    public void kickBatch(List<Long> loginIds) {
+        for (Long loginId : loginIds) {
+            StpUtil.kickout(loginId);
+        }
     }
 }

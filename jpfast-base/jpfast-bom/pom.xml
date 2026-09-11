@@ -88,6 +88,11 @@
                 <artifactId>jpfast-starter-oauth2-client</artifactId>
                 <version>${project.version}</version>
             </dependency>
+            <dependency>
+                <groupId>io.github.jpfast</groupId>
+                <artifactId>jpfast-ai</artifactId>
+                <version>${project.version}</version>
+            </dependency>
 
             <dependency>
                 <groupId>com.baomidou</groupId>

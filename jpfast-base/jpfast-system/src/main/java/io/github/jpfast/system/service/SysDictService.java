@@ -131,7 +131,7 @@ public class SysDictService extends BaseService<SysDictMapper, SysDict>{
         }
         queryWrapper.ne(id!=null,"id",id);
         long count = baseMapper.selectCount(queryWrapper);
-        return count > 0 ? true : false;
+        return count > 0;
     }
 
     /**
@@ -141,7 +141,7 @@ public class SysDictService extends BaseService<SysDictMapper, SysDict>{
         QueryWrapper<SysDict> queryWrapper = new QueryWrapper<>();
         queryWrapper.eq("parent_id",id);
         long count = baseMapper.selectCount(queryWrapper);
-        return count > 0 ? true : false;
+        return count > 0;
     }
 
     /**
@@ -180,5 +180,66 @@ public class SysDictService extends BaseService<SysDictMapper, SysDict>{
      */
     public void clearDictCache(String dictCode) {
         RedisUtil.del(CACHE_DICT_TYPE + dictCode);
+    }
+
+    /**
+     * 清除所有字典缓存
+     */
+    public void clearAllDictCache() {
+        String[] keys = RedisUtil.allKey(CACHE_DICT_TYPE + "*");
+        if (keys != null && keys.length > 0) {
+            RedisUtil.del(keys);
+        }
+    }
+
+    @Override
+    public boolean save(SysDict entity) {
+        boolean result = super.save(entity);
+        if (result && entity.getParentId() != null) {
+            // 新增字典项时，清除父级字典类型的缓存
+            SysDict parent = getById(entity.getParentId());
+            if (parent != null) {
+                clearDictCache(parent.getCode());
+            }
+        }
+        return result;
+    }
+
+    @Override
+    public boolean updateById(SysDict entity) {
+        SysDict oldDict = getById(entity.getId());
+        boolean result = super.updateById(entity);
+        if (result) {
+            if (oldDict != null && oldDict.getIsType() == 1) {
+                // 修改字典类型时，清除该类型缓存
+                clearDictCache(oldDict.getCode());
+            } else if (oldDict != null && oldDict.getParentId() != null) {
+                // 修改字典项时，清除父级字典类型缓存
+                SysDict parent = getById(oldDict.getParentId());
+                if (parent != null) {
+                    clearDictCache(parent.getCode());
+                }
+            }
+        }
+        return result;
+    }
+
+    @Override
+    public boolean removeById(java.io.Serializable id) {
+        SysDict dict = getById(id);
+        boolean result = super.removeById(id);
+        if (result && dict != null) {
+            if (dict.getIsType() == 1) {
+                // 删除字典类型时，清除该类型缓存
+                clearDictCache(dict.getCode());
+            } else if (dict.getParentId() != null) {
+                // 删除字典项时，清除父级字典类型缓存
+                SysDict parent = getById(dict.getParentId());
+                if (parent != null) {
+                    clearDictCache(parent.getCode());
+                }
+            }
+        }
+        return result;
     }
 }

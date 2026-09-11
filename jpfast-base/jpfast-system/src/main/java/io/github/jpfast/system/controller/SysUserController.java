@@ -86,6 +86,7 @@ public class SysUserController extends BaseController<SysUserService,SysUser> {
     }
 
     @GetMapping("/all")
+    @SaCheckPermission(orRole = BaseConstant.ROLE_SUPER_ADMIN, value = "system:user:view")
     @Operation(summary = "获取全部用户")
     public R<List<SysUser>> all() {
         List<SysUser> users = service.list();
@@ -286,6 +287,7 @@ public class SysUserController extends BaseController<SysUserService,SysUser> {
     }
 
     @Operation(summary = "当前用户登录日志")
+    @SaCheckPermission(orRole = BaseConstant.ROLE_SUPER_ADMIN, value = "system:user:view")
     @GetMapping("/loginLogs")
     public R loginLogs() {
         LambdaQueryWrapper<SysLog> query = new LambdaQueryWrapper<>();

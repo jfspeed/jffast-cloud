@@ -9,11 +9,10 @@ import io.github.jpfast.common.core.util.page.PageReq;
 import io.github.jpfast.system.entity.SysLog;
 import io.github.jpfast.system.service.SysLogService;
 import io.github.jpfast.common.web.domain.dto.R;
+import io.github.jpfast.log.annotation.SLog;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
@@ -36,5 +35,14 @@ public class SysLogController extends BaseController<SysLogService, SysLog> {
     public R titleList() {
         List<String> titles = service.titleList();
         return R.success(titles);
+    }
+
+    @SLog(title = "清理历史日志")
+    @SaCheckPermission(orRole = BaseConstant.ROLE_SUPER_ADMIN, value = "system:log:delete")
+    @Operation(summary = "清理指定天数前的日志")
+    @DeleteMapping("/clean")
+    public R<Integer> clean(@RequestParam(defaultValue = "90") int days) {
+        int count = service.cleanLogs(days);
+        return R.success(count);
     }
 }

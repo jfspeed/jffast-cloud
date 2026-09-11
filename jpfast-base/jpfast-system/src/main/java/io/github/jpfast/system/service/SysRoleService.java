@@ -83,13 +83,18 @@ public class SysRoleService extends BaseService<SysRoleMapper, SysRole>{
         // 先将普通用户角色的id查出来
         QueryWrapper<SysRole> query = new QueryWrapper<>();
         query.eq("role_key", BaseConstant.ROLE_COMMON);
-        Long ptyhId = baseMapper.selectOne(query).getId();
+        SysRole commonRole = baseMapper.selectOne(query);
+        if (commonRole == null) {
+            throw new io.github.jpfast.common.core.exception.BusinessException("普通用户角色不存在，请检查初始化数据");
+        }
+        Long ptyhId = commonRole.getId();
         QueryWrapper<SysRole> query1 = new QueryWrapper<>();
         query1.ne("id",ptyhId); // 排除普通用户
         query1.select("id");
         query1.orderByDesc("id"); // id倒序排序
         query1.last("limit 1"); // 取id最大的那一条
-        Long id = baseMapper.selectOne(query1).getId();
+        SysRole maxRole = baseMapper.selectOne(query1);
+        Long id = maxRole != null ? maxRole.getId() : ptyhId;
         Long createId = id+1;
         if (ptyhId.equals(createId)){
             createId = id+1;

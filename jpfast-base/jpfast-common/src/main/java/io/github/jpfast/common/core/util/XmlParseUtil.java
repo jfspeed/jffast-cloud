@@ -45,13 +45,4 @@ public class XmlParseUtil {
 
         return null;
     }
-
-    public static void main(String[] args) {
-        String xmlStr = "<msg fromusername=\"xxxx\"  cardversion=\"\" extflag=\"0\"></msg>";
-
-        String fromUsername = getParamFromXml(xmlStr, "fromusername");
-        log.info("解析到的fromusername：{}", fromUsername);
-        String encryptusername = getParamFromXml(xmlStr, "encryptusername");
-        log.info("解析到的encryptusername：{}", encryptusername);
-    }
 }

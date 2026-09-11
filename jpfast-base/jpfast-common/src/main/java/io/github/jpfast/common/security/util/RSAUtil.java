@@ -83,7 +83,7 @@ public class RSAUtil {
         return encryptByPublicKey(pwd, jpFastProperties.getPublicKey());
     }
 
-    public static List<String> generateKey(){
+    public static List<String> generateKey() {
         ArrayList<String> list = new ArrayList<>();
         KeyPair keyPair = SecureUtil.generateKeyPair(AsymmetricAlgorithm.RSA_ECB_PKCS1.getValue(), 2048);
         PublicKey publicKey = keyPair.getPublic();
@@ -116,27 +116,6 @@ public class RSAUtil {
             throw new RuntimeException(e);
         }
 
-        String plainText = "jd_supplier_123456";
-        log.debug("原始明文：{}", plainText);
-
-        String encryptResult = encryptByPublicKey(plainText, publicKeyStr);
-        log.debug("公钥加密后（Base64）：{}", encryptResult);
-
-        String decryptResult = decryptByPrivateKey(encryptResult, privateKeyStr);
-        log.debug("私钥解密后：{}", decryptResult);
-
-        String signResult = encryptByPrivateKey(plainText, privateKeyStr);
-        log.debug("私钥加密（签名）后：{}", signResult);
-
-        String verifyResult = decryptByPublicKey(signResult, publicKeyStr);
-        log.debug("公钥解密（验签）后：{}", verifyResult);
-
         return list;
-    }
-
-    public static void main(String[] args) {
-        log.info(RSAUtil.encryptByPublicKey("123456", "替换为公钥"));
-        log.info("===========================================================================");
-        generateKey();
     }
 }

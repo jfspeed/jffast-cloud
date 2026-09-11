@@ -10,14 +10,13 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
-import java.util.Date;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.TreeMap;
 
-import org.springframework.util.DigestUtils;
+import javax.crypto.Mac;
+import javax.crypto.spec.SecretKeySpec;
 
-import cn.hutool.core.date.DateUtil;
 import lombok.extern.slf4j.Slf4j;
 
 @Slf4j
@@ -46,7 +45,27 @@ public class ApiParamSignUtil {
                     .append("&");
         }
         paramStr.append("secretKey=").append(secretKey);
-        return DigestUtils.md5DigestAsHex(paramStr.toString().getBytes(StandardCharsets.UTF_8));
+        return hmacSha256(paramStr.toString(), secretKey);
+    }
+
+    private static String hmacSha256(String data, String secret) {
+        try {
+            Mac mac = Mac.getInstance("HmacSHA256");
+            SecretKeySpec secretKeySpec = new SecretKeySpec(secret.getBytes(StandardCharsets.UTF_8), "HmacSHA256");
+            mac.init(secretKeySpec);
+            byte[] hash = mac.doFinal(data.getBytes(StandardCharsets.UTF_8));
+            StringBuilder hexString = new StringBuilder();
+            for (byte b : hash) {
+                String hex = Integer.toHexString(0xff & b);
+                if (hex.length() == 1) {
+                    hexString.append('0');
+                }
+                hexString.append(hex);
+            }
+            return hexString.toString();
+        } catch (Exception e) {
+            throw new RuntimeException("HMAC-SHA256签名失败", e);
+        }
     }
 
     public static String appendParamsToUrl(String baseUrl, Map<String, String> params) throws UnsupportedEncodingException {
@@ -100,19 +119,5 @@ public class ApiParamSignUtil {
         }
     }
 
-    public static void main(String[] args) throws IOException {
-        Date today = DateUtil.date();
-        log.info("{}" ,DateUtil.beginOfDay(today));
-        log.info("{}", DateUtil.endOfDay(today));
 
-        String secretKey = "zFJGw4q35jENW46FC0jfJLTl6Ex5QKs4";
-        Map<String, String> params = new HashMap<>();
-        params.put("timestamp", String.valueOf(System.currentTimeMillis()));
-        params.put("productCode", "112511B021");
-        params.put("productVersion", "E1");
-        params = generateAndAddApiSecret(secretKey, params);
-        log.info("签名后的参数: {}", params);
-        String fullUrl = appendParamsToUrl("https://jptool.cn/insurance-validation/rule/executeRule", params);
-        log.info("拼接后的URL: {}", fullUrl);
-    }
 }

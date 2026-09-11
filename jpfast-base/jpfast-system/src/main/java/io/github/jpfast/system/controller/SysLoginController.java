@@ -224,39 +224,48 @@ public class SysLoginController {
 
     @PostMapping("/phoneLogin")
     @Operation(summary = "手机号码和短信验证码登录")
-    public R phoneLogin(String phone, String code, HttpServletRequest request){
+    public R phoneLogin(@RequestParam String phone, @RequestParam String code, HttpServletRequest request) {
         try {
-            SysUser user = sysUserService.getUser(null,null,phone);
-            String verCode = RedisUtil.get(BaseConstant.CACHE_VER_CODE+phone);
+            if (StrUtil.isBlank(phone) || StrUtil.isBlank(code)) {
+                return R.error("手机号和验证码不能为空");
+            }
+
+            SysUser user = sysUserService.getUser(null, null, phone);
+            if (user == null) {
+                return R.error("用户不存在");
+            }
+
+            String verCode = RedisUtil.get(BaseConstant.CACHE_VER_CODE + phone);
             if (Objects.isNull(verCode) || !code.equals(verCode)) {
                 return R.error("验证码错误或已失效，请重新发送");
             }
-            RedisUtil.del(BaseConstant.CACHE_VER_CODE+phone);
-            SysLog sysLog = new SysLog(IPUtil.getIpAddress(request),"手机号码登录","phoneLogin");
+            RedisUtil.del(BaseConstant.CACHE_VER_CODE + phone);
+
+            SysLog sysLog = new SysLog(IPUtil.getIpAddress(request), "手机号码登录", "phoneLogin");
             sysLog.setId(IdUtils.snowflakeShort());
-            sysLog.setCreateBy(user != null ? user.getId() : null);
+            sysLog.setCreateBy(user.getId());
             sysLog.setState("成功");
             SysSafe safe = sysSafeService.list().get(0);
-            Map<String,Object> map = userLogin(user,sysLog,safe,phone);
+            Map<String, Object> map = userLogin(user, sysLog, safe, phone);
             return R.success(map);
         } catch (BusinessException e) {
-            SysUser user = sysUserService.getUser(null,null,phone);
-            SysLog sysLog = new SysLog(IPUtil.getIpAddress(request),"手机号码登录","phoneLogin");
+            SysUser user = sysUserService.getUser(null, null, phone);
+            SysLog sysLog = new SysLog(IPUtil.getIpAddress(request), "手机号码登录", "phoneLogin");
             sysLog.setId(IdUtils.snowflakeShort());
             sysLog.setCreateBy(user != null ? user.getId() : null);
             sysLog.setInfo(e.getMessage());
             sysLog.setState("失败");
             sysLogService.save(sysLog);
-            return R.error(e.getCode(),e.getMessage());
-        }catch (Exception e) {
-            SysUser user = sysUserService.getUser(null,null,phone);
-            SysLog sysLog = new SysLog(IPUtil.getIpAddress(request),"手机号码登录","phoneLogin");
+            return R.error(e.getCode(), e.getMessage());
+        } catch (Exception e) {
+            SysUser user = sysUserService.getUser(null, null, phone);
+            SysLog sysLog = new SysLog(IPUtil.getIpAddress(request), "手机号码登录", "phoneLogin");
             sysLog.setId(IdUtils.snowflakeShort());
             sysLog.setCreateBy(user != null ? user.getId() : null);
             sysLog.setInfo(BaseConstant.UNKNOWN_EXCEPTION);
             sysLog.setState("失败");
             sysLogService.save(sysLog);
-            log.error("",e);
+            log.error("", e);
             return R.error(BaseConstant.UNKNOWN_EXCEPTION);
         }
     }

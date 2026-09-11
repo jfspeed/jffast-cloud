@@ -43,6 +43,7 @@ public class SysDictController extends BaseController<SysDictService,SysDict> {
     }
 
     @GetMapping("/detail/{id}")
+    @SaCheckPermission(orRole = BaseConstant.ROLE_SUPER_ADMIN, value = "system:dict:view")
     @Operation(summary = "根据id获取信息")
     public R getById(@PathVariable("id") Long id) {
         return R.success(service.getById(id));
@@ -50,6 +51,7 @@ public class SysDictController extends BaseController<SysDictService,SysDict> {
 
     @SLog(title = "生成字典编码")
     @GetMapping("/createDictCode")
+    @SaCheckPermission(orRole = BaseConstant.ROLE_SUPER_ADMIN, value = "system:dict:view")
     @Operation(summary = "生成字典编码")
     public R createDictCode(String dictName) {
         String dictCode = PinyinUtil.getFirstLetter(dictName,"").toUpperCase();
@@ -57,6 +59,7 @@ public class SysDictController extends BaseController<SysDictService,SysDict> {
     }
 
     @GetMapping("/hasDictByName")
+    @SaCheckPermission(orRole = BaseConstant.ROLE_SUPER_ADMIN, value = "system:dict:view")
     @Operation(summary = "判断字典名称是否重复")
     public R hasDictByName(String dictName, Long id){
         boolean flag = service.hasDictByNameAndCode(dictName, null,id);
@@ -72,6 +75,7 @@ public class SysDictController extends BaseController<SysDictService,SysDict> {
     }
 
     @GetMapping("/hasDictByCode")
+    @SaCheckPermission(orRole = BaseConstant.ROLE_SUPER_ADMIN, value = "system:dict:view")
     @Operation(summary = "判断字典代码是否重复")
     public R hasDictByCode(String dictCode, Long id){
         boolean flag = service.hasDictByNameAndCode(null, dictCode,id);
@@ -89,13 +93,11 @@ public class SysDictController extends BaseController<SysDictService,SysDict> {
     @RateLimit(value = "default")
     @Operation(summary = "新增字典")
     public R insert(@RequestBody SysDict dict) {
-        if (service.hasDictByNameAndCode(dict.getName(), null,dict.getId())){
-            String name = service.createName(dict.getName());
-            dict.setName(name);
+        if (service.hasDictByNameAndCode(dict.getName(), null, dict.getId())){
+            return R.error("字典名称已存在");
         }
         if (service.hasDictByNameAndCode(null, dict.getCode(), dict.getId())){
-            String code = service.createCode(dict.getCode());
-            dict.setCode(code);
+            return R.error("字典编码已存在");
         }
         dict.setId(IdUtils.snowflakeShort());
         service.save(dict);
@@ -109,13 +111,11 @@ public class SysDictController extends BaseController<SysDictService,SysDict> {
     @DistributedLock(key = "'dict:' + #dict.id", expireTime = 10000)
     @Operation(summary = "修改")
     public R update(@RequestBody SysDict dict) {
-        if (service.hasDictByNameAndCode(dict.getName(), null,dict.getId())){
-            String name = service.createName(dict.getName());
-            dict.setName(name);
+        if (service.hasDictByNameAndCode(dict.getName(), null, dict.getId())){
+            return R.error("字典名称已存在");
         }
         if (service.hasDictByNameAndCode(null, dict.getCode(), dict.getId())){
-            String code = service.createCode(dict.getCode());
-            dict.setCode(code);
+            return R.error("字典编码已存在");
         }
         service.updateById(dict);
         service.clearDictCache(dict.getCode());
@@ -141,6 +141,7 @@ public class SysDictController extends BaseController<SysDictService,SysDict> {
     }
 
     @GetMapping("/getByTypeCode")
+    @SaCheckPermission(orRole = BaseConstant.ROLE_SUPER_ADMIN, value = "system:dict:view")
     @Operation(summary = "根据字典类型代码查询字典项列表")
     public R getByTypeCode(String dictCode) {
         SysDict one = service.getByDictCode(dictCode);

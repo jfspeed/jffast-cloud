@@ -4,7 +4,6 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.stream.Collectors;
 
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -25,14 +24,16 @@ import io.github.jpfast.system.mapper.SysNotificationRecordMapper;
 import io.github.jpfast.system.mapper.SysUserMapper;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 
+import jakarta.annotation.Resource;
+
 @Service
 @ConditionalOnProperty(name = "jpfast.system.notification.enabled", havingValue = "true")
 public class SysNotificationRecordService extends BaseService<SysNotificationRecordMapper, SysNotificationRecord> {
 
-    @Autowired
+    @Resource
     private SysNotificationMapper sysNotificationMapper;
 
-    @Autowired
+    @Resource
     private SysUserMapper sysUserMapper;
 
     public PageRes<SysNotificationRecord> page(SysNotificationRecord param, PageReq pageReq) {
@@ -91,18 +92,27 @@ public class SysNotificationRecordService extends BaseService<SysNotificationRec
     }
 
     public PageRes<UserNotificationVO> getUserNotificationPage(Long userId, String title, Integer isRead, String type, PageReq pageReq) {
+        // 1. 先分页查询记录
         LambdaQueryWrapper<SysNotificationRecord> recordQuery = new LambdaQueryWrapper<>();
         recordQuery.eq(SysNotificationRecord::getUserId, userId);
         if (isRead != null) {
             recordQuery.eq(SysNotificationRecord::getIsRead, isRead);
         }
         recordQuery.orderByDesc(SysNotificationRecord::getCreateTime);
-        List<SysNotificationRecord> records = baseMapper.selectList(recordQuery);
 
-        if (records.isEmpty()) {
+        long total = baseMapper.selectCount(recordQuery);
+        if (total == 0) {
             return new PageRes<>(0L, 0L, List.of());
         }
 
+        recordQuery.last("LIMIT " + (pageReq.getPageNo() - 1) * pageReq.getPageSize() + ", " + pageReq.getPageSize());
+        List<SysNotificationRecord> records = baseMapper.selectList(recordQuery);
+
+        if (records.isEmpty()) {
+            return new PageRes<>(total, 0L, List.of());
+        }
+
+        // 2. 查询关联的通知
         List<Long> notificationIds = records.stream()
                 .map(SysNotificationRecord::getNotificationId)
                 .distinct()
@@ -139,13 +149,8 @@ public class SysNotificationRecordService extends BaseService<SysNotificationRec
             return vo;
         }).filter(vo -> vo != null).collect(Collectors.toList());
 
-        int total = voList.size();
-        int fromIndex = (pageReq.getPageNo() - 1) * pageReq.getPageSize();
-        int toIndex = Math.min(fromIndex + pageReq.getPageSize(), total);
-        List<UserNotificationVO> pageList = fromIndex < total ? voList.subList(fromIndex, toIndex) : List.of();
         long pages = (total + pageReq.getPageSize() - 1) / pageReq.getPageSize();
-
-        return new PageRes<>((long) total, pages, pageList);
+        return new PageRes<>(total, pages, voList);
     }
 
     @Transactional
@@ -156,44 +161,41 @@ public class SysNotificationRecordService extends BaseService<SysNotificationRec
         SysNotificationRecord record = baseMapper.selectOne(queryWrapper);
 
         if (record == null) {
-            record = new SysNotificationRecord();
-            record.setNotificationId(notificationId);
-            record.setUserId(userId);
-            record.setIsRead(1);
-            record.setReadTime(LocalDateTime.now());
-            baseMapper.insert(record);
-        } else {
-            record.setIsRead(1);
-            record.setReadTime(LocalDateTime.now());
-            baseMapper.updateById(record);
+            throw new io.github.jpfast.common.core.exception.BusinessException("通知记录不存在");
         }
+        record.setIsRead(1);
+        record.setReadTime(LocalDateTime.now());
+        baseMapper.updateById(record);
     }
 
     @Transactional
     public void markAllAsRead(Long userId) {
-        LambdaQueryWrapper<SysNotificationRecord> queryWrapper = new LambdaQueryWrapper<>();
-        queryWrapper.eq(SysNotificationRecord::getUserId, userId);
-        queryWrapper.eq(SysNotificationRecord::getIsRead, 0);
-        List<SysNotificationRecord> records = baseMapper.selectList(queryWrapper);
-
-        for (SysNotificationRecord record : records) {
-            record.setIsRead(1);
-            record.setReadTime(LocalDateTime.now());
-            baseMapper.updateById(record);
-        }
+        SysNotificationRecord update = new SysNotificationRecord();
+        update.setIsRead(1);
+        update.setReadTime(LocalDateTime.now());
+        baseMapper.update(update, new LambdaQueryWrapper<SysNotificationRecord>()
+                .eq(SysNotificationRecord::getUserId, userId)
+                .eq(SysNotificationRecord::getIsRead, 0));
     }
 
     public NotificationStatRes getNotificationStats(Long notificationId, String userName, Integer isRead, PageReq pageReq) {
-        LambdaQueryWrapper<SysNotificationRecord> queryWrapper = new LambdaQueryWrapper<>();
-        queryWrapper.eq(SysNotificationRecord::getNotificationId, notificationId);
+        // 1. 统计总数
+        LambdaQueryWrapper<SysNotificationRecord> countQuery = new LambdaQueryWrapper<>();
+        countQuery.eq(SysNotificationRecord::getNotificationId, notificationId);
+        long total = baseMapper.selectCount(countQuery);
 
-        List<SysNotificationRecord> allRecords = baseMapper.selectList(queryWrapper);
-
-        if (allRecords.isEmpty()) {
+        if (total == 0) {
             return new NotificationStatRes(0L, 0L, List.of(), 0L, 0L);
         }
 
-        List<Long> userIds = allRecords.stream()
+        // 2. 分页查询记录
+        LambdaQueryWrapper<SysNotificationRecord> recordQuery = new LambdaQueryWrapper<>();
+        recordQuery.eq(SysNotificationRecord::getNotificationId, notificationId);
+        recordQuery.last("LIMIT " + (pageReq.getPageNo() - 1) * pageReq.getPageSize() + ", " + pageReq.getPageSize());
+        List<SysNotificationRecord> records = baseMapper.selectList(recordQuery);
+
+        // 3. 查询关联用户
+        List<Long> userIds = records.stream()
                 .map(SysNotificationRecord::getUserId)
                 .distinct()
                 .collect(Collectors.toList());
@@ -202,7 +204,7 @@ public class SysNotificationRecordService extends BaseService<SysNotificationRec
         java.util.Map<Long, SysUser> userMap = users.stream()
                 .collect(Collectors.toMap(SysUser::getId, u -> u));
 
-        List<NotificationStatVO> voList = allRecords.stream().map(record -> {
+        List<NotificationStatVO> voList = records.stream().map(record -> {
             SysUser user = userMap.get(record.getUserId());
             return new NotificationStatVO(
                     record.getId(),
@@ -214,6 +216,7 @@ public class SysNotificationRecordService extends BaseService<SysNotificationRec
             );
         }).collect(Collectors.toList());
 
+        // 4. 过滤（内存过滤，因为是分页后的数据）
         if (userName != null && !userName.isBlank()) {
             voList = voList.stream()
                     .filter(vo -> (vo.getUserName() != null && vo.getUserName().contains(userName))
@@ -226,16 +229,14 @@ public class SysNotificationRecordService extends BaseService<SysNotificationRec
                     .collect(Collectors.toList());
         }
 
-        long readCount = voList.stream().filter(vo -> vo.getIsRead() == 1).count();
-        long unreadCount = voList.stream().filter(vo -> vo.getIsRead() == 0).count();
+        // 5. 统计已读/未读（使用DB计数）
+        long readCount = baseMapper.selectCount(new LambdaQueryWrapper<SysNotificationRecord>()
+                .eq(SysNotificationRecord::getNotificationId, notificationId)
+                .eq(SysNotificationRecord::getIsRead, 1));
+        long unreadCount = total - readCount;
 
-        int total = voList.size();
-        int fromIndex = (pageReq.getPageNo() - 1) * pageReq.getPageSize();
-        int toIndex = Math.min(fromIndex + pageReq.getPageSize(), total);
-        List<NotificationStatVO> pageList = fromIndex < total ? voList.subList(fromIndex, toIndex) : List.of();
         long pages = (total + pageReq.getPageSize() - 1) / pageReq.getPageSize();
-
-        return new NotificationStatRes((long) total, pages, pageList, readCount, unreadCount);
+        return new NotificationStatRes(total, pages, voList, readCount, unreadCount);
     }
 
     @Transactional

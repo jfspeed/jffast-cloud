@@ -12,7 +12,11 @@ public interface BaseConstant {
     String PARENT_ID_STR = "0";
     Long PARENT_ID = 0L;
     String PARENT_VIEW = "ParentView";
+
+    @Deprecated
     String initPassword = "A@123456";
+    String INIT_PASSWORD = "A@123456";
+
     Integer DELETED_NO = 0;
     Integer DELETED_YES = 1;
     String TENANT_DEFAULT = "default";
@@ -22,7 +26,7 @@ public interface BaseConstant {
     String CACHE_ALL_MENU_ID_LIST = CACHE_PREFIX + "getAllMenuIdList:";
     String CACHE_VER_CODE = CACHE_PREFIX + "login:verCode:";
     String CACHE_ERROR_COUNT = CACHE_PREFIX + "login:errorCount:";
-    String CACHE_CAPTCHA_CHARS = CACHE_PREFIX + ":23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
+    String CACHE_CAPTCHA_CHARS = CACHE_PREFIX + "captcha:chars";
     String TOKEN_HEADER = "token";
 
     String DATA_SCOPE_DEPT_ID = "bmid";

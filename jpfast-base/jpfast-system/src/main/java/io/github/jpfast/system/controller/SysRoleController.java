@@ -44,6 +44,7 @@ public class SysRoleController extends BaseController<SysRoleService,SysRole> {
     }
 
     @GetMapping("/detail/{id}")
+    @SaCheckPermission(orRole = BaseConstant.ROLE_SUPER_ADMIN, value = "system:role:view")
     @Operation(summary = "根据id获取信息")
     public R getById(@PathVariable("id") Long id) {
         return R.success(service.getById(id));
@@ -51,6 +52,7 @@ public class SysRoleController extends BaseController<SysRoleService,SysRole> {
 
     @SLog(title = "生成角色代码")
     @GetMapping("/createDictCode")
+    @SaCheckPermission(orRole = BaseConstant.ROLE_SUPER_ADMIN, value = "system:role:view")
     @Operation(summary = "生成角色代码")
     public R createDictCode(String roleName) {
         String roleKey = PinyinUtil.getFirstLetter(roleName,"").toUpperCase();
@@ -112,6 +114,7 @@ public class SysRoleController extends BaseController<SysRoleService,SysRole> {
     }
 
     @GetMapping("/roleSelect")
+    @SaCheckPermission(orRole = BaseConstant.ROLE_SUPER_ADMIN, value = "system:role:view")
     @Operation(summary = "角色下拉框")
     public R roleSelect() {
         QueryWrapper<SysRole> queryWrapper = new QueryWrapper<>();

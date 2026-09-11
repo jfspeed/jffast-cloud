@@ -102,20 +102,4 @@ public class SignUtils {
             return false;
         }
     }
-
-    public static void main(String[] args) {
-        String secretKey = "my_private_secret_2026";
-        Map<String, String> businessParams = new HashMap<>();
-        businessParams.put("businessModule", "user_center");
-        businessParams.put("userId", "1001");
-        Map<String, String> requestParams = generateSign(businessParams, secretKey);
-        log.info("调用方请求参数：{}", requestParams);
-
-        boolean isValid = verifySign(requestParams, secretKey);
-        log.info("签名校验结果：{}", isValid ? "合法" : "非法");
-
-        requestParams.put("userId", "1002");
-        boolean isInvalid = verifySign(requestParams, secretKey);
-        log.info("篡改参数后校验结果：{}", isInvalid ? "合法" : "非法");
-    }
 }

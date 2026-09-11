@@ -17,11 +17,11 @@ import java.util.Map;
  *       github:
  *         client-id: xxx
  *         client-secret: xxx
- *         redirect-uri: http://localhost:8080/social/callback/github
+ *         redirect-uri: http://localhost:7200/social/callback/github
  *       gitee:
  *         client-id: xxx
  *         client-secret: xxx
- *         redirect-uri: http://localhost:8080/social/callback/gitee
+ *         redirect-uri: http://localhost:7200/social/callback/gitee
  * </pre>
  *
  * @author jpfast

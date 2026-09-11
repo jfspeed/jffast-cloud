@@ -3,7 +3,6 @@ package io.github.jpfast.system.controller;
 import java.util.List;
 
 import org.springdoc.core.annotations.ParameterObject;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
@@ -15,9 +14,11 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import cn.dev33.satoken.annotation.SaCheckPermission;
 import io.github.jpfast.security.annotation.DistributedLock;
 import io.github.jpfast.log.annotation.SLog;
 import io.github.jpfast.security.annotation.RateLimit;
+import io.github.jpfast.common.core.base.BaseConstant;
 import io.github.jpfast.common.data.base.BaseController;
 import io.github.jpfast.common.web.domain.dto.R;
 import io.github.jpfast.common.security.util.LoginUtil;
@@ -38,22 +39,28 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 @ConditionalOnProperty(name = "jpfast.system.notification.enabled", havingValue = "true")
 public class SysNotificationController extends BaseController<SysNotificationService, SysNotification> {
 
-    @Autowired
-    private SysNotificationRecordService sysNotificationRecordService;
+    private final SysNotificationRecordService sysNotificationRecordService;
+
+    public SysNotificationController(SysNotificationRecordService sysNotificationRecordService) {
+        this.sysNotificationRecordService = sysNotificationRecordService;
+    }
 
     @GetMapping("/page")
+    @SaCheckPermission(orRole = BaseConstant.ROLE_SUPER_ADMIN, value = "system:notification:view")
     @Operation(summary = "分页查询")
     public R<PageRes<SysNotification>> page(@ModelAttribute SysNotification param, @ParameterObject PageReq pageReq) {
         return R.success(service.page(param, pageReq));
     }
 
     @GetMapping("/detail/{id}")
+    @SaCheckPermission(orRole = BaseConstant.ROLE_SUPER_ADMIN, value = "system:notification:view")
     @Operation(summary = "根据ID获取详情")
     public R<SysNotification> detail(@PathVariable("id") Long id) {
         return R.success(service.getById(id));
     }
 
     @PostMapping("/create")
+    @SaCheckPermission(orRole = BaseConstant.ROLE_SUPER_ADMIN, value = "system:notification:add")
     @Operation(summary = "新增")
     @SLog(title = "新增系统通知")
     @RateLimit(value = "default")
@@ -63,6 +70,7 @@ public class SysNotificationController extends BaseController<SysNotificationSer
     }
 
     @PutMapping("/update")
+    @SaCheckPermission(orRole = BaseConstant.ROLE_SUPER_ADMIN, value = "system:notification:update")
     @Operation(summary = "修改")
     @SLog(title = "修改系统通知")
     @DistributedLock(key = "'notification:' + #entity.id", expireTime = 10000)
@@ -72,6 +80,7 @@ public class SysNotificationController extends BaseController<SysNotificationSer
     }
 
     @DeleteMapping("/{id}")
+    @SaCheckPermission(orRole = BaseConstant.ROLE_SUPER_ADMIN, value = "system:notification:delete")
     @Operation(summary = "删除")
     @SLog(title = "删除系统通知")
     public R<String> delete(@PathVariable("id") Long id) {
@@ -81,12 +90,14 @@ public class SysNotificationController extends BaseController<SysNotificationSer
     }
 
     @GetMapping("/all")
+    @SaCheckPermission(orRole = BaseConstant.ROLE_SUPER_ADMIN, value = "system:notification:view")
     @Operation(summary = "获取全部")
     public R<List<SysNotification>> all() {
         return R.success(service.list());
     }
 
     @PostMapping("/send")
+    @SaCheckPermission(orRole = BaseConstant.ROLE_SUPER_ADMIN, value = "system:notification:send")
     @Operation(summary = "发送通知")
     @SLog(title = "发送系统通知")
     @RateLimit(value = "default")
@@ -96,6 +107,7 @@ public class SysNotificationController extends BaseController<SysNotificationSer
     }
 
     @PostMapping("/copy/{id}")
+    @SaCheckPermission(orRole = BaseConstant.ROLE_SUPER_ADMIN, value = "system:notification:add")
     @Operation(summary = "复制通知")
     @SLog(title = "复制系统通知")
     public R<SysNotification> copy(@PathVariable("id") Long id) {
@@ -103,6 +115,7 @@ public class SysNotificationController extends BaseController<SysNotificationSer
     }
 
     @GetMapping("/stats/{id}")
+    @SaCheckPermission(orRole = BaseConstant.ROLE_SUPER_ADMIN, value = "system:notification:view")
     @Operation(summary = "通知发送统计")
     public R<NotificationStatRes> stats(@PathVariable("id") Long id,
                                          @RequestParam(required = false) String userName,

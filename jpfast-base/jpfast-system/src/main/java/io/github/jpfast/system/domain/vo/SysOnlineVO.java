@@ -25,6 +25,9 @@ public class SysOnlineVO {
     @Schema(description = "头像")
     private String avatar;
 
+    @Schema(description = "登录IP")
+    private String loginIp;
+
     @Schema(description = "登录时间")
     private String loginTime;
 

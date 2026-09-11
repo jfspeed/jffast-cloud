@@ -49,18 +49,21 @@ public class SysDeptController extends BaseController<SysDeptService,SysDept> {
     }
 
     @GetMapping("/all")
+    @SaCheckPermission(orRole = BaseConstant.ROLE_SUPER_ADMIN, value = "system:dept:view")
     @Operation(summary = "获取全部部门")
     public R<List<SysDept>> all() {
         return R.success(service.list(new HashMap<>()));
     }
 
     @GetMapping("/detail/{id}")
+    @SaCheckPermission(orRole = BaseConstant.ROLE_SUPER_ADMIN, value = "system:dept:view")
     @Operation(summary = "根据id获取信息")
     public R getById(@PathVariable("id") Long id) {
         return R.success(service.getById(id));
     }
 
     @GetMapping(value = "/roleDeptTree/{roleId}")
+    @SaCheckPermission(orRole = BaseConstant.ROLE_SUPER_ADMIN, value = "system:dept:view")
     @Operation(summary = "加载对应角色部门列表树")
     public R roleDeptTree(@PathVariable("roleId") Long roleId) {
         Map<String,Object> params = new HashMap<>();
@@ -72,6 +75,7 @@ public class SysDeptController extends BaseController<SysDeptService,SysDept> {
         return R.success(map);
     }
     @GetMapping(value = "/userDeptTree/{userId}")
+    @SaCheckPermission(orRole = BaseConstant.ROLE_SUPER_ADMIN, value = "system:dept:view")
     @Operation(summary = "加载对应用户部门列表树")
     public R userDeptTree(@PathVariable("userId") Long userId) {
         Map<String,Object> params = new HashMap<>();
@@ -153,8 +157,19 @@ public class SysDeptController extends BaseController<SysDeptService,SysDept> {
     }
 
     @GetMapping("/deptUserTree")
+    @SaCheckPermission(orRole = BaseConstant.ROLE_SUPER_ADMIN, value = "system:dept:view")
     @Operation(summary = "部门用户树（部门+人员）")
     public R deptUserTree() {
         return R.success(service.deptUserTree());
+    }
+
+    @SaCheckPermission(orRole = BaseConstant.ROLE_SUPER_ADMIN, value = "system:dept:view")
+    @Operation(summary = "部门用户统计")
+    @GetMapping("/userCount")
+    public R<Map<String, Object>> userCount() {
+        Map<String, Object> result = new HashMap<>();
+        result.put("totalDepts", service.count());
+        result.put("totalUsers", sysUserService.count());
+        return R.success(result);
     }
 }

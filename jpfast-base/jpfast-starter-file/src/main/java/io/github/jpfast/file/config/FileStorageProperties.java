@@ -3,6 +3,9 @@ package io.github.jpfast.file.config;
 import lombok.Data;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
+import java.util.Arrays;
+import java.util.List;
+
 /**
  * 文件存储 Starter 配置属性
  *
@@ -11,6 +14,12 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  *   file:
  *     storage:
  *       type: local           # 存储类型：local（本地）/ minio（MinIO）
+ *       max-size: 10485760    # 最大上传大小（字节），默认 10MB
+ *       allowed-types:        # 允许的文件类型（为空表示允许所有）
+ *         - image/*
+ *         - application/pdf
+ *         - application/msword
+ *         - application/vnd.openxmlformats-officedocument.*
  *       local:
  *         path: upload         # 本地存储目录
  *         access-path: /upload # 访问路径
@@ -29,6 +38,23 @@ public class FileStorageProperties {
 
     /** 存储类型：local（本地）/ minio（MinIO），默认 local */
     private String type = "local";
+
+    /** 最大上传大小（字节），默认 10MB */
+    private long maxSize = 10 * 1024 * 1024;
+
+    /** 允许的文件类型（MIME 类型），为空表示允许所有 */
+    private List<String> allowedTypes = Arrays.asList(
+            "image/*",
+            "application/pdf",
+            "application/msword",
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            "application/vnd.ms-excel",
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            "application/vnd.ms-powerpoint",
+            "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+            "text/plain",
+            "application/zip"
+    );
 
     /** 本地存储配置 */
     private Local local = new Local();

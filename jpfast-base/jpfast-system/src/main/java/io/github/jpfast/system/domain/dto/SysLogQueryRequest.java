@@ -7,23 +7,31 @@ import lombok.EqualsAndHashCode;
 
 @Data
 @EqualsAndHashCode(callSuper = true)
-@Schema(title = "日志查询请求")
+@Schema(description = "日志查询请求")
 public class SysLogQueryRequest extends BaseQueryDTO {
-    @Schema(title = "ip")
+    @Schema(description = "操作IP")
     private String ip;
 
-    @Schema(title = "标题")
+    @Schema(description = "日志标题")
     private String title;
-    @Schema(title = "")
+
+    @Schema(description = "日志内容")
     private String info;
-    @Schema(title = "")
+
+    @Schema(description = "请求方法")
     private String method;
 
-    @Schema(title = "创建者用户名")
+    @Schema(description = "创建者用户名")
     private String createByName;
 
-    @Schema(title = "状态")
+    @Schema(description = "日志状态：1-成功，2-失败")
     private String state;
+
+    @Schema(description = "日志级别：info/warning/error")
+    private String level;
+
+    @Schema(description = "请求URI")
+    private String requestUri;
 
     public SysLogQueryRequest(String ip, String title, String method) {
         this.ip = ip;

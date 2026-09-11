@@ -36,8 +36,8 @@ public class JpFastFileAutoConfiguration {
     @Bean
     @ConditionalOnMissingBean(FileStorageService.class)
     @ConditionalOnProperty(prefix = "jpfast.file.storage", name = "type", havingValue = "local", matchIfMissing = true)
-    public LocalFileStorageService localFileStorageService() {
-        return new LocalFileStorageService();
+    public LocalFileStorageService localFileStorageService(FileStorageProperties properties) {
+        return new LocalFileStorageService(properties);
     }
 
 }

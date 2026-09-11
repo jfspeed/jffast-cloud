@@ -1,0 +1,58 @@
+package io.github.jpfast.system.entity;
+
+import com.baomidou.mybatisplus.annotation.TableField;
+import com.baomidou.mybatisplus.annotation.TableName;
+import io.github.jpfast.common.data.base.BaseEntity;
+import io.swagger.v3.oas.annotations.media.Schema;
+import lombok.Data;
+import lombok.EqualsAndHashCode;
+
+/**
+ * 通知模板实体
+ */
+@Data
+@EqualsAndHashCode(callSuper = true)
+@TableName("sys_notification_template")
+@Schema(description = "通知模板")
+public class SysNotificationTemplate extends BaseEntity {
+
+    @TableField("group_id")
+    @Schema(description = "分组ID")
+    private Long groupId;
+
+    @TableField("name")
+    @Schema(description = "模板名称")
+    private String name;
+
+    @TableField("code")
+    @Schema(description = "模板编码")
+    private String code;
+
+    @TableField("title_template")
+    @Schema(description = "标题模板")
+    private String titleTemplate;
+
+    @TableField("content_template")
+    @Schema(description = "内容模板")
+    private String contentTemplate;
+
+    @TableField("type")
+    @Schema(description = "通知类型")
+    private String type;
+
+    @TableField("level")
+    @Schema(description = "通知级别")
+    private String level;
+
+    @TableField("recipient_type")
+    @Schema(description = "默认接收人类型")
+    private String recipientType;
+
+    @TableField("status")
+    @Schema(description = "状态：0-禁用，1-启用")
+    private Integer status;
+
+    @TableField("remark")
+    @Schema(description = "备注")
+    private String remark;
+}
