@@ -19,6 +19,7 @@
     <modules>
         <module>jpfast-cloud-system</module>
         <module>jpfast-cloud-demo</module>
+        <module>jpfast-cloud-flow</module>
     </modules>
 
 </project>

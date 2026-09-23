@@ -23,7 +23,14 @@ import org.springframework.web.bind.annotation.GetMapping;
  *   <li>返回类型 R 为 jpfast 统一响应体，Feign 会自动反序列化</li>
  * </ul>
  */
-@FeignClient(name = "jpfast-cloud-system", path = "/sys/dashboard")
+// name 必须是**目标服务在 Nacos 注册的 spring.application.name**，即 jpfast-system-service
+// （见 jpfast-cloud-biz/jpfast-cloud-system/src/main/resources/application.yml 的 spring.application.name，
+//  以及网关路由 uri: lb://jpfast-system-service）。
+// 2026-09-22 端到端验收实测：写成构件名 jpfast-cloud-system 时，Feign 在负载均衡阶段就找不到实例 ->
+// GET /api/demo/feign/stats 返回 500「系统异常」，**且不会走 FeignErrorDecoder**（它是给"有 HTTP 响应的
+// 错误"用的，找不到服务是连接层异常），排查时容易误判成下游接口报错。本类自己的注释第 21 行早已写明
+// 这条规则，但代码没遵守——这正是"注释对了、代码没对"的典型。
+@FeignClient(name = "jpfast-system-service", path = "/sys/dashboard")
 public interface SystemDashboardFeignClient {
 
     /**

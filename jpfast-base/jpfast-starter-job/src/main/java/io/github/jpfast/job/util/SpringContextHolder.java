@@ -29,4 +29,19 @@ public class SpringContextHolder implements ApplicationContextAware {
     public static <T> T getBean(String name, Class<T> clazz) {
         return applicationContext.getBean(name, clazz);
     }
+
+    /**
+     * "有就取、没有就 null" —— 供 Starter 里的可选依赖使用
+     * （例如没有配置 Redis 时取不到 {@code JobLock}，任务执行就退化为不加锁）。
+     */
+    public static <T> T tryGetBean(Class<T> clazz) {
+        if (applicationContext == null) {
+            return null;
+        }
+        try {
+            return applicationContext.getBean(clazz);
+        } catch (BeansException e) {
+            return null;
+        }
+    }
 }

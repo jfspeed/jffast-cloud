@@ -8,6 +8,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 
 import io.github.jpfast.common.data.base.BaseService;
 import io.github.jpfast.common.core.util.page.PageReq;
@@ -100,16 +101,14 @@ public class SysNotificationRecordService extends BaseService<SysNotificationRec
         }
         recordQuery.orderByDesc(SysNotificationRecord::getCreateTime);
 
-        long total = baseMapper.selectCount(recordQuery);
-        if (total == 0) {
+        Page<SysNotificationRecord> recordPage = baseMapper.selectPage(pageReq.getPage(), recordQuery);
+        if (recordPage.getTotal() == 0) {
             return new PageRes<>(0L, 0L, List.of());
         }
 
-        recordQuery.last("LIMIT " + (pageReq.getPageNo() - 1) * pageReq.getPageSize() + ", " + pageReq.getPageSize());
-        List<SysNotificationRecord> records = baseMapper.selectList(recordQuery);
-
+        List<SysNotificationRecord> records = recordPage.getRecords();
         if (records.isEmpty()) {
-            return new PageRes<>(total, 0L, List.of());
+            return new PageRes<>(recordPage.getTotal(), 0L, List.of());
         }
 
         // 2. 查询关联的通知
@@ -149,8 +148,7 @@ public class SysNotificationRecordService extends BaseService<SysNotificationRec
             return vo;
         }).filter(vo -> vo != null).collect(Collectors.toList());
 
-        long pages = (total + pageReq.getPageSize() - 1) / pageReq.getPageSize();
-        return new PageRes<>(total, pages, voList);
+        return new PageRes<>(recordPage.getTotal(), recordPage.getPages(), voList);
     }
 
     @Transactional
@@ -191,8 +189,8 @@ public class SysNotificationRecordService extends BaseService<SysNotificationRec
         // 2. 分页查询记录
         LambdaQueryWrapper<SysNotificationRecord> recordQuery = new LambdaQueryWrapper<>();
         recordQuery.eq(SysNotificationRecord::getNotificationId, notificationId);
-        recordQuery.last("LIMIT " + (pageReq.getPageNo() - 1) * pageReq.getPageSize() + ", " + pageReq.getPageSize());
-        List<SysNotificationRecord> records = baseMapper.selectList(recordQuery);
+        Page<SysNotificationRecord> recordPage = baseMapper.selectPage(pageReq.getPage(), recordQuery);
+        List<SysNotificationRecord> records = recordPage.getRecords();
 
         // 3. 查询关联用户
         List<Long> userIds = records.stream()
@@ -235,8 +233,7 @@ public class SysNotificationRecordService extends BaseService<SysNotificationRec
                 .eq(SysNotificationRecord::getIsRead, 1));
         long unreadCount = total - readCount;
 
-        long pages = (total + pageReq.getPageSize() - 1) / pageReq.getPageSize();
-        return new NotificationStatRes(total, pages, voList, readCount, unreadCount);
+        return new NotificationStatRes(recordPage.getTotal(), recordPage.getPages(), voList, readCount, unreadCount);
     }
 
     @Transactional

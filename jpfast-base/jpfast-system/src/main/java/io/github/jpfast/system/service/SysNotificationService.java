@@ -2,26 +2,32 @@ package io.github.jpfast.system.service;
 
 import java.time.LocalDateTime;
 import java.util.Arrays;
+import java.util.Collection;
 import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
 
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 
 import cn.hutool.core.util.StrUtil;
-import cn.hutool.extra.spring.SpringUtil;
 import cn.hutool.json.JSONUtil;
-import io.github.jpfast.common.data.base.BaseService;
 import io.github.jpfast.common.core.exception.BusinessException;
-import io.github.jpfast.common.security.util.LoginUtil;
 import io.github.jpfast.common.core.util.page.PageReq;
 import io.github.jpfast.common.core.util.page.PageRes;
+import io.github.jpfast.common.data.base.BaseService;
 import io.github.jpfast.common.data.util.page.PageUtil;
+import io.github.jpfast.common.security.util.LoginUtil;
+import io.github.jpfast.system.constant.NotificationConstant;
 import io.github.jpfast.system.entity.SysNotification;
 import io.github.jpfast.system.entity.SysNotificationRecord;
 import io.github.jpfast.system.entity.SysUser;
@@ -31,43 +37,29 @@ import io.github.jpfast.system.mapper.SysNotificationMapper;
 import io.github.jpfast.system.mapper.SysUserDeptMapper;
 import io.github.jpfast.system.mapper.SysUserMapper;
 import io.github.jpfast.system.mapper.SysUserRoleMapper;
+import io.github.jpfast.web.websocket.WebSocketService;
 import jakarta.annotation.Resource;
-import jakarta.annotation.PostConstruct;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 
-import java.lang.reflect.Method;
-
+/**
+ * 系统通知服务。
+ * <p>
+ * 三类推送入口：
+ * <ul>
+ *   <li>{@link #sendNotification(SysNotification)}：后台「通知管理」发送已编辑的通知，
+ *       接收人由 recipientType/recipientIds 解析，与调用方共享事务</li>
+ *   <li>{@link #sendToUser} / {@link #sendToUsers}：<b>定向推送</b>，供业务模块、流程引擎等以编程方式调用，
+ *       不依赖登录上下文，且运行在<b>独立事务</b>中——通知写失败不会回滚调用方的主业务</li>
+ *   <li>{@link #sendToAll}：全员广播</li>
+ * </ul>
+ * WebSocket 一律按接收人**定向下发**（{@code sendToUsers}），不做无条件广播。
+ *
+ * @author jpfast
+ */
 @Slf4j
 @Service
 @ConditionalOnProperty(name = "jpfast.system.notification.enabled", havingValue = "true")
 public class SysNotificationService extends BaseService<SysNotificationMapper, SysNotification> {
-
-    /**
-     * 启动期反射自检缓存的句柄。若 WebSocketService 在类路径上但 sendToAll(String) 签名不匹配，
-     * 应用启动时即失败（fail-fast），避免运行到发通知时才 NoSuchMethodException 被吞掉。
-     */
-    private volatile Class<?> webSocketServiceClass;
-    private volatile Method sendToAllMethod;
-    private volatile boolean webSocketAvailable;
-
-    @PostConstruct
-    public void init() {
-        try {
-            Class<?> clazz = Class.forName("io.github.jpfast.biz.websocket.service.WebSocketService");
-            this.webSocketServiceClass = clazz;
-            this.sendToAllMethod = clazz.getMethod("sendToAll", String.class);
-            this.webSocketAvailable = true;
-            log.info("SysNotificationService 反射自检通过：WebSocketService.sendToAll(String) 签名匹配");
-        } catch (ClassNotFoundException e) {
-            log.debug("WebSocketService 不在类路径，WebSocket 通知将跳过");
-            this.webSocketAvailable = false;
-        } catch (NoSuchMethodException e) {
-            throw new IllegalStateException(
-                    "通知服务反射自检失败：WebSocketService.sendToAll(String) 方法签名不匹配，请检查"
-                            + " io.github.jpfast.biz.websocket.service.WebSocketService。", e);
-        }
-    }
 
     @Resource
     private SysNotificationRecordService sysNotificationRecordService;
@@ -81,6 +73,20 @@ public class SysNotificationService extends BaseService<SysNotificationMapper, S
     @Resource
     private SysUserDeptMapper sysUserDeptMapper;
 
+    /**
+     * WebSocket 服务可选注入：jpfast-starter-web 存在且 {@code jpfast.websocket.enabled=true} 时才可用；
+     * 未启用时通知仅落库、跳过实时推送，不影响主流程。
+     */
+    private final ObjectProvider<WebSocketService> webSocketServiceProvider;
+
+    public SysNotificationService(ObjectProvider<WebSocketService> webSocketServiceProvider) {
+        this.webSocketServiceProvider = webSocketServiceProvider;
+    }
+
+    // ────────────────────────────────────────────────────────────────
+    // 查询
+    // ────────────────────────────────────────────────────────────────
+
     public PageRes<SysNotification> page(SysNotification param, PageReq pageReq) {
         LambdaQueryWrapper<SysNotification> queryWrapper = new LambdaQueryWrapper<>();
         queryWrapper.like(StrUtil.isNotBlank(param.getTitle()), SysNotification::getTitle, param.getTitle());
@@ -92,9 +98,13 @@ public class SysNotificationService extends BaseService<SysNotificationMapper, S
         return PageUtil.resultPageMp(baseMapper.selectPage(pageReq.getPage(), queryWrapper));
     }
 
+    // ────────────────────────────────────────────────────────────────
+    // 发送（后台「通知管理」）
+    // ────────────────────────────────────────────────────────────────
+
     @Transactional
     public void sendNotification(SysNotification notification) {
-        String sender = LoginUtil.getLoginUserName();
+        String sender = StrUtil.blankToDefault(LoginUtil.getLoginUserName(), NotificationConstant.DEFAULT_SENDER);
 
         SysNotification existing = null;
         if (notification.getId() != null) {
@@ -102,53 +112,188 @@ public class SysNotificationService extends BaseService<SysNotificationMapper, S
         }
 
         if (existing != null) {
-            if (existing.getStatus() != null && existing.getStatus() == 1) {
+            if (NotificationConstant.STATUS_SENT.equals(existing.getStatus())) {
                 throw new BusinessException("该通知已发送，不能重复发送");
             }
             existing.setSender(sender);
             existing.setRecipientType(notification.getRecipientType());
             existing.setRecipientIds(notification.getRecipientIds());
-            existing.setStatus(1);
+            existing.setStatus(NotificationConstant.STATUS_SENT);
             existing.setSendTime(LocalDateTime.now());
             baseMapper.updateById(existing);
             notification = existing;
         } else {
             notification.setSender(sender);
-            notification.setStatus(1);
+            notification.setStatus(NotificationConstant.STATUS_SENT);
             notification.setSendTime(LocalDateTime.now());
+            applyDefaults(notification);
             baseMapper.insert(notification);
         }
 
-        List<SysUser> users = getRecipientUsers(notification);
-        for (SysUser user : users) {
-            SysNotificationRecord record = new SysNotificationRecord();
-            record.setNotificationId(notification.getId());
-            record.setUserId(user.getId());
-            record.setIsRead(0);
-            sysNotificationRecordService.save(record);
-        }
+        Set<Long> recipientUserIds = getRecipientUsers(notification).stream()
+                .map(SysUser::getId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toCollection(LinkedHashSet::new));
 
-        sendWebSocketMessage(notification);
+        createRecords(notification.getId(), recipientUserIds);
+        pushToUsers(recipientUserIds, notification);
     }
 
-    private void sendWebSocketMessage(SysNotification notification) {
-        if (!webSocketAvailable || webSocketServiceClass == null || sendToAllMethod == null) {
+    // ────────────────────────────────────────────────────────────────
+    // 定向推送（编程式 API，独立事务）
+    // ────────────────────────────────────────────────────────────────
+
+    /**
+     * 给单个用户推送一条通知（独立事务）。
+     *
+     * @param userId  接收人用户 ID
+     * @param title   标题
+     * @param content 内容
+     * @param type    类型，见 {@link NotificationConstant}，为空则 system
+     * @param level   级别，见 {@link NotificationConstant}，为空则 info
+     * @return 通知 ID；接收人为空时返回 null
+     */
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public Long sendToUser(Long userId, String title, String content, String type, String level) {
+        if (userId == null) {
+            return null;
+        }
+        return doSend(Set.of(userId), title, content, type, level, NotificationConstant.DEFAULT_SENDER);
+    }
+
+    /**
+     * 给一批用户推送同一条通知（独立事务）。
+     */
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public Long sendToUsers(Collection<Long> userIds, String title, String content, String type, String level) {
+        return doSend(userIds, title, content, type, level, NotificationConstant.DEFAULT_SENDER);
+    }
+
+    /**
+     * 给一批用户推送同一条通知（独立事务），可指定发送人标识。
+     *
+     * @param sender 发送人标识（业务模块名 / 流程引擎等），为空则「系统」
+     */
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public Long sendToUsers(Collection<Long> userIds, String title, String content,
+                            String type, String level, String sender) {
+        return doSend(userIds, title, content, type, level, sender);
+    }
+
+    /**
+     * 全员广播（独立事务）。
+     */
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public Long sendToAll(String title, String content, String type, String level) {
+        Set<Long> targets = sysUserMapper.selectList(new LambdaQueryWrapper<>()).stream()
+                .map(SysUser::getId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toCollection(LinkedHashSet::new));
+        if (targets.isEmpty()) {
+            log.debug("全员广播跳过：系统内无用户，title={}", title);
+            return null;
+        }
+        return doSend(targets, title, content, type, level, NotificationConstant.DEFAULT_SENDER);
+    }
+
+    // ────────────────────────────────────────────────────────────────
+    // 内部实现
+    // ────────────────────────────────────────────────────────────────
+
+    /**
+     * 定向推送核心实现：落库 → 建接收记录 → 定向下发 WebSocket。
+     */
+    private Long doSend(Collection<Long> userIds, String title, String content,
+                        String type, String level, String sender) {
+        Set<Long> targets = normalizeUserIds(userIds);
+        if (targets.isEmpty()) {
+            log.debug("定向推送跳过：接收人为空，title={}", title);
+            return null;
+        }
+
+        SysNotification notification = new SysNotification();
+        notification.setTitle(title);
+        notification.setContent(content);
+        notification.setType(type);
+        notification.setLevel(level);
+        notification.setSender(sender);
+        notification.setRecipientType(NotificationConstant.RECIPIENT_USER);
+        notification.setRecipientIds(targets.stream().map(String::valueOf).collect(Collectors.joining(",")));
+        notification.setStatus(NotificationConstant.STATUS_SENT);
+        notification.setSendTime(LocalDateTime.now());
+        applyDefaults(notification);
+        baseMapper.insert(notification);
+
+        createRecords(notification.getId(), targets);
+        pushToUsers(targets, notification);
+        return notification.getId();
+    }
+
+    private void applyDefaults(SysNotification notification) {
+        if (StrUtil.isBlank(notification.getType())) {
+            notification.setType(NotificationConstant.TYPE_SYSTEM);
+        }
+        if (StrUtil.isBlank(notification.getLevel())) {
+            notification.setLevel(NotificationConstant.LEVEL_INFO);
+        }
+        if (StrUtil.isBlank(notification.getSender())) {
+            notification.setSender(NotificationConstant.DEFAULT_SENDER);
+        }
+    }
+
+    private Set<Long> normalizeUserIds(Collection<Long> userIds) {
+        if (userIds == null || userIds.isEmpty()) {
+            return new LinkedHashSet<>();
+        }
+        return userIds.stream()
+                .filter(Objects::nonNull)
+                .collect(Collectors.toCollection(LinkedHashSet::new));
+    }
+
+    private void createRecords(Long notificationId, Collection<Long> userIds) {
+        if (notificationId == null || userIds == null || userIds.isEmpty()) {
+            return;
+        }
+        for (Long userId : userIds) {
+            SysNotificationRecord record = new SysNotificationRecord();
+            record.setNotificationId(notificationId);
+            record.setUserId(userId);
+            record.setIsRead(NotificationConstant.UNREAD);
+            sysNotificationRecordService.save(record);
+        }
+    }
+
+    private void pushToUsers(Collection<Long> userIds, SysNotification notification) {
+        WebSocketService webSocketService = webSocketServiceProvider.getIfAvailable();
+        if (webSocketService == null) {
+            return;
+        }
+        Set<Long> targets = normalizeUserIds(userIds);
+        if (targets.isEmpty()) {
             return;
         }
         try {
-            Object webSocketService = SpringUtil.getBean(webSocketServiceClass);
-            Map<String, Object> msg = new HashMap<>();
-            msg.put("type", "notification");
-            msg.put("data", notification);
-            sendToAllMethod.invoke(webSocketService, JSONUtil.toJsonStr(msg));
+            webSocketService.sendToUsers(targets, buildMessage(notification));
         } catch (Exception e) {
-            log.warn("发送WebSocket通知失败", e);
+            log.warn("发送WebSocket通知失败，notificationId={}", notification.getId(), e);
         }
     }
 
+    private String buildMessage(SysNotification notification) {
+        Map<String, Object> msg = new HashMap<>(4);
+        msg.put("type", "notification");
+        msg.put("data", notification);
+        return JSONUtil.toJsonStr(msg);
+    }
+
+    /**
+     * 解析通知的接收人。
+     * <p>
+     * recipientType 为空或 all → 全体用户；role/dept → 关联表解析；user → recipientIds 直接作为用户 ID。
+     */
     private List<SysUser> getRecipientUsers(SysNotification notification) {
         String recipientType = notification.getRecipientType();
-        if (StrUtil.isBlank(recipientType) || "all".equals(recipientType)) {
+        if (StrUtil.isBlank(recipientType) || NotificationConstant.RECIPIENT_ALL.equals(recipientType)) {
             return sysUserMapper.selectList(new LambdaQueryWrapper<>());
         }
 
@@ -169,17 +314,17 @@ public class SysNotificationService extends BaseService<SysNotificationMapper, S
 
         Set<Long> userIds;
         switch (recipientType) {
-            case "role":
+            case NotificationConstant.RECIPIENT_ROLE:
                 List<SysUserRole> userRoles = sysUserRoleMapper.selectList(
                         new LambdaQueryWrapper<SysUserRole>().in(SysUserRole::getRoleId, idSet));
                 userIds = userRoles.stream().map(SysUserRole::getUserId).collect(Collectors.toSet());
                 break;
-            case "dept":
+            case NotificationConstant.RECIPIENT_DEPT:
                 List<SysUserDept> userDepts = sysUserDeptMapper.selectList(
                         new LambdaQueryWrapper<SysUserDept>().in(SysUserDept::getDeptId, idSet));
                 userIds = userDepts.stream().map(SysUserDept::getUserId).collect(Collectors.toSet());
                 break;
-            case "user":
+            case NotificationConstant.RECIPIENT_USER:
                 userIds = idSet;
                 break;
             default:
@@ -205,7 +350,7 @@ public class SysNotificationService extends BaseService<SysNotificationMapper, S
         copy.setLevel(source.getLevel());
         copy.setRecipientType(source.getRecipientType());
         copy.setRecipientIds(source.getRecipientIds());
-        copy.setStatus(0);
+        copy.setStatus(NotificationConstant.STATUS_UNSENT);
         baseMapper.insert(copy);
         return copy;
     }

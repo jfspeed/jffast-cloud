@@ -37,6 +37,18 @@ public class SentinelConfig {
     }
 
     private void handleBlock(HttpServletRequest request, HttpServletResponse response, String blockRequestName, BlockException ex) throws Exception {
+        writeBlockResponse(response, ex);
+    }
+
+    /**
+     * 统一的阻塞响应（429 流控 / 503 熔断 / 403 授权），供两处复用：
+     * <ol>
+     *   <li>WebMVC 适配器的 {@link BlockExceptionHandler}（服务侧、以及网关自身被 WebMVC 拦截时）；</li>
+     *   <li>{@link SentinelGatewayFilter} —— 网关是 **Spring Cloud Gateway MVC（servlet 栈）**，
+     *       Sentinel 的 WebMVC 拦截器覆盖不到网关的路由处理链，必须在 Servlet Filter 里直接建 entry。</li>
+     * </ol>
+     */
+    public void writeBlockResponse(HttpServletResponse response, BlockException ex) throws Exception {
         int code;
         String msg;
         if (ex instanceof FlowException) {

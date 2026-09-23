@@ -11,10 +11,21 @@
     "paramItem": null
   },
   {
-    "resource": "auth-service",
+    "resource": "flow-service",
     "resourceMode": 0,
     "grade": 1,
-    "count": 50,
+    "count": 100,
+    "intervalSec": 1,
+    "burst": 0,
+    "controlBehavior": 0,
+    "maxQueueingTimeoutMs": 500,
+    "paramItem": null
+  },
+  {
+    "resource": "demo-service",
+    "resourceMode": 0,
+    "grade": 1,
+    "count": 100,
     "intervalSec": 1,
     "burst": 0,
     "controlBehavior": 0,

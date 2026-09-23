@@ -82,7 +82,8 @@ services:
 
   system-service:
     build:
-      context: ../jpfast-cloud-system
+      # build context 必须指向模块目录本身（Dockerfile 里要 COPY target/<finalName>.jar）
+      context: ../jpfast-cloud-biz/jpfast-cloud-system
       dockerfile: ../docker/system-service.Dockerfile
     container_name: jpfast-system-service
     environment:
@@ -111,6 +112,42 @@ services:
       timeout: 5s
       retries: 10
       start_period: 90s
+    restart: unless-stopped
+
+  flow-service:
+    build:
+      # build context 必须指向模块目录本身（Dockerfile 里要 COPY target/<finalName>.jar）
+      context: ../jpfast-cloud-biz/jpfast-cloud-flow
+      dockerfile: ../docker/flow-service.Dockerfile
+    container_name: jpfast-flow-service
+    environment:
+      NACOS_ADDR: nacos:8848
+      NACOS_NAMESPACE: ""
+      # 与 system 服务同库：Flowable 引擎表（ACT_*）必须与业务数据同库同事务
+      MYSQL_HOST: mysql
+      MYSQL_PORT: 3306
+      MYSQL_DB: ${MYSQL_DB:-jp_fast}
+      MYSQL_USER: root
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-root}
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-}
+    ports:
+      - "7203:7203"
+    depends_on:
+      nacos:
+        condition: service_healthy
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:7203/actuator/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      # 引擎首次建表/校验较慢，给更长的启动宽限
+      start_period: 120s
     restart: unless-stopped
 
   sentinel:

@@ -1,50 +1,27 @@
 package io.github.jpfast.system.handler;
 
-import cn.hutool.core.util.StrUtil;
-import io.github.jpfast.job.handler.AbstractQuartzJob;
-import io.github.jpfast.job.util.JobInvokeUtil;
-import io.github.jpfast.job.util.SpringContextHolder;
-import io.github.jpfast.system.entity.SysJobLog;
-import io.github.jpfast.system.service.SysJobLogService;
-import org.quartz.JobExecutionContext;
+import io.github.jpfast.job.handler.DefaultQuartzJob;
 
-import java.time.Duration;
-import java.time.LocalDateTime;
-
-public class QuartzJobExecution extends AbstractQuartzJob {
-
-    @Override
-    protected void doExecute(JobExecutionContext context) throws Exception {
-        String invokeTarget = context.getJobDetail().getJobDataMap().getString("invokeTarget");
-        if (StrUtil.isBlank(invokeTarget)) {
-            throw new IllegalArgumentException("调用目标(invokeTarget)不能为空");
-        }
-        JobInvokeUtil.invokeMethod(invokeTarget);
-    }
-
-    @Override
-    protected void after(JobExecutionContext context, LocalDateTime startTime, Exception exception) {
-        LocalDateTime endTime = LocalDateTime.now();
-        SysJobLog jobLog = new SysJobLog();
-        jobLog.setJobName(context.getJobDetail().getKey().getName());
-        jobLog.setJobGroup(context.getJobDetail().getKey().getGroup());
-        jobLog.setInvokeTarget(context.getJobDetail().getJobDataMap().getString("invokeTarget"));
-        jobLog.setStartTime(startTime);
-        jobLog.setEndTime(endTime);
-        jobLog.setDuration(Duration.between(startTime, endTime).toMillis());
-
-        if (exception != null) {
-            jobLog.setStatus(2);
-            jobLog.setErrorMsg(StrUtil.sub(exception.getMessage(), 0, 2000));
-        } else {
-            jobLog.setStatus(1);
-        }
-
-        try {
-            SysJobLogService logService = SpringContextHolder.getBean(SysJobLogService.class);
-            logService.save(jobLog);
-        } catch (Exception e) {
-            log.error("记录任务执行日志失败", e);
-        }
-    }
+/**
+ * 任务执行体（**兼容别名**）。
+ *
+ * <p>2026-09-23 起执行体已下沉到 `jpfast-starter-job` 的 {@link DefaultQuartzJob}
+ * （带 Redis 分布式锁 + 自带 `sys_job_log` 落库 + 归属服务语义）。
+ *
+ * <p><b>为什么这个类不能删</b>（单体实测教训）：单体形态用的是 Quartz **JDBC jobstore**
+ * （`QRTZ_*` 表，见 `jpfast-boot/application.yml` 的 `job-store-type: jdbc`），旧触发器会把
+ * **执行类的全限定名持久化在数据库里**。删掉本类后，调度器一旦 `rescheduleJob` / 删除这些旧触发器，
+ * Quartz 就要加载该类 → `JobPersistenceException: Couldn't remove trigger:
+ * io.github.jpfast.system.handler.QuartzJobExecution [Caused by: ClassNotFoundException]`，
+ * 表现为"任务再也改不动 cron、也执行不了"，且**只有存量部署（有历史 QRTZ_ 数据）才会踩到**。
+ *
+ * <p>保留成本几乎为零：它只是替身，行为完全等同于新执行体 ——
+ * 历史触发器照旧能加载，并且**自动获得新行为**（加锁、日志落库到 starter 侧）。
+ *
+ * @author jpfast
+ * @deprecated 新代码请直接使用 {@code io.github.jpfast.job.handler.DefaultQuartzJob}；
+ *             本类仅为兼容存量 JDBC jobstore 的历史触发器而保留，不要在其中添加逻辑。
+ */
+@Deprecated(since = "2026-09-23")
+public class QuartzJobExecution extends DefaultQuartzJob {
 }

@@ -63,7 +63,7 @@ public class ApiParamSignUtil {
                 hexString.append(hex);
             }
             return hexString.toString();
-        } catch (Exception e) {
+        } catch (java.security.NoSuchAlgorithmException | java.security.InvalidKeyException e) {
             throw new RuntimeException("HMAC-SHA256签名失败", e);
         }
     }

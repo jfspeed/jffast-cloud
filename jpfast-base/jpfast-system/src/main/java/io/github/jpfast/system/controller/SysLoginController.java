@@ -9,6 +9,7 @@ import io.github.jpfast.common.web.domain.dto.R;
 import io.github.jpfast.common.core.util.generator.IdUtils;
 import io.github.jpfast.system.domain.dto.SysLoginRequest;
 import io.github.jpfast.common.core.base.BaseConstant;
+import io.github.jpfast.common.security.spi.LoginPolicyProvider;
 import io.github.jpfast.common.security.util.LoginUtil;
 import io.github.jpfast.common.security.util.RSAUtil;
 import io.github.jpfast.common.security.util.EncryptionUtil;
@@ -31,6 +32,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
@@ -61,6 +63,16 @@ public class SysLoginController {
     private SysLogService sysLogService;
     @Resource
     private SysMenuService sysMenuService;
+
+    /**
+     * 登录安全策略扩展点（可选）：Pro 版安全策略 Starter 提供实现后生效，
+     * Base 单独运行时为空实现，行为与改造前一致。
+     */
+    private final ObjectProvider<LoginPolicyProvider> loginPolicyProvider;
+
+    public SysLoginController(ObjectProvider<LoginPolicyProvider> loginPolicyProvider) {
+        this.loginPolicyProvider = loginPolicyProvider;
+    }
 
     private static final int DEFAULT_ERROR_COUNT = 3;
 
@@ -136,6 +148,12 @@ public class SysLoginController {
         String userName = loginDTO.getUserName();
         String password = loginDTO.getPassword();
         try {
+            // 登录安全策略前置校验（IP 白名单 / 登录频率限制）；未装配策略时为空实现
+            LoginPolicyProvider policy = loginPolicyProvider.getIfAvailable();
+            if (policy != null) {
+                policy.checkLoginAllowed(userName, request);
+            }
+
             // 检查是否需要验证码（登录失败 >= 2 次时需要）
             if (RedisUtil.hasKey(BaseConstant.CACHE_ERROR_COUNT+userName)){
                 int errorNum = Integer.parseInt(RedisUtil.hget(BaseConstant.CACHE_ERROR_COUNT+userName,"errorNum").toString());
@@ -159,7 +177,7 @@ public class SysLoginController {
 
             password = RSAUtil.decryptPwd(password);
             SysSafe safe = sysSafeService.list().get(0);
-            SysUser user = passwordErrorNum(userName, password,safe);
+            SysUser user = passwordErrorNum(userName, password, safe, request);
             SysLog sysLog = new SysLog(IPUtil.getIpAddress(request),"用户登录",request.getRequestURI());
             sysLog.setId(IdUtils.snowflakeShort());
             sysLog.setCreateBy(user.getId());
@@ -228,6 +246,12 @@ public class SysLoginController {
         try {
             if (StrUtil.isBlank(phone) || StrUtil.isBlank(code)) {
                 return R.error("手机号和验证码不能为空");
+            }
+
+            // 登录安全策略前置校验（IP 白名单 / 登录频率限制）
+            LoginPolicyProvider policy = loginPolicyProvider.getIfAvailable();
+            if (policy != null) {
+                policy.checkLoginAllowed(phone, request);
             }
 
             SysUser user = sysUserService.getUser(null, null, phone);
@@ -300,12 +324,21 @@ public class SysLoginController {
         return flag;
     }
 
-    private SysUser passwordErrorNum(String userName,String password,SysSafe sysSafe) throws InvalidKeySpecException, NoSuchAlgorithmException {
+    private SysUser passwordErrorNum(String userName,String password,SysSafe sysSafe,HttpServletRequest request) throws InvalidKeySpecException, NoSuchAlgorithmException {
         SysUser user = sysUserService.getUser(null,userName,null);
         boolean authenticate = EncryptionUtil.verifyPassword(password, user.getPassword());
+        LoginPolicyProvider policy = loginPolicyProvider.getIfAvailable();
         if (authenticate) {
             RedisUtil.del(BaseConstant.CACHE_ERROR_COUNT+userName);
+            // 策略回调：清零失败计数、记录成功登录等
+            if (policy != null) {
+                policy.onLoginSuccess(user.getId(), userName, request);
+            }
         } else {
+            // 策略回调：按可配置阈值累加失败次数并触发锁定
+            if (policy != null) {
+                policy.onLoginFailure(userName, request);
+            }
             long currentTime = System.currentTimeMillis();
 
             int maxErrorCount = DEFAULT_ERROR_COUNT;

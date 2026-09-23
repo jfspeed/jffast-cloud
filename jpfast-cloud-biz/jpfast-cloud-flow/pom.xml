@@ -1,0 +1,92 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>io.github.jpfast</groupId>
+        <artifactId>jpfast-cloud-biz</artifactId>
+        <version>1.0.0-SNAPSHOT</version>
+        <relativePath>../pom.xml</relativePath>
+    </parent>
+
+    <artifactId>jpfast-cloud-flow</artifactId>
+    <name>jpfast-cloud-flow</name>
+    <description>jpfast Workflow Service - Flowable 7 workflow microservice (definition/deploy/instance/task/history)</description>
+
+    <dependencies>
+        <dependency>
+            <groupId>io.github.jpfast</groupId>
+            <artifactId>jpfast-cloud-common</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>io.github.jpfast</groupId>
+            <artifactId>jpfast-cloud-feign</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.alibaba.cloud</groupId>
+            <artifactId>spring-cloud-starter-alibaba-nacos-discovery</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.alibaba.cloud</groupId>
+            <artifactId>spring-cloud-starter-alibaba-nacos-config</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.cloud</groupId>
+            <artifactId>spring-cloud-starter-bootstrap</artifactId>
+        </dependency>
+        <!--
+          工作流业务模块：内含 Flowable 引擎 Starter（jpfast-starter-flowable）+ 流程/任务/历史接口，
+          并带流程通知事件监听器（待办/办结自动进站内通知）。
+          单独成服务而不是并入 system 服务，是为了发布与资源隔离：
+          改一条 BPMN 或升级 Flowable 只重启本服务，不会中断全站登录。
+        -->
+        <dependency>
+            <groupId>io.github.jpfast</groupId>
+            <artifactId>jpfast-flow</artifactId>
+        </dependency>
+        <!-- 数据库驱动：jpfast-starter-mybatis 的驱动依赖为 optional，由应用层显式声明 -->
+        <dependency>
+            <groupId>com.mysql</groupId>
+            <artifactId>mysql-connector-j</artifactId>
+            <scope>runtime</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-web</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-actuator</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <finalName>jpfast-cloud-flow</finalName>
+        <plugins>
+            <plugin>
+                <groupId>org.springframework.boot</groupId>
+                <artifactId>spring-boot-maven-plugin</artifactId>
+                <version>${spring-boot.version}</version>
+                <configuration>
+                    <mainClass>io.github.jpfast.flow.service.FlowServiceApplication</mainClass>
+                </configuration>
+                <executions>
+                    <execution>
+                        <id>repackage</id>
+                        <goals>
+                            <goal>repackage</goal>
+                        </goals>
+                    </execution>
+                </executions>
+            </plugin>
+        </plugins>
+    </build>
+
+</project>

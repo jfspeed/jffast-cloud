@@ -109,6 +109,9 @@ public class CodeGenController {
         info.put("isLocal", isLocal);
         info.put("mode", isLocal ? "本地开发模式" : "JAR运行模式");
         info.put("projectType", CodeGenerator.detectProjectType());
+        // 模块命名前缀与业务聚合目录名由后端统一下发，避免前端硬编码导致前后端漂移
+        info.put("namingPrefix", CodeGenerator.getNamingPrefix());
+        info.put("bizDirName", CodeGenerator.getBizDirName());
         if (isLocal) {
             info.put("projectRoot", CodeGenerator.getProjectRoot());
             info.put("frontendRoot", CodeGenerator.getFrontendProjectRoot());

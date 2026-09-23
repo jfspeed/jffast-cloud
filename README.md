@@ -8,7 +8,7 @@
 [![Spring Cloud](https://img.shields.io/badge/Spring%20Cloud-2025.0.0-blue)](https://spring.io/projects/spring-cloud)
 [![Spring Cloud Alibaba](https://img.shields.io/badge/Spring%20Cloud%20Alibaba-2025.0.0.0-orange)](https://sca.aliyun.com/)
 [![JDK](https://img.shields.io/badge/JDK-21-orange)](https://openjdk.org/)
-[![License](https://img.shields.io/badge/License-商业授权-red)]()
+[![License](https://img.shields.io/badge/License-Apache%202.0-blue)](LICENSE)
 
 [快速开始](#快速开始) · [架构](#架构) · [服务清单](#服务清单) · [Docker 部署](#docker-部署) · [Nacos 配置](#nacos-配置)
 
@@ -42,8 +42,43 @@
 | 配置中心 | application.yml | application.yml | Nacos |
 | 服务发现 | - | - | Nacos Discovery |
 | 网关 | - | - | Spring Cloud Gateway WebMVC |
-| 多租户 | Starter 按需 | Starter 按需 | 同 Pro |
 | 部署 | 单进程 | 单进程 | 多进程 + K8s 推荐 |
+| 开源协议 | Apache 2.0 | 闭源商用 | Apache 2.0（**仅基础框架**） |
+
+> ⚠️ **两个维度是正交的，不要误解为包含关系**：Base / Pro / Cloud 的差异是**部署形态**
+> （单体 vs 微服务），而「商业能力」是另一条轴。Cloud 开源仓**不包含** Pro 的商业模块。
+
+### 开源版包含什么，Pro 商业能力怎么拿
+
+开源的是**基础框架骨架**——拿到即可独立开发、独立上线：
+
+| ✅ 开源版包含 | ❌ 不包含（Pro 商业能力） |
+|---|---|
+| Spring Cloud Gateway 网关（Sa-Token 鉴权 + 路由转发） | 多租户隔离 `jpfast-starter-tenant` |
+| Nacos 配置中心 + 服务发现 | 数据权限增强 `jpfast-starter-data-scope` |
+| Sentinel 限流熔断（网关 + 服务双层） | AI 大模型 / AI 视觉 `jpfast-starter-ai` / `-ai-vision` |
+| SkyWalking 全链路追踪 | 页面设计器 `jpfast-starter-page-design` |
+| 服务间 HmacSHA256 内部验签（`X-User-Sign`） | OAuth2 授权服务器 `jpfast-starter-oauth2-server` |
+| Base 全部业务能力（用户 / 角色 / 菜单 / 部门 / 字典 / 日志 / 通知 / 工作流…） | 企业社交登录（企微 / 钉钉）`jpfast-starter-social-pro` |
+| 示例微服务模板 `jpfast-cloud-demo` | 短信（阿里云 / 腾讯云）`jpfast-starter-sms` |
+| Docker 一键编排 | 安全策略（密码策略 / IP 白名单 / 登录限制）`jpfast-starter-security-policy` |
+|  | Pro 前端页面（短信服务 / 安全策略 / 多租户配置等） |
+
+**购买 Pro 商业授权后**，即可把上述商业能力移植到本仓库（或你的派生仓库）：
+
+1. 向作者获取授权与 Pro 源码；
+2. 运行交付脚本 `sync-pro-to-cloud.ps1`——它会把商业模块拷到 `jpfast-pro-starters/`、改写 pom parent、
+   登记到顶层 pom，并**生成一份交付 runbook**（含每个模块该装到哪个服务、单体 yml 配置原文、
+   网关路由与白名单片段、建表顺序、交付后验证清单）；
+3. 按 runbook 完成 4 层人工步骤：**服务依赖接线 → 配置拆到各服务 / Nacos → 网关路由与白名单 → 执行建表 SQL**；
+4. 编译启动并冒烟验证。
+
+> **为什么不能「一键完成」**：Pro 是单体（一份 yml、一个进程），Cloud 是微服务（多服务、多份 Nacos 配置）。
+> 「哪个商业模块放到哪个微服务」是**架构决策**，取决于你的业务划分，脚本无法替你决定；
+> 它负责机械且可验证的部分，架构决策以 runbook 形式交给人。
+>
+> 另需注意：本仓库是**后端**工程。若你还需要 Pro 的页面，要一并解决前端承载
+> （复用 Pro 前端把 `VITE_API_URL` 指向网关，或自建 cloud 前端工程）。
 
 ---
 
@@ -156,8 +191,45 @@ mvn spring-boot:run
 ### 5. 验证
 
 - Gateway 健康：http://localhost:8080/actuator/health
-- System 路由：http://localhost:8080/api/system/actuator/health
-- Nacos 服务列表：http://localhost:8848/nacos（应看到 `jpfast-gateway` + `jpfast-system-service`）
+- System 路由：http://localhost:8080/api/sys/actuator/health
+- Flow 路由：http://localhost:8080/api/flow/actuator/health
+- Nacos 服务列表：http://localhost:8848/nacos（应看到 `jpfast-gateway` + `jpfast-system-service` + `jpfast-flow-service`）
+
+> 路径约定：网关前缀 = 下游路径第一段，`StripPrefix=1` 去掉 `/api` 后直接命中下游控制器
+> （`/api/sys/**` → `/sys/**`，`/api/flow/**` → `/flow/**`，`/api/demo/**` → `/demo/**`，`/api/social/**` → `/social/**`）。
+> 前端把 `VITE_API_URL` 配成 `/api` 即可；各微服务**不要**设置 `server.servlet.context-path`。
+
+#### 前端如何对接（复用现有前端，**无需新建** cloud 前端工程）
+
+前端**不感知**后端是单体还是微服务，只认 `VITE_API_URL`。因此对接网关只需一份 env，**不改一行前端代码**：
+
+```bash
+# 两个前端仓库都已内置 .env.cloud，直接以 cloud 模式启动即可
+cd jpfast-ui && npm run dev -- --mode cloud        # 开源版（base 页面）
+cd jpfast-ui-pro && npm run dev -- --mode cloud    # 购买了 Pro 的客户（含 Pro 页面）
+```
+
+`.env.cloud` 里只有两件事：后端在哪（`VITE_API_URL=/api` + `VITE_PROXY_TARGET=http://localhost:8080`）。
+dev 代理由 `vite.config.ts` 按这两个变量自动生成，等价于：
+
+```ts
+'/api':    { target: VITE_PROXY_TARGET, changeOrigin: true, ws: true },               // ws:true 是 WebSocket 必需
+'/upload': { target: `${VITE_PROXY_TARGET}${VITE_API_URL}`, changeOrigin: true },     // 后端返回的是 /upload/xxx 绝对路径
+```
+
+生产环境在 nginx 做同样的两条转发即可。
+
+> **为什么不需要单独的 cloud 前端工程**：菜单、路由、权限都由后端 `sys_menu` 驱动，前端对部署形态零假设，
+> 唯一差异就是这两条代理规则。主流开源项目也是这么做的——`plus-ui` 同时服务 RuoYi-Vue-Plus（单体）与
+> RuoYi-Cloud-Plus（微服务），`yudao-ui-admin-vue3` 同时服务 ruoyi-vue-pro（单体）与 yudao-cloud（微服务）。
+> 开源用户用 `jpfast-ui` + 上面配置；买了 Pro 的客户把同样的配置加到 `jpfast-ui-pro`，即得 Pro 页面。
+
+**两条容易漏的代理**：
+
+| 路径 | 漏了会怎样 |
+|---|---|
+| `/upload` → 网关 `/api/upload/**` | 后端落库并返回的是**无前缀绝对路径** `/upload/2026/xxx.png`，前端按原样渲染。漏了表现为「图片全裂、但接口全正常」，很容易误判成上传接口坏了 |
+| `/api`（**必须 `ws: true`**） | 实时通知 WebSocket 握手地址是 `${VITE_API_URL}/ws`。不转发 upgrade 请求则永远连不上，表现为「铃铛永远不推送、且没有任何报错」 |
 
 ---
 
@@ -207,7 +279,10 @@ docker compose up -d   # 仅 OAP + UI + ES
 
 ### 共享配置 `jpfast-common.yml`
 
-所有微服务通过 `spring.cloud.nacos.config.shared-configs` 引入此配置。内容示例：
+所有微服务通过 `spring.config.import: optional:nacos:jpfast-common.yml?group=DEFAULT_GROUP` 引入此配置。
+⚠️ 旧的 `spring.cloud.nacos.config.shared-configs` 在 **Spring Cloud 2025.0.0 + SCA 2025.0.0.0** 下**完全不生效**
+（发布该 data-id 后重启也不会有任何效果，缺陷 #43 实测），请勿再使用；`optional:` 前缀必须保留，
+否则客户未发布该配置时服务会启动失败。内容示例：
 
 ```yaml
 # 公共日志
@@ -349,18 +424,23 @@ java -javaagent:/path/to/skywalking-agent.jar \
 
 ```
 jpfast-cloud/
-├── pom.xml                          # Cloud 父 POM（parent 指向 Base jpfast）
+├── pom.xml                          # Cloud 父 POM（聚合同步区内联模块 + 依赖管理）
+├── LICENSE                          # Apache 2.0（仅覆盖基础框架）
 ├── jpfast-base/                     # Base 同步区（只读，sync-base.ps1 维护）
 │   ├── jpfast-bom/
 │   ├── jpfast-common/
 │   ├── jpfast-system/
-│   └── jpfast-starter-*/
-├── jpfast-cloud-common/             # Cloud 公共（UserContext + UserContextFilter）
+│   ├── jpfast-flow/                 # 工作流业务模块（由 jpfast-cloud-flow 服务承载）
+│   └── jpfast-starter-*/            # mybatis / web / security / redis / log / file /
+│                                    #   excel / social / oauth2-client / job / flowable
+├── jpfast-cloud-common/             # Cloud 公共（UserContext + 过滤器 + 签名）
 ├── jpfast-cloud-feign/              # Feign 客户端 + Header 透传
 ├── jpfast-cloud-gateway/            # API 网关（WebMVC + 虚拟线程）
 ├── jpfast-cloud-biz/                # Cloud 业务服务聚合
 │   ├── jpfast-cloud-system/         # 系统管理微服务（复用 Base jpfast-system）
+│   ├── jpfast-cloud-flow/           # 工作流微服务（Flowable 7 + 流程通知）
 │   └── jpfast-cloud-demo/           # 示例微服务模板
+├── jpfast-pro-starters/             # ⚠️ 仅购买 Pro 授权后由交付脚本生成，开源仓不含此目录
 └── docker/                          # Docker 部署
     ├── docker-compose.yml           # 基础设施编排
     ├── gateway.Dockerfile
@@ -382,12 +462,15 @@ jpfast-cloud/
 5. 在 `jpfast-cloud-biz/pom.xml` 加 module 声明
 6. 在 Gateway `application.yml` 加路由规则
 7. 启用虚拟线程：`spring.threads.virtual.enabled=true`
-8. 配置 Nacos 共享配置：`spring.cloud.nacos.config.shared-configs` 引入 `jpfast-common.yml`
+8. 配置 Nacos 共享配置：用 `spring.config.import: optional:nacos:jpfast-common.yml?group=DEFAULT_GROUP` 引入 `jpfast-common.yml`（**不要**用 `shared-configs`，SCA 2025 下失效）；同时确认本服务的 `spring.data.redis.database` 与其它服务一致（否则会话不通，表现为"登录 200 但业务接口恒 401"）
 
 ---
 
 ## 📜 许可证
 
-本项目为**商业授权**软件，未经授权不得用于商业用途。
+**基础框架**基于 [Apache License 2.0](LICENSE) 开源，可自由用于商业项目。
+
+**Pro 商业能力**（多租户 / 数据权限 / AI / 页面设计器 / OAuth2 授权服务器 / 企业社交登录 /
+短信 / 安全策略等，见上文对照表）为**闭源商业授权**，不在本开源仓内，需另行获取授权。
 
 详细架构设计请参阅 [docs/ARCHITECTURE.md](../docs/ARCHITECTURE.md)

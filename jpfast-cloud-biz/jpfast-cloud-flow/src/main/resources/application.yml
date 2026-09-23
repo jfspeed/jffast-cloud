@@ -1,0 +1,112 @@
+server:
+  port: 7203
+
+spring:
+  application:
+    name: jpfast-flow-service
+  # Nacos 共享配置必须经 spring.config.import 引入（**不要**用 spring.cloud.nacos.config.shared-configs）。
+  # 本项目是 Spring Cloud 2025.0.0 + SCA 2025.0.0.0，旧写法 shared-configs **完全不生效**（缺陷 #43）；
+  # 改用下面写法后实测生效，且 **Nacos 优先级高于本地 yml**。
+  # `optional:` **必须**加：该 data-id 默认不存在，不加会让未发布该配置的部署直接启动失败。
+  config:
+    import:
+      - optional:nacos:jpfast-common.yml?group=DEFAULT_GROUP
+  threads:
+    virtual:
+      enabled: true
+  cloud:
+    nacos:
+      discovery:
+        server-addr: ${NACOS_ADDR:127.0.0.1:8848}
+        namespace: ${NACOS_NAMESPACE:}
+      config:
+        server-addr: ${NACOS_ADDR:127.0.0.1:8848}
+        namespace: ${NACOS_NAMESPACE:}
+        file-extension: yml
+        # 旧写法（SCA 2025 下不生效，勿再用；等价且生效的写法见文件顶部 spring.config.import）：
+        # shared-configs:
+        #   - data-id: jpfast-common.yml
+        #     group: DEFAULT_GROUP
+        #     refresh: true
+  # 与 system / demo 服务同库：流程引擎表（ACT_*）与业务表（wf_*）必须与业务数据同库同事务
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    url: jdbc:mysql://${MYSQL_HOST:127.0.0.1}:${MYSQL_PORT:3306}/${MYSQL_DB:jp_fast}?useUnicode=true&characterEncoding=utf-8&useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true
+    username: ${MYSQL_USER:root}
+    password: ${MYSQL_PASSWORD:root}
+    hikari:
+      # 引擎的异步执行器（定时器/异步任务）会持续抢占连接，单独给大一点的池，避免与业务请求互相饿死
+      maximum-pool-size: 30
+      minimum-idle: 5
+  data:
+    redis:
+      # Sa-Token 会话共享在 Redis：网关签发的 token 要在本服务也能读出登录用户（LoginUtil/StpUtil）
+      host: ${REDIS_HOST:127.0.0.1}
+      port: ${REDIS_PORT:6379}
+      # 各应用独立 database：Cloud 整套（网关 + 各微服务）统一用 db3，
+      # 避免与 base / demo-biz / lingledger 共用同一 Sa-Token 会话键空间而互相踢下线
+      database: ${REDIS_DATABASE:3}
+      password: ${REDIS_PASSWORD:}
+      lettuce:
+        pool:
+          max-active: 30
+          max-idle: 10
+
+# ⚠️ **只连同一个 Redis 还不够**——token-name 也必须与网关/签发方一致：
+# 它同时决定前端请求头名，以及 Sa-Token 拼接 Redis key 的前缀。
+# 少了这段本服务会用默认值 `satoken`，而网关用 `token`，两边 key 前缀不同，
+# 网关查不到会话 → 登录成功但业务接口恒 401（2026-09-21 实测踩坑）。
+sa-token:
+  token-name: token
+  timeout: 86400
+  is-concurrent: true
+  is-read-body: false
+  is-read-cookie: false
+
+mybatis-plus:
+  mapper-locations: classpath*:mapper/**/*.xml
+
+jpfast:
+  security:
+    enabled: true
+  web:
+    enabled: true
+  mybatis:
+    enabled: true
+  log:
+    enabled: true
+  cloud:
+    internal:
+      # 网关与下游微服务之间的内部签名密钥，生产环境务必通过环境变量覆盖为强随机值
+      sign-secret: ${JPFAST_INTERNAL_SIGN_SECRET:jpfast-cloud-dev-internal-secret}
+  # ⚠️ 必须打开（缺陷 #37）：流程通知监听器（FlowNotificationEventListener）在**本进程内**直接调用
+  # system 的 SysNotificationService —— 它是同进程 Bean（jpfast-flow 通过 Maven 依赖把 jpfast-system
+  # 编进 classpath），由 jpfast.system.notification.enabled 门控。少了这一段，监听器会被装配成
+  # **空实现**（启动日志 "注册为空实现"），净效果是"待办/办结通知一条都不产生，且不报错"，
+  # 极难排查。flow 与 system 同库共用 sys_notification* 表，所以这里打开即可。
+  system:
+    notification:
+      enabled: ${JPFAST_NOTIFICATION_ENABLED:true}
+  flow:
+    enabled: true
+    # 流程通知：待办/办结自动写入 sys_notification，并按接收人定向 WebSocket 下发
+    notification:
+      enabled: true
+
+# Flowable 引擎原生配置。
+# 注意：Flowable 7.1.0 在「完全空库」时会误判版本走升级路径而建表失败，
+# 生产首次部署请先执行 jpfast/sql/flowable_schema/flowable_mysql_all.sql 导入 ACT_*/FLW_* 表，
+# 再执行 jpfast/sql/flow_sql.sql（wf_category + 工作流菜单 1500–1543）。
+flowable:
+  database-schema-update: true
+  history-level: audit
+  async-executor-activate: true
+
+knife4j:
+  enable: true
+  setting:
+    language: zh_cn
+
+logging:
+  level:
+    io.github.jpfast: debug

@@ -1,7 +1,5 @@
 package io.github.jpfast.demo.controller;
 
-import cn.dev33.satoken.annotation.SaCheckPermission;
-import io.github.jpfast.common.core.base.BaseConstant;
 import io.github.jpfast.common.core.util.page.PageReq;
 import io.github.jpfast.common.core.util.page.PageRes;
 import io.github.jpfast.common.data.base.BaseController;
@@ -17,13 +15,25 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.web.bind.annotation.*;
 
+/**
+ * 示例管理（本服务是"**不鉴权的业务服务**"，鉴权在网关做完 —— 详见 pom.xml 与
+ * {@link DemoFeignController} 的类注释）。
+ *
+ * <h3>⚠️ 这里刻意**不使用** {@code @SaCheckPermission}（缺陷 #36）</h3>
+ * 本服务的 classpath 上没有 `jpfast-system`，而 base 的权限判定链
+ * （`SaTokenStpInterfaceImpl` → `LoginUtil.getPermList()` / `getRoleCodeList()`）依赖
+ * 会话里的 `SysUser` 对象与进程内的 `SysMenuService`（超管权限＝遍历 `sys_menu` 的 F 类菜单）。
+ * 两者不可得时权限/角色列表都为空，`@SaCheckPermission`（含 `orRole = super_admin` 兜底）
+ * **对所有人一律拒绝**，2026-09-23 实测确认（`NotPermissionException: 无此权限：demo:manage:view`）。
+ * 所以示例里不加权限注解：需要细粒度权限时，走网关按路径限权，或把 `jpfast-system`
+ * 加到本服务，或 Feign 回调 system 校验。详见交付文档缺陷 #36 与 `jpfast-cloud/AGENTS.md`。
+ */
 @Tag(name = "示例管理")
 @RestController
 @RequestMapping("/demo")
 public class DemoController extends BaseController<DemoService, DemoEntity> {
 
     @Operation(summary = "分页查询")
-    @SaCheckPermission(orRole = BaseConstant.ROLE_SUPER_ADMIN, value = "demo:manage:view")
     @GetMapping("/page")
     public R<PageRes<DemoEntity>> page(@RequestParam(required = false) String name,
                                        PageReq pageReq) {
@@ -34,14 +44,12 @@ public class DemoController extends BaseController<DemoService, DemoEntity> {
     }
 
     @Operation(summary = "详情")
-    @SaCheckPermission(orRole = BaseConstant.ROLE_SUPER_ADMIN, value = "demo:manage:view")
     @GetMapping("/detail/{id}")
     public R<?> detail(@PathVariable Long id) {
         return R.success(service.getById(id));
     }
 
     @Operation(summary = "新增")
-    @SaCheckPermission(orRole = BaseConstant.ROLE_SUPER_ADMIN, value = "demo:manage:add")
     @PostMapping("/create")
     @SLog(title = "示例管理-新增")
     @RateLimit(value = "default")
@@ -50,7 +58,6 @@ public class DemoController extends BaseController<DemoService, DemoEntity> {
     }
 
     @Operation(summary = "修改")
-    @SaCheckPermission(orRole = BaseConstant.ROLE_SUPER_ADMIN, value = "demo:manage:update")
     @PutMapping("/update")
     @SLog(title = "示例管理-修改")
     public R<?> update(@RequestBody DemoEntity entity) {
@@ -58,7 +65,6 @@ public class DemoController extends BaseController<DemoService, DemoEntity> {
     }
 
     @Operation(summary = "删除")
-    @SaCheckPermission(orRole = BaseConstant.ROLE_SUPER_ADMIN, value = "demo:manage:delete")
     @DeleteMapping("/{id}")
     @SLog(title = "示例管理-删除")
     public R<?> delete(@PathVariable Long id) {
@@ -88,7 +94,6 @@ public class DemoController extends BaseController<DemoService, DemoEntity> {
      * @return 示例数据或限流降级响应
      */
     @Operation(summary = "Sentinel 限流示例")
-    @SaCheckPermission(orRole = BaseConstant.ROLE_SUPER_ADMIN, value = "demo:manage:view")
     @GetMapping("/sentinel/{id}")
     @SentinelResource(value = "sentinelDemo", blockHandler = "sentinelBlockHandler")
     public R<?> sentinelDemo(@PathVariable Long id) {
@@ -103,6 +108,6 @@ public class DemoController extends BaseController<DemoService, DemoEntity> {
      * @return 限流降级响应
      */
     public R<?> sentinelBlockHandler(Long id, BlockException ex) {
-        return R.fail("系统繁忙，请稍后重试（" + ex.getClass().getSimpleName() + "）");
+        return R.error("系统繁忙，请稍后重试（" + ex.getClass().getSimpleName() + "）");
     }
 }

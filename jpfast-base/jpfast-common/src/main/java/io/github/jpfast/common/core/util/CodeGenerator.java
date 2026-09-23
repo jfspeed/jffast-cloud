@@ -2365,8 +2365,8 @@ public class CodeGenerator {
 
     private static boolean isValidProjectRoot(File dir) {
         if (dir == null || !dir.isDirectory()) return false;
+        // Base 与 Pro 的业务聚合目录同名，Cloud 使用独立目录
         boolean hasBiz = new File(dir, "jpfast-biz").isDirectory()
-                || new File(dir, "jpfast-pro-biz").isDirectory()
                 || new File(dir, "jpfast-cloud-biz").isDirectory();
         boolean hasPom = new File(dir, "pom.xml").exists();
         return hasBiz && hasPom;
@@ -2391,7 +2391,7 @@ public class CodeGenerator {
                     File moduleDir = targetDir.getParentFile();
                     if (moduleDir != null) {
                         File bizDir = moduleDir.getParentFile();
-                        if (bizDir != null && (bizDir.getName().equals("jpfast-biz") || bizDir.getName().equals("jpfast-pro-biz") || bizDir.getName().equals("jpfast-cloud-biz"))) {
+                        if (bizDir != null && (bizDir.getName().equals("jpfast-biz") || bizDir.getName().equals("jpfast-cloud-biz"))) {
                             File root = bizDir.getParentFile();
                             if (root != null) return root.getAbsolutePath();
                         }
@@ -2413,22 +2413,39 @@ public class CodeGenerator {
     public static String detectProjectType() {
         String projectRoot = getProjectRoot();
         File rootDir = new File(projectRoot);
-        if (new File(rootDir, "jpfast-pro-biz").isDirectory() || new File(rootDir, "jpfast-starters/jpfast-starter-tenant").isDirectory()) {
-            return "pro";
-        }
+        // 先判 Cloud：其业务聚合目录名具有唯一性，且同步区不含租户能力模块
         if (new File(rootDir, "jpfast-cloud-biz").isDirectory()) {
             return "cloud";
+        }
+        // 再判 Pro：以 pro-boot 或 tenant starter 作为特征（二者均为 Pro 独有）
+        if (new File(rootDir, "jpfast-pro-boot").isDirectory()
+                || new File(rootDir, "jpfast-starters/jpfast-starter-tenant").isDirectory()) {
+            return "pro";
         }
         return "base";
     }
 
-    private static String getBizDir(String projectRoot) {
-        String projectType = detectProjectType();
-        return switch (projectType) {
-            case "pro" -> projectRoot + "/jpfast-pro-biz";
-            case "cloud" -> projectRoot + "/jpfast-cloud-biz";
-            default -> projectRoot + "/jpfast-biz";
+    /**
+     * 项目形态对应的模块命名前缀，由检测结果决定
+     * <p>供前端「代码生成」页展示，避免前端重复硬编码项目名导致前后端漂移</p>
+     */
+    public static String getNamingPrefix() {
+        return switch (detectProjectType()) {
+            case "pro" -> "jpfast-pro-";
+            case "cloud" -> "jpfast-cloud-";
+            default -> "jpfast-";
         };
+    }
+
+    /**
+     * 业务模块聚合目录名，由检测到的项目形态决定
+     */
+    public static String getBizDirName() {
+        return "cloud".equals(detectProjectType()) ? "jpfast-cloud-biz" : "jpfast-biz";
+    }
+
+    private static String getBizDir(String projectRoot) {
+        return projectRoot + "/" + getBizDirName();
     }
 
     private static String getBizModuleDir(String projectRoot, String packageName, String moduleName) {
@@ -2439,12 +2456,7 @@ public class CodeGenerator {
                 return module.getAbsolutePath();
             }
         }
-        String projectType = detectProjectType();
-        String namingPrefix = switch (projectType) {
-            case "pro" -> "jpfast-pro-";
-            case "cloud" -> "jpfast-cloud-";
-            default -> "jpfast-";
-        };
+        String namingPrefix = getNamingPrefix();
         if (moduleName != null && !moduleName.isEmpty()) {
             File module = new File(bizDir, namingPrefix + moduleName);
             if (module.exists() && module.isDirectory()) {
@@ -2489,11 +2501,7 @@ public class CodeGenerator {
         String projectRoot = getProjectRoot();
         String projectType = detectProjectType();
         String bizDir = getBizDir(projectRoot);
-        String namingPrefix = switch (projectType) {
-            case "pro" -> "jpfast-pro-";
-            case "cloud" -> "jpfast-cloud-";
-            default -> "jpfast-";
-        };
+        String namingPrefix = getNamingPrefix();
         String fullModuleName = moduleName.startsWith(namingPrefix) ? moduleName : namingPrefix + moduleName;
         File moduleDir = new File(bizDir, fullModuleName);
         if (moduleDir.exists()) {

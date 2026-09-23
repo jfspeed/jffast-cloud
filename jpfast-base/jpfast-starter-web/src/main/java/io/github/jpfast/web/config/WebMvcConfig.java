@@ -1,7 +1,6 @@
 package io.github.jpfast.web.config;
 
 import io.github.jpfast.common.web.util.IPUtil;
-import io.github.jpfast.common.security.util.LoginUtil;
 import com.github.yitter.contract.IdGeneratorOptions;
 import com.github.yitter.idgen.YitIdHelper;
 import lombok.extern.slf4j.Slf4j;
@@ -90,15 +89,13 @@ public class WebMvcConfig implements WebMvcConfigurer {
                 .exposedHeaders();
     }
 
-    /**
-     * 配置 LoginUtil bean
-     */
-    @Bean
-    public LoginUtil loginUtil() {
-        return new LoginUtil();
-    }
-
-
+    // 说明：此处原先有一个 `@Bean public LoginUtil loginUtil()`，已删除。
+    // LoginUtil 是**纯静态工具类**（全仓没有任何地方注入或实例调用它，全是 LoginUtil.xxx()），
+    // 注册成 Bean 毫无意义，却会带来一个致命副作用：LoginUtil 的字节码 catch 子句引用了
+    // cn.dev33.satoken.exception.SaTokenContextException，而 sa-token-core 在本 starter 里是
+    // provided —— 于是「引入本 starter 但没引 Sa-Token」的应用会在创建这个 Bean 时
+    // 抛 NoClassDefFoundError: cn/dev33/satoken/exception/SaTokenContextException，整个应用起不来。
+    // （2026-09-21 运行时验收实测：修掉 GlobalExceptionConfig 后紧接着就撞上这一处。）
 
     @Bean
     public IdGeneratorOptions initIDGen() {

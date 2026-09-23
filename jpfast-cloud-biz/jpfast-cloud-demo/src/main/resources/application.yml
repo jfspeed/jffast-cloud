@@ -4,6 +4,13 @@ server:
 spring:
   application:
     name: jpfast-demo-service
+  # Nacos 共享配置必须经 spring.config.import 引入（**不要**用 spring.cloud.nacos.config.shared-configs）。
+  # 本项目是 Spring Cloud 2025.0.0 + SCA 2025.0.0.0，旧写法 shared-configs **完全不生效**（缺陷 #43）；
+  # 改用下面写法后实测生效，且 **Nacos 优先级高于本地 yml**。
+  # `optional:` **必须**加：该 data-id 默认不存在，不加会让未发布该配置的部署直接启动失败。
+  config:
+    import:
+      - optional:nacos:jpfast-common.yml?group=DEFAULT_GROUP
   threads:
     virtual:
       enabled: true
@@ -16,10 +23,11 @@ spring:
         server-addr: ${NACOS_ADDR:127.0.0.1:8848}
         namespace: ${NACOS_NAMESPACE:}
         file-extension: yml
-        shared-configs:
-          - data-id: jpfast-common.yml
-            group: DEFAULT_GROUP
-            refresh: true
+        # 旧写法（SCA 2025 下不生效，勿再用；等价且生效的写法见文件顶部 spring.config.import）：
+        # shared-configs:
+        #   - data-id: jpfast-common.yml
+        #     group: DEFAULT_GROUP
+        #     refresh: true
     sentinel:
       # Sentinel Transport 控制台地址
       transport:
@@ -59,11 +67,24 @@ spring:
     redis:
       host: ${REDIS_HOST:127.0.0.1}
       port: ${REDIS_PORT:6379}
+      # 各应用独立 database：Cloud 整套（网关 + 各微服务）统一用 db3，
+      # 避免与 base / demo-biz / lingledger 共用同一 Sa-Token 会话键空间而互相踢下线
+      database: ${REDIS_DATABASE:3}
       password: ${REDIS_PASSWORD:}
       lettuce:
         pool:
           max-active: 50
           max-idle: 20
+
+# Sa-Token。**必须与网关及所有服务完全一致**：token-name 决定前端请求头名，
+# 同时决定 Sa-Token 在 Redis 里拼接 key 的前缀；不一致会导致网关查不到会话
+# （登录 200 但业务接口恒 401）。取值与 base 的 jpfast-boot 对齐。
+sa-token:
+  token-name: token
+  timeout: 86400
+  is-concurrent: true
+  is-read-body: false
+  is-read-cookie: false
 
 mybatis-plus:
   mapper-locations: classpath*:mapper/**/*.xml

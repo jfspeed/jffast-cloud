@@ -3,6 +3,7 @@ package io.github.jpfast.security.config;
 import cn.dev33.satoken.context.SaHolder;
 import cn.dev33.satoken.interceptor.SaInterceptor;
 import cn.dev33.satoken.stp.StpUtil;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
@@ -21,14 +22,26 @@ import java.util.List;
  * 免登录白名单 = 内置基础设施路径 + {@code jpfast.security.auth-excludes} 追加项。
  * 框架不预置业务向的宽泛匿名前缀（如 /oauth2/**、/open/**），由启用对应能力的
  * 应用按需声明，且需自行保证独立鉴权。
+ * <p>
+ * <b>服务间调用（缺陷 #45）：</b>微服务形态下，服务→服务（Feign）调用不透传 {@code token}，
+ * 只透传网关签发的 {@code X-User-Id}/{@code X-User-Sign} 签名身份，因此打到"需登录"接口会
+ * 抛 {@code NotLoginException}。若容器里存在 {@link InternalCallDetector} 且它判定当前请求
+ * 为"已验签的内部调用"，本类跳过 {@code StpUtil.checkLogin()}（信任边界＝共享密钥签名，
+ * 详见该接口的 Javadoc）。单体形态不提供该实现，行为不变。
+ *
+ * @author jpfast
  */
 @Configuration
 @EnableConfigurationProperties(SecurityProperties.class)
 public class SaTokenConfig implements WebMvcConfigurer {
 
+    // 免登录即可访问的路径。
+    // 注意：/sys/getUserInfo **不在**此列——它需要登录态，放行会让未登录请求走到 Controller
+    // 里 `return R.error("用户未登录")`（HTTP 200 + code 500），前端拿不到 401 就无法正确跳登录页。
+    // 交给下方 StpUtil.checkLogin() 抛 NotLoginException，由 SaTokenExceptionConfig 统一返回 HTTP 401。
     private static final List<String> PUBLIC_PATHS = Arrays.asList(
             "/sys/login", "/sys/getCode", "/sys/phoneLogin", "/sys/sendPhoneCode",
-            "/sys/getUserInfo", "/sys/logout"
+            "/sys/logout"
     );
 
     private static final List<String> AUTH_WHITELIST = Arrays.asList(
@@ -40,8 +53,13 @@ public class SaTokenConfig implements WebMvcConfigurer {
 
     private final SecurityProperties securityProperties;
 
-    public SaTokenConfig(SecurityProperties securityProperties) {
+    /** 可选的「已验签的内部调用」识别器；单体形态下为空（ObjectProvider 永远可注入，无需 null 判断容器） */
+    private final ObjectProvider<InternalCallDetector> internalCallDetector;
+
+    public SaTokenConfig(SecurityProperties securityProperties,
+                         ObjectProvider<InternalCallDetector> internalCallDetector) {
         this.securityProperties = securityProperties;
+        this.internalCallDetector = internalCallDetector;
     }
 
     @Override
@@ -50,6 +68,13 @@ public class SaTokenConfig implements WebMvcConfigurer {
             String path = SaHolder.getRequest().getRequestPath();
 
             if (PUBLIC_PATHS.contains(path)) {
+                return;
+            }
+
+            // 服务间调用：已验签的内部调用视为已认证（缺陷 #45）。
+            // 注意判定必须发生在 checkLogin() 之前，且实现只能依据共享密钥签名这类不可伪造的证据。
+            InternalCallDetector detector = internalCallDetector.getIfAvailable();
+            if (detector != null && detector.isTrustedInternalCall()) {
                 return;
             }
 

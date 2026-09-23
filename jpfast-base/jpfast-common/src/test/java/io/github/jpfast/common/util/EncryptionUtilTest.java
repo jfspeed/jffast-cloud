@@ -86,5 +86,34 @@ class EncryptionUtilTest {
             assertThrows(BusinessException.class,
                     () -> EncryptionUtil.verifyFromApiParams(secretKey, signed));
         }
+
+        @Test
+        @DisplayName("签名应为 64 位十六进制字符串（HMAC-SHA256）")
+        void shouldGenerateSha256Signature() {
+            String secretKey = "testKey";
+            Map<String, String> params = new HashMap<>();
+            params.put("productCode", "test");
+
+            Map<String, String> signed = EncryptionUtil.generateAndAddApiSecret(secretKey, params);
+            String sign = signed.get("sign");
+
+            assertNotNull(sign);
+            assertEquals(64, sign.length());
+            assertTrue(sign.matches("[0-9a-f]+"));
+        }
+
+        @Test
+        @DisplayName("空参数应抛出异常")
+        void shouldThrowOnEmptyParams() {
+            assertThrows(IllegalArgumentException.class,
+                    () -> EncryptionUtil.generateAndAddApiSecret("key", new HashMap<>()));
+        }
+
+        @Test
+        @DisplayName("null 参数应抛出异常")
+        void shouldThrowOnNullParams() {
+            assertThrows(IllegalArgumentException.class,
+                    () -> EncryptionUtil.generateAndAddApiSecret("key", null));
+        }
     }
 }

@@ -95,11 +95,46 @@ public class LoginUtil {
         return loginUser;
     }
 
+    /**
+     * 本 JVM 的 classpath 上是否有 Sa-Token。
+     * <p>
+     * <b>为什么需要它</b>：本框架的 {@code jpfast-starter-web} 把 {@code sa-token-core} 声明为
+     * {@code provided}，因此「鉴权在网关做完、自身不需要登录态」的业务服务可以完全不引 Sa-Token。
+     * 但 {@code LoginUtil} 位于 {@code jpfast-common}，被所有模块共享，其字节码里引用了若干
+     * Sa-Token 类型（方法签名里的 {@code SaTokenInfo}、catch 子句里的 {@code SaTokenContextException}）。
+     * <p>
+     * 只要这些引用出现在**被执行到的代码路径**上（典型如 {@code getLoginSysUser()}），
+     * 无 Sa-Token 的服务就会抛 {@code NoClassDefFoundError}。而
+     * {@code GlobalExceptionConfig} 的处理器会调用 {@link #getRequest()} 打日志 ——
+     * 一旦整个 {@code LoginUtil} 因缺少类型而无法使用，**全局异常处理就会连带崩掉**，
+     * 业务异常（例如「OpenAI 未配置 apiKey」）会退化成 Tomcat 的裸 500 默认错误页，
+     * 调用方拿不到任何可读信息。2026-09-22 实测（无 Sa-Token 的 ai 服务调 Pro AI 接口）。
+     * <p>
+     * 用 {@code Class.forName(..., false, ...)} 探测（不触发初始化），失败即视为「本服务不使用 Sa-Token」，
+     * 此时所有登录态查询一律返回空，语义正确：无鉴权能力的服务本来就没有登录用户。
+     */
+    private static final boolean SA_TOKEN_PRESENT = detectSaToken();
+
+    private static boolean detectSaToken() {
+        try {
+            Class.forName("cn.dev33.satoken.stp.StpUtil", false, LoginUtil.class.getClassLoader());
+            return true;
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
     public static Object getLoginSysUser() {
+        if (!SA_TOKEN_PRESENT) {
+            // 本服务未引入 Sa-Token（鉴权在网关完成），永远没有登录态
+            return null;
+        }
         try {
             return StpUtil.getSession().get("user");
-        } catch (cn.dev33.satoken.exception.SaTokenContextException | cn.dev33.satoken.exception.NotLoginException e) {
-            // 无 SaToken 上下文（如启动 Runner、无请求的非 Web 线程）或当前请求无有效登录态（如匿名访问）时视为未登录
+        } catch (Exception e) {
+            // 无 Sa-Token 上下文（如启动 Runner、无请求的非 Web 线程）或当前请求无有效登录态（如匿名访问）时视为未登录。
+            // 注意：这里**不要**再写具体 Sa-Token 异常类型——那会重新把类型引用钉进 catch 子句，
+            // 让「无 Sa-Token 的服务」在类校验阶段就抛 NoClassDefFoundError。
             return null;
         }
     }

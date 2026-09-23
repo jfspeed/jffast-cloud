@@ -19,8 +19,6 @@ import org.springframework.web.servlet.resource.NoResourceFoundException;
 import org.springframework.web.util.ContentCachingRequestWrapper;
 import org.springframework.web.util.WebUtils;
 
-import cn.dev33.satoken.exception.NotLoginException;
-import cn.dev33.satoken.exception.NotPermissionException;
 import cn.hutool.json.JSONUtil;
 import io.github.jpfast.common.core.base.BaseConstant;
 import io.github.jpfast.common.web.domain.dto.R;
@@ -89,18 +87,10 @@ public class GlobalExceptionConfig {
         return R.error(400, "请求方式不支持", IdUtils.snowflakeShort());
     }
 
-    @ResponseStatus(HttpStatus.UNAUTHORIZED)
-    @ExceptionHandler(NotLoginException.class)
-    public R notLoginException(NotLoginException e) {
-        log.error("登录失效,uri:{}==>{}", LoginUtil.getRequest().getRequestURI(), e.getLocalizedMessage());
-        return R.error(401, "登录失效，请重新登录", IdUtils.snowflakeShort());
-    }
-
-    @ExceptionHandler(NotPermissionException.class)
-    public R notPermissionException(NotPermissionException e) {
-        log.error("没有权限,uri:{}==>{}", LoginUtil.getRequest().getRequestURI(), e.getLocalizedMessage());
-        return R.error(403, "没有该项操作的权限", IdUtils.snowflakeShort());
-    }
+    // 说明：Sa-Token 的两个处理器（NotLoginException / NotPermissionException）已移到
+    // SaTokenExceptionConfig，并用 @ConditionalOnClass 守卫。原因见那个类的 javadoc：
+    // 本 starter 的 sa-token-core 是 provided，若应用没引 Sa-Token，本类因方法签名引用
+    // Sa-Token 类型而在类自省时抛 NoClassDefFoundError，会导致整个应用起不来。
 
     @ExceptionHandler(MissingServletRequestParameterException.class)
     public R missingParameterException(MissingServletRequestParameterException e) {

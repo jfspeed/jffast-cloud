@@ -13,6 +13,7 @@ import org.flowable.task.api.Task;
 import org.flowable.task.api.TaskQuery;
 import org.flowable.task.api.history.HistoricTaskInstance;
 import org.flowable.task.api.history.HistoricTaskInstanceQuery;
+import org.flowable.variable.api.history.HistoricVariableInstance;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -381,5 +382,24 @@ public class FlowService {
         return historyService.createHistoricProcessInstanceQuery()
                 .processInstanceId(processInstanceId)
                 .singleResult();
+    }
+
+    /**
+     * 查询流程实例的发起人用户 ID。
+     * <p>
+     * 发起人由 {@link #startProcess} 写入流程变量 {@link FlowConstant#VAR_INITIATOR_USER_ID}，
+     * 这里从历史变量中读取——流程办结（PROCESS_COMPLETED）后运行时变量已随实例删除，只有历史变量仍可查。
+     *
+     * @return 发起人用户 ID（字符串形式）；查不到返回 {@code null}
+     */
+    public String getProcessInitiatorUserId(String processInstanceId) {
+        if (processInstanceId == null || processInstanceId.isEmpty()) {
+            return null;
+        }
+        HistoricVariableInstance variable = historyService.createHistoricVariableInstanceQuery()
+                .processInstanceId(processInstanceId)
+                .variableName(FlowConstant.VAR_INITIATOR_USER_ID)
+                .singleResult();
+        return variable == null || variable.getValue() == null ? null : String.valueOf(variable.getValue());
     }
 }

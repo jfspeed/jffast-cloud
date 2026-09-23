@@ -54,7 +54,10 @@ public class SocialLoginService {
             throw new BusinessException(400, "获取 access_token 失败");
         }
 
-        SocialUser socialUser = loginProvider.getUserInfo(accessToken);
+        SocialUser socialUser = loginProvider.getUserInfoByCode(code, accessToken);
+        if (socialUser == null) {
+            throw new BusinessException(400, "获取用户信息失败");
+        }
         socialUser.setProvider(socialState.getProvider().toLowerCase());
 
         SocialLoginResult result = new SocialLoginResult();

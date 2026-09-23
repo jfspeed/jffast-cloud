@@ -11,6 +11,7 @@ import jakarta.servlet.ServletResponse;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletRequestWrapper;
 import jakarta.servlet.http.HttpServletResponse;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
 import org.springframework.beans.factory.annotation.Value;
@@ -20,11 +21,13 @@ import org.springframework.core.env.Environment;
 import org.springframework.util.AntPathMatcher;
 
 import java.io.IOException;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.Enumeration;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 
 /**
  * 网关鉴权过滤器。
@@ -36,6 +39,7 @@ import java.util.Map;
  *   <li>鉴权失败返回标准 JSON 错误响应</li>
  * </ul>
  */
+@Slf4j
 @Component
 @Order(Ordered.HIGHEST_PRECEDENCE + 100)
 public class AuthGlobalFilter implements Filter {
@@ -44,12 +48,36 @@ public class AuthGlobalFilter implements Filter {
     private static final String HEADER_USER_SIGN = "X-User-Sign";
 
     /**
-     * 任何环境都放行的白名单（登录相关）。
+     * 任何环境都放行的白名单（登录、社交回调、上传文件）。
+     * <p>
+     * <b>必须是「未去前缀」的原始 URI</b>：本过滤器是 servlet Filter，在网关路由过滤器
+     * （StripPrefix）之前执行，拿到的路径仍带 /api 前缀。历史配置写的是 /auth/login，
+     * 与路由前缀对不上，导致 /api/... 的登录请求会被这里 401 拦掉。
+     * <p>
+     * 路径与 base 的 SysLoginController 对齐（去掉 /api 后落到 /sys/**）：
+     * /sys/login、/sys/getCode（图形验证码）、/sys/needCaptcha、/sys/phoneLogin、/sys/sendPhoneCode。
      */
     private static final List<String> AUTH_EXCLUDE_COMMON = List.of(
-            "/auth/login",
-            "/auth/captcha",
-            "/auth/register"
+            "/api/sys/login",
+            "/api/sys/getCode",
+            "/api/sys/needCaptcha",
+            "/api/sys/phoneLogin",
+            "/api/sys/sendPhoneCode",
+            // 只放行社交登录的「取授权链接」与「回调」两步——这两步必然发生在登录之前。
+            // 不能写 /api/social/**：bind / unbind / binds 都要求已登录，
+            // 整段放行会把它们也暴露给未认证请求（虽然后端 LoginUtil 仍会拦，但网关这一层不该轻易放开）。
+            "/api/social/authorize",
+            "/api/social/callback",
+            // 上传文件（头像/附件）的静态资源。与 base 的 SaTokenConfig AUTH_WHITELIST 里的 /upload/** 对齐：
+            // base 本就免登录可读，这里保持一致，否则登录页的头像、富文本内嵌图片会 401。
+            // 若要收紧为「必须登录才能看上传文件」，删掉本项即可（前端需相应改为带 token 取图）。
+            "/api/upload/**",
+            // 站内通知 WebSocket 握手。**必须放行**：浏览器的 WebSocket API 无法自定义请求头，
+            // 前端只能把 token 放在查询串（?token=xxx），而本过滤器是从 header 取 token 的，
+            // 不放行则握手一律 401，表现为「实时铃铛永远不推送」。
+            // 认证并未被绕过——由下游 WebSocketHandshakeInterceptor 用 Sa-Token 校验 ?token=，
+            // 校验不过则握手失败。与 base 的 SaTokenConfig AUTH_WHITELIST 中 /ws/** 的处理一致。
+            "/api/ws/**"
     );
 
     /**
@@ -66,14 +94,37 @@ public class AuthGlobalFilter implements Filter {
     private final Environment environment;
     private final AntPathMatcher pathMatcher = new AntPathMatcher();
 
+    /**
+     * 额外白名单，配置项 {@code jpfast.cloud.auth.extra-excludes}（逗号分隔，Ant 风格）。
+     * <p>
+     * <b>存在的意义</b>：让「放行哪些路径」变成配置而不是代码。需要放行新前缀时（例如接入商业能力后
+     * 的 OAuth2 协议端点 {@code /api/oauth2/**}）只加一行配置即可——若靠改本类源码，每次框架升级都会
+     * 产生 git 冲突，且私有改动容易在下一次同步时被覆盖。
+     * <p>
+     * 与另外两个白名单的区别：这里是**运营可配**的（任何环境都生效，包括生产），
+     * 因为协议端点在生产同样必须匿名可达；写在这里的路径请自行确认安全边界。
+     * <p>
+     * 写法仍是「<b>未去前缀的原始 URI</b>」：本过滤器是 servlet Filter，在 StripPrefix 之前执行。
+     */
+    private final List<String> extraExcludes;
+
     public AuthGlobalFilter(@Value("${jpfast.cloud.internal.sign-secret:}") String signSecret,
                             Environment environment) {
         this.signSecret = signSecret;
         this.environment = environment;
+        this.extraExcludes = Arrays.stream(environment.getProperty("jpfast.cloud.auth.extra-excludes", "").split(","))
+                .map(String::trim)
+                .filter(s -> !s.isEmpty())
+                .collect(Collectors.toList());
     }
 
     private boolean isExcluded(String path) {
         for (String excludePath : AUTH_EXCLUDE_COMMON) {
+            if (pathMatcher.match(excludePath, path)) {
+                return true;
+            }
+        }
+        for (String excludePath : extraExcludes) {
             if (pathMatcher.match(excludePath, path)) {
                 return true;
             }
@@ -116,12 +167,21 @@ public class AuthGlobalFilter implements Filter {
             return;
         }
 
+        // 校验 token 时抛异常 = **基础设施/配置问题**，不是「token 无效」：
+        // Redis 连不上、Sa-Token DAO 配置不对、token-name 各服务不一致（key 前缀都对不上）等。
+        // 这类情况必须与鉴权失败分开报，否则排查方向会被彻底带偏：
+        // 2026-09-21 实测中，token-name 不一致被统一伪装成「Token 无效或已过期」，
+        // 让人一直往「鉴权逻辑/token 过期」方向查，实际根因在配置。故此处：
+        //   1) ERROR 级别打出异常与 URI（token 只记前缀，避免把凭据整串写进日志）；
+        //   2) 对外返回 500 + 「系统繁忙，请稍后重试」，绝不沿用 401。
         Object loginId;
         try {
             loginId = StpUtil.getLoginIdByToken(token);
         } catch (Exception e) {
+            log.error("Token 校验过程异常（非鉴权失败，请查 Redis 连通性 / sa-token 配置是否全服务一致）。uri={}, token={}",
+                    httpRequest.getRequestURI(), maskToken(token), e);
             GatewayExceptionHandler.writeJsonResponse(httpResponse,
-                    HttpStatus.UNAUTHORIZED.value(), "Token 无效或已过期");
+                    HttpStatus.INTERNAL_SERVER_ERROR.value(), "系统繁忙，请稍后重试");
             return;
         }
 
@@ -137,6 +197,16 @@ public class AuthGlobalFilter implements Filter {
                 HEADER_USER_ID, userId,
                 HEADER_USER_SIGN, sign
         )), response);
+    }
+
+    /**
+     * 日志里只保留 token 前缀：token 是凭据，整串写进日志等于把可用登录态落到日志文件里。
+     */
+    private String maskToken(String token) {
+        if (token == null) {
+            return "null";
+        }
+        return token.length() <= 8 ? token.substring(0, 1) + "***" : token.substring(0, 8) + "***";
     }
 
     private static class HeaderWrapper extends HttpServletRequestWrapper {

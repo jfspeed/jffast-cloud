@@ -19,6 +19,15 @@
             <groupId>io.github.jpfast</groupId>
             <artifactId>jpfast-common</artifactId>
         </dependency>
+        <!-- 「已验签的内部调用」识别 SPI 的云侧实现需要该接口（缺陷 #45）。
+             scope=provided：实现类只在**服务运行时**被加载（服务本身已直接依赖 jpfast-starter-security），
+             本模块不把它传递出去，避免把 Sa-Token 体系强加给不需要鉴权的消费方。
+             配合实现类上的 @ConditionalOnClass，缺该依赖时也不影响启动。 -->
+        <dependency>
+            <groupId>io.github.jpfast</groupId>
+            <artifactId>jpfast-starter-security</artifactId>
+            <scope>provided</scope>
+        </dependency>
         <dependency>
             <groupId>jakarta.servlet</groupId>
             <artifactId>jakarta.servlet-api</artifactId>

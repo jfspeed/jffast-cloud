@@ -33,6 +33,21 @@
             <artifactId>spring-boot-configuration-processor</artifactId>
             <optional>true</optional>
         </dependency>
+        <!-- 任务登记/调度要读写 sys_job、sys_job_log（JdbcTemplate 直连，避免把 jpfast-system 编进 classpath）。
+             声明为 optional：没有数据库的服务（如纯网关）也能安全引入本 Starter，
+             此时自动配置里的 JobStore 退化为 NoopJobStore。 -->
+        <dependency>
+            <groupId>org.springframework</groupId>
+            <artifactId>spring-jdbc</artifactId>
+            <optional>true</optional>
+        </dependency>
+        <!-- 多副本防重复执行用的 Redis 锁；同样 optional，
+             没有 Redis 时退化（不装配 JobLock，执行时不加锁，与本 Starter 改造前行为一致）。 -->
+        <dependency>
+            <groupId>org.springframework.data</groupId>
+            <artifactId>spring-data-redis</artifactId>
+            <optional>true</optional>
+        </dependency>
     </dependencies>
 
 </project>

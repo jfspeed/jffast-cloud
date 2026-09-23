@@ -24,7 +24,14 @@
         <module>jpfast-base/jpfast-starter-file</module>
         <module>jpfast-base/jpfast-starter-excel</module>
         <module>jpfast-base/jpfast-starter-social</module>
+        <!-- OAuth2 客户端（本服务去调第三方）。同步区 jpfast-system 的 pom 依赖它，
+             必须参与 reactor 构建：漏聚合时干净环境会去仓库找
+             io.github.jpfast:jpfast-starter-oauth2-client 而直接构建失败。 -->
+        <module>jpfast-base/jpfast-starter-oauth2-client</module>
         <module>jpfast-base/jpfast-starter-job</module>
+        <!-- 工作流：Flowable 引擎 Starter + 工作流业务模块（由 jpfast-cloud-flow 服务承载） -->
+        <module>jpfast-base/jpfast-starter-flowable</module>
+        <module>jpfast-base/jpfast-flow</module>
         <!-- cloud 自己的模块 -->
         <module>jpfast-cloud-common</module>
         <module>jpfast-cloud-feign</module>

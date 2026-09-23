@@ -4,6 +4,16 @@ server:
 spring:
   application:
     name: jpfast-system-service
+  # Nacos 共享配置必须经 spring.config.import 引入（**不要**用 spring.cloud.nacos.config.shared-configs）。
+  #
+  # 本项目是 Spring Cloud 2025.0.0 + SCA 2025.0.0.0，旧写法 `shared-configs` **完全不生效**（缺陷 #43）：
+  # 把 docker/nacos-config/jpfast-common.yml 发布到 Nacos 后重启，独有探针键在 /actuator/env 里 404，
+  # Nacos 客户端日志里连该 dataId 的请求都没有；挪进 bootstrap.yml 同样无效（本版本下 bootstrap 那套已是摆设）。
+  # 改成下面这种写法立刻生效，且 **Nacos 优先级高于本地 yml**（实测 sa-token.timeout 由本文件的 86400 被 Nacos 的 12345 覆盖）。
+  # `optional:` 前缀**必须**加：该 data-id 默认不存在（关键项本文件都已自带），不加会让未发布该配置的部署直接启动失败。
+  config:
+    import:
+      - optional:nacos:jpfast-common.yml?group=DEFAULT_GROUP
   threads:
     virtual:
       enabled: true
@@ -16,17 +26,25 @@ spring:
         server-addr: ${NACOS_ADDR:127.0.0.1:8848}
         namespace: ${NACOS_NAMESPACE:}
         file-extension: yml
-        shared-configs:
-          - data-id: jpfast-common.yml
-            group: DEFAULT_GROUP
-            refresh: true
+        # 旧写法（SCA 2025 下不生效，勿再用；等价且生效的写法见文件顶部 spring.config.import）：
+        # shared-configs:
+        #   - data-id: jpfast-common.yml
+        #     group: DEFAULT_GROUP
+        #     refresh: true
     sentinel:
       # Sentinel Transport 控制台地址
       transport:
         dashboard: ${SENTINEL_DASHBOARD:127.0.0.1:8858}
         heartbeat-interval-ms: 10000
       eager: true
-      # URL 级别阻塞处理由 io.github.jpfast.system.service.config.SentinelConfig 注册 BlockExceptionHandler Bean
+      # 实测（2026-09-22 端到端验收）：**服务侧 URL 级流控有效** —— 启动日志可见
+      #   `SentinelWebMvcConfigurer : register SentinelWebInterceptor with urlPatterns: [/**]`，
+      #   把 `/sys/getCode` 的规则（count=0）写进本服务对应的 Nacos data-id 后，请求立即 429 ✅。
+      # 注意两点：
+      #   1) 规则**变更生效有延迟**（实测 apply ≈6s、revert ≈0s），压测验证时要留够等待时间，
+      #      否则会误判成"限流没生效"；
+      #   2) 被限流时返回的是**裸 429 + 空响应体**（本仓库没有 BlockExceptionHandler，
+      #      旧注释里提到的 `SentinelConfig` 类并不存在），调用方拿不到可读提示 —— 见交付文档缺陷清单。
       # 方法级 @SentinelResource 阻塞处理在注解的 blockHandler 属性中指定
       datasource:
         # 流控规则
@@ -59,11 +77,28 @@ spring:
     redis:
       host: ${REDIS_HOST:127.0.0.1}
       port: ${REDIS_PORT:6379}
+      # 各应用独立 database：Cloud 整套（网关 + 各微服务）统一用 db3，
+      # 避免与 base / demo-biz / lingledger 共用同一 Sa-Token 会话键空间而互相踢下线
+      database: ${REDIS_DATABASE:3}
       password: ${REDIS_PASSWORD:}
       lettuce:
         pool:
           max-active: 50
           max-idle: 20
+
+# Sa-Token。**必须与网关及所有服务完全一致**：token-name 同时决定
+#   (1) 前端携带 token 的请求头名（网关 AuthGlobalFilter 按 header "token" 取）
+#   (2) Sa-Token 在 Redis 中拼接 key 的前缀 —— 前缀就是 token-name 本身
+# 不一致的后果极其隐蔽：登录接口照样返回 200（签发方写自己的 key 没问题），
+# 但网关算出的 key 是 `token:login:token:xxx`，本服务写的是 `satoken:login:token:xxx`，
+# 于是网关永远查不到会话 → **登录成功但此后所有业务接口恒 401**（2026-09-21 实测踩坑）。
+# 取值与 base 的 `jpfast-boot/application.yml` 对齐。
+sa-token:
+  token-name: token
+  timeout: 86400
+  is-concurrent: true
+  is-read-body: false
+  is-read-cookie: false
 
 mybatis-plus:
   mapper-locations: classpath*:mapper/**/*.xml
@@ -71,6 +106,16 @@ mybatis-plus:
     log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
 
 jpfast:
+  # RSA 密钥对：登录 / 改密时密码的加密传输（前端用公钥加密，后端用私钥解密），
+  # 公钥必须与前端 VITE_RSA_PUBLIC_KEY 配对，否则登录必然失败。
+  # ⚠️ **必须配置**：缺失时 RSAUtil.decryptPwd 会抛「RSA私钥未配置,请检查环境变量 RSA_PRIVATE_KEY」，
+  # 表现为登录接口直接 500 —— 云端链路里这是「登录完全不可用」级别的缺口，2026-09-21 登录冒烟实测暴露。
+  # 下面是与 base（jpfast-boot/application-dev.yml）一致的**开发示例**密钥对，
+  # 生产环境必须用 RSA_PRIVATE_KEY / RSA_PUBLIC_KEY 覆盖为重新生成的密钥（RsaKeyGenerator）。
+  # 只放在承载登录入口的 system 服务：私钥越少越安全，其它服务不需要解密密码。
+  rsa:
+    private-key: ${RSA_PRIVATE_KEY:REDACTED-LEAKED-RSA-PRIVATE-KEY}
+    public-key: ${RSA_PUBLIC_KEY:REDACTED-LEAKED-RSA-PUBLIC-KEY}
   security:
     enabled: true
   web:
@@ -79,6 +124,30 @@ jpfast:
     enabled: true
   log:
     enabled: true
+  job:
+    scheduler:
+      # cloud 形态下**只有本服务**兼任"默认调度者"：执行 `sys_job` 里**归属为空**的任务
+      # （老数据 / 页面手工新建的）。
+      #
+      # 带 `service_name` 的任务只在**归属服务**里执行 —— 归属由注解 `@JpFastJob` 登记时
+      # 自动填成"声明它的服务名"，例如 demo 服务的示例任务由 `jpfast-demo-service` 自己跑。
+      # 其它服务不打开这个开关（默认 false）⇒ 不会再出现"system 与 flow 各跑一遍"的重复执行
+      # （2026-09-23 缺陷 #50：当时调度能力焊在 jpfast-system 里，凡是编进 system 的服务都会调度全表）。
+      default-scope: true
+  # 通知中心（**base 功能，不是 Pro 模块**，故不在 pro-to-cloud 清单的 configBlocks 里）。
+  #
+  # ⚠️ SysNotificationController 上标的是
+  #     @ConditionalOnProperty(name = "jpfast.system.notification.enabled", havingValue = "true")
+  #    即**默认关闭**：不配这一段就没有 /sys/notification/**，所有相关请求 404。
+  # 而交付出去的东西默认都带着通知：
+  #   · 前端外壳每个页面都会轮询 GET /sys/notification/unreadCount（→ 每页一条 404 噪音）；
+  #   · 菜单里有通知入口（base 1009 /system/systemNotification、Pro 5001 通知中心）；
+  #   · 建表脚本 system_sql.sql 本来就有 sys_notification / sys_notification_record。
+  # 2026-09-22 前端 E2E 实测：不开启时通知中心页面整页取不到数据。
+  # 因此交付默认开启；确实不需要通知的部署可用环境变量显式关掉。
+  system:
+    notification:
+      enabled: ${JPFAST_NOTIFICATION_ENABLED:true}
   cloud:
     internal:
       # 网关与下游微服务之间的内部签名密钥，生产环境务必通过环境变量覆盖为强随机值

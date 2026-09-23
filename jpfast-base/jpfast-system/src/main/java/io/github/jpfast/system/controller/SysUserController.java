@@ -4,6 +4,7 @@ package io.github.jpfast.system.controller;
 import cn.dev33.satoken.annotation.SaCheckPermission;
 import cn.hutool.core.convert.Convert;
 import cn.hutool.core.util.StrUtil;
+import io.github.jpfast.common.security.spi.LoginPolicyProvider;
 import io.github.jpfast.common.security.util.RSAUtil;
 import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
@@ -28,6 +29,7 @@ import io.github.jpfast.common.web.domain.dto.R;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springdoc.core.annotations.ParameterObject;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
@@ -55,6 +57,16 @@ public class SysUserController extends BaseController<SysUserService,SysUser> {
     private FileStorageService fileStorageService;
     @Resource
     private SysLogService sysLogService;
+
+    /**
+     * 密码策略扩展点（可选）：Pro 版安全策略 Starter 提供实现后生效，
+     * Base 单独运行时为空实现，改密流程行为与改造前一致。
+     */
+    private final ObjectProvider<LoginPolicyProvider> loginPolicyProvider;
+
+    public SysUserController(ObjectProvider<LoginPolicyProvider> loginPolicyProvider) {
+        this.loginPolicyProvider = loginPolicyProvider;
+    }
 
     @GetMapping("/getLoginUser")
     @Operation(summary = "获取当前登录用户信息")
@@ -170,6 +182,11 @@ public class SysUserController extends BaseController<SysUserService,SysUser> {
         }
         if (!validatePasswordStrength(newPassword)) {
             return R.error("密码强度不足：需8-20位，包含大小写字母、数字和特殊字符");
+        }
+        // 密码策略扩展点（Pro 版安全策略 Starter）：可配置复杂度、历史密码不可复用、弱口令拦截
+        LoginPolicyProvider loginPolicyProvider = this.loginPolicyProvider.getIfAvailable();
+        if (loginPolicyProvider != null) {
+            loginPolicyProvider.validateNewPassword(passwordDto.getUserId(), newPassword);
         }
         SysUser user = service.getById(passwordDto.getUserId());
         if (user == null) {

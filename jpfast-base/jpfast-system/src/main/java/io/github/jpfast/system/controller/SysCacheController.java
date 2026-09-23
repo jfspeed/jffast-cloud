@@ -69,7 +69,7 @@ public class SysCacheController {
         redisTemplate.execute((RedisCallback<Void>) conn -> {
             try (var cursor = conn.scan(options)) {
                 while (cursor.hasNext()) {
-                    String key = cursor.next();
+                    String key = new String(cursor.next(), java.nio.charset.StandardCharsets.UTF_8);
                     int index = key.indexOf(":");
                     if (index > 0) {
                         cacheNames.add(key.substring(0, index));
@@ -93,7 +93,7 @@ public class SysCacheController {
         redisTemplate.execute((RedisCallback<Void>) conn -> {
             try (var cursor = conn.scan(options)) {
                 while (cursor.hasNext()) {
-                    keyList.add(cursor.next());
+                    keyList.add(new String(cursor.next(), java.nio.charset.StandardCharsets.UTF_8));
                 }
             }
             return null;
@@ -131,7 +131,7 @@ public class SysCacheController {
         redisTemplate.execute((RedisCallback<Void>) conn -> {
             try (var cursor = conn.scan(options)) {
                 while (cursor.hasNext()) {
-                    keys.add(cursor.next());
+                    keys.add(new String(cursor.next(), java.nio.charset.StandardCharsets.UTF_8));
                 }
             }
             return null;
@@ -151,7 +151,7 @@ public class SysCacheController {
         redisTemplate.execute((RedisCallback<Void>) conn -> {
             try (var cursor = conn.scan(options)) {
                 while (cursor.hasNext()) {
-                    keys.add(cursor.next());
+                    keys.add(new String(cursor.next(), java.nio.charset.StandardCharsets.UTF_8));
                 }
             }
             return null;

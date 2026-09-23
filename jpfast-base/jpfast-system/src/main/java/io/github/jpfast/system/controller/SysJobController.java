@@ -2,6 +2,7 @@ package io.github.jpfast.system.controller;
 
 import java.util.List;
 
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -31,6 +32,9 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 @RestController
 @RequestMapping("/sys/job")
 @Tag(name = "定时任务管理")
+// 与 SysJobService 同一开关：jpfast.job.enabled=false 时本 Controller 一起缺席，
+// 避免"关掉定时任务能力"却因缺少 Starter 的 Bean 而导致服务启动失败（旧实现有这个坑）。
+@ConditionalOnProperty(prefix = "jpfast.job", name = "enabled", havingValue = "true", matchIfMissing = true)
 public class SysJobController extends BaseController<SysJobService, SysJob> {
 
     private final JobAnnotationScanner jobAnnotationScanner;
@@ -130,12 +134,12 @@ public class SysJobController extends BaseController<SysJobService, SysJob> {
         return R.success(targets);
     }
 
-    @GetMapping("/log/page")
-    @SaCheckPermission(orRole = BaseConstant.ROLE_SUPER_ADMIN, value = "system:job:view")
-    @Operation(summary = "任务执行日志分页查询")
-    public R logPage(@RequestParam(required = false) Long jobId,
-                     @RequestParam(defaultValue = "1") Integer pageNo,
-                     @RequestParam(defaultValue = "10") Integer pageSize) {
-        return R.success(service.pageJobLog(jobId, pageNo, pageSize));
-    }
+    // 任务执行日志的分页查询统一由 SysJobLogController 提供：
+    //   GET /sys/job/log/page  —— 对应前端 jobLog 的 createCrud('/sys/job/log')
+    // 此处曾另有一个 @GetMapping("/log/page") 的重复实现，两个控制器映射到**同一路径**
+    // （/sys/job + /log/page 与 /sys/job/log + /page 完全相同），
+    // 导致 Spring 启动时抛 "Ambiguous mapping. Cannot map 'sysJobLogController' ...
+    // to {GET [/sys/job/log/page]}: There is already 'sysJobController' bean method ... mapped"，
+    // **应用完全无法启动**（2026-09-20 运行时端到端验收发现；编译期完全看不出来）。
+    // 该重复实现无人调用（前端用的是 SysJobLogController 那条），故删除。
 }

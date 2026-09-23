@@ -5,6 +5,7 @@ import io.github.jpfast.security.aspect.DistributedLockAspect;
 import io.github.jpfast.security.aspect.IdempotentAspect;
 import io.github.jpfast.security.aspect.RateLimitAspect;
 import io.github.resilience4j.ratelimiter.RateLimiterRegistry;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
@@ -18,8 +19,9 @@ public class JpFastSecurityAutoConfiguration {
 
     @Bean
     @ConditionalOnMissingBean
-    public SaTokenConfig saTokenConfig(SecurityProperties securityProperties) {
-        return new SaTokenConfig(securityProperties);
+    public SaTokenConfig saTokenConfig(SecurityProperties securityProperties,
+                                       ObjectProvider<InternalCallDetector> internalCallDetector) {
+        return new SaTokenConfig(securityProperties, internalCallDetector);
     }
 
     @Bean
