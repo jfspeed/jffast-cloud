@@ -69,6 +69,11 @@ public class SysJobService extends BaseService<SysJobMapper, SysJob> {
         if (StrUtil.isNotBlank(job.getCronExpression())) {
             CronUtil.validate(job.getCronExpression());
         }
+        // 与 createJob 保持一致：页面「执行服务」留空 = 归属**本服务**（页面上能选的调用目标只有本服务的 Bean）。
+        // 否则留空会把归属清成 NULL ⇒ 被"默认调度者"接管，与页面文案/直觉都不符（2026-09-24 评审整改）。
+        if (StrUtil.isBlank(job.getServiceName())) {
+            job.setServiceName(jobScheduler.getAppName());
+        }
         SysJob old = getById(job.getId());
         updateById(job);
         // ⚠️ 改名 / 改组 ⇒ Quartz 的 JobKey 变了，旧 Trigger 不会自己消失（会按老 cron 继续幽灵执行）。

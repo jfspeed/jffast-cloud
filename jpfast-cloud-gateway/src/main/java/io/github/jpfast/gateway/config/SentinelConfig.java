@@ -20,8 +20,10 @@ import java.util.Map;
 /**
  * Sentinel 配置：注册 URL 级别阻塞处理器，网关被限流/熔断时返回统一 JSON 响应。
  * <p>
- * WebMVC 模式下 Gateway 作为一个 Servlet 应用，Sentinel 的 webmvc adapter 自动拦截请求，
- * 触发流控/熔断时由此 handler 返回 429/503 JSON。
+ * ⚠️ 2026-09-24 口径更正：本类只负责"被拦之后返回什么"，**不代表 WebMVC 适配器能拦住网关**。
+ * 实测结论见 {@code SentinelGatewayFilter}：Sentinel 的 WebMVC 适配器（{@code SentinelWebInterceptor}）
+ * **覆盖不到网关自身的路由处理链**，真正的入口是那个 Servlet Filter（它手工 {@code SphU.entry(...)}）；
+ * 本类的 handler 是给 Filter 抛出的 {@code BlockException} 兜底返回 429/503 JSON 的。
  *
  * @author jpfast
  */
