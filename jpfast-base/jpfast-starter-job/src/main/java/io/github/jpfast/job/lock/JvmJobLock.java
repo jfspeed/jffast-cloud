@@ -26,7 +26,9 @@ public class JvmJobLock implements JobLock {
     @Override
     public String tryLock(String key, long ttlMillis) {
         long now = System.currentTimeMillis();
-        String token = Long.toHexString(now) + "-" + Math.abs(key.hashCode());
+        // token 必须**每次抢锁都唯一**：旧写法 `毫秒 + key.hashCode()` 在同一毫秒内的两次触发会算出相同 token，
+        // 第二个触发会误判"抢锁成功"（2026-09-24 评审发现）。这里改用 UUID。
+        String token = cn.hutool.core.util.IdUtil.fastSimpleUUID();
         Entry entry = holds.compute(key, (k, old) -> {
             if (old == null || old.expireAt <= now) {
                 return new Entry(token, now + ttlMillis);
@@ -36,10 +38,7 @@ public class JvmJobLock implements JobLock {
         return token.equals(entry.token) ? token : null;
     }
 
-    @Override
-    public void unlock(String key, String token) {
-        holds.computeIfPresent(key, (k, old) -> token.equals(old.token) ? null : old);
-    }
+
 
     private record Entry(String token, long expireAt) {
     }

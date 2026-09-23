@@ -42,9 +42,10 @@ spring:
       #   把 `/sys/getCode` 的规则（count=0）写进本服务对应的 Nacos data-id 后，请求立即 429 ✅。
       # 注意两点：
       #   1) 规则**变更生效有延迟**（实测 apply ≈6s、revert ≈0s），压测验证时要留够等待时间，
-      #      否则会误判成"限流没生效"；
-      #   2) 被限流时返回的是**裸 429 + 空响应体**（本仓库没有 BlockExceptionHandler，
-      #      旧注释里提到的 `SentinelConfig` 类并不存在），调用方拿不到可读提示 —— 见交付文档缺陷清单。
+      #      否则会误判成"限流没生效"（探针 probe-sentinel.ps1 的默认等待已据 6s 提到 8s）；
+      #   2) 被限流时返回的是 `BlockExceptionHandler` 产出的**可读响应**（见 `config/SentinelConfig.java`）。
+      #      ⚠️ 2026-09-24 更正：此处曾写"本仓库没有 BlockExceptionHandler、`SentinelConfig` 类并不存在"，
+      #      经复核该类**存在**且已注册该 Bean（:38-41），旧注释已过期。
       # 方法级 @SentinelResource 阻塞处理在注解的 blockHandler 属性中指定
       datasource:
         # 流控规则

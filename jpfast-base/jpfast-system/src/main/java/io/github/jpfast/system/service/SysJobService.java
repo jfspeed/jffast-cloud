@@ -69,17 +69,30 @@ public class SysJobService extends BaseService<SysJobMapper, SysJob> {
         if (StrUtil.isNotBlank(job.getCronExpression())) {
             CronUtil.validate(job.getCronExpression());
         }
+        SysJob old = getById(job.getId());
         updateById(job);
+        // ⚠️ 改名 / 改组 ⇒ Quartz 的 JobKey 变了，旧 Trigger 不会自己消失（会按老 cron 继续幽灵执行）。
+        //    这里先按**旧** name+group 主动清一次；手工改库等其它路径由 sync() 的反向对账兜底。
+        if (old != null && (!StrUtil.equals(old.getJobName(), job.getJobName())
+                || !StrUtil.equals(old.getJobGroup(), job.getJobGroup()))) {
+            log.info("【定时任务】任务改名/改组，清理旧触发器: {}.{} → {}.{}",
+                    old.getJobGroup(), old.getJobName(), job.getJobGroup(), job.getJobName());
+            jobScheduler.cancel(old.getJobName(), old.getJobGroup());
+        }
         // 归属 / 启停 / cron 的变更都由 sync() 统一落地（含"归属被改到别的服务时清掉本进程触发器"）
         jobScheduler.sync();
     }
 
     public void deleteJob(Long id) {
         SysJob job = getById(id);
-        if (job != null) {
-            jobScheduler.cancel(job.getJobName(), job.getJobGroup());
-            removeById(id);
+        if (job == null) {
+            return;
         }
+        jobScheduler.cancel(job.getJobName(), job.getJobGroup());
+        removeById(id);
+        // 反向对账兜底：即使上面的 cancel 失败（Quartz 偶发异常），sync() 也会因为"数据库里已无此行"
+        // 把触发器清掉 —— 不会再出现"任务删了、触发器还在跑"的幽灵任务。
+        jobScheduler.sync();
     }
 
     public void pauseJob(Long id) {
@@ -119,7 +132,13 @@ public class SysJobService extends BaseService<SysJobMapper, SysJob> {
             throw new BusinessException("任务「" + job.getJobName() + "」归属 " + jobScheduler.describeOwner(record)
                     + "，请在该服务上触发（本服务没有它的 Bean）");
         }
-        jobScheduler.triggerNow(record);
+        try {
+            jobScheduler.triggerNow(record);
+        } catch (Exception e) {
+            // Starter 不能依赖 jpfast-common（不抛业务异常），这里统一转换成用户可读的业务异常，
+            // 否则会被全局兜底 handler 吞成 500「系统繁忙」，页面看不到真正原因。
+            throw new BusinessException("立即执行失败：" + e.getMessage());
+        }
     }
 
     public boolean checkCron(String cronExpression) {

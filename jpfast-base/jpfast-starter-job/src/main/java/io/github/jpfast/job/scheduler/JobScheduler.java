@@ -11,13 +11,16 @@ import io.github.jpfast.job.scanner.JobAnnotationScanner;
 import io.github.jpfast.job.store.JobStore;
 import lombok.extern.slf4j.Slf4j;
 import org.quartz.Job;
+import org.quartz.JobKey;
 import org.springframework.beans.factory.DisposableBean;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.core.env.Environment;
 
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
@@ -181,6 +184,10 @@ public class JobScheduler implements CommandLineRunner, DisposableBean {
     /**
      * 与数据库对账：把"本服务该跑且已启用"的任务排进本进程 Quartz，
      * 把"不该本服务跑 / 已暂停 / 已删除"的触发器清掉。可反复调用（幂等）。
+     *
+     * <p>⚠️ 对账是**双向**的（2026-09-24 整改）：除了遍历数据库行做增改，还会做一次
+     * <b>反向差集清理</b> —— 本进程里存在、而数据库已不再要求它跑的触发器一律删除。
+     * 否则"任务改名 / 改组 / 被删除 / 被手工改库"后，旧 JobKey 的触发器会**按老 cron 继续幽灵执行**。
      */
     public synchronized void sync() {
         if (!properties.getScheduler().isEnabled() || !jobStore.isAvailable()) {
@@ -194,6 +201,8 @@ public class JobScheduler implements CommandLineRunner, DisposableBean {
         int disabled = 0;
         int running = 0;
         boolean firstSync = !firstSyncDone;
+        // 本进程"应当存在"的任务标识；反向对账时凡是"存在但不在该集合里"的都要清掉
+        Set<JobKey> desired = new HashSet<>();
         for (JobRecord row : rows) {
             try {
                 // 不归本服务 **或已暂停** 的，都要确保本进程里没有它的触发器。
@@ -216,6 +225,7 @@ public class JobScheduler implements CommandLineRunner, DisposableBean {
                     continue;
                 }
                 running++;
+                desired.add(JobKey.jobKey(row.getJobName(), row.getJobGroup()));
                 String currentCron = quartzManager.getCronExpression(row.getJobName(), row.getJobGroup());
                 // 首轮（进程刚启动）**强制重建**：misfire 策略、执行类这些"只在创建时生效"的东西
                 // 必须重新写进触发器 —— JDBC jobstore 里历史触发器的策略无法就地比较/修改，
@@ -233,6 +243,8 @@ public class JobScheduler implements CommandLineRunner, DisposableBean {
                 log.error("【定时任务】同步任务失败: {}", row.getJobName(), e);
             }
         }
+        // 反向对账：清掉"数据库已不再需要"的孤儿触发器（改名 / 改组 / 删除 / 转归属 / 手工改库）
+        removed += orphanCleanup(desired);
         firstSyncDone = true;
         if (scheduled > 0 || removed > 0) {
             log.info("【定时任务】同步完成：服务={} 共 {} 条；本次调度/改动 {} 条、清理 {} 条；"
@@ -243,6 +255,32 @@ public class JobScheduler implements CommandLineRunner, DisposableBean {
                             + "（已暂停 {} 条，未排期 {} 条，非本服务 {} 条）",
                     appName, rows.size(), running, disabled, noCron, notMine);
         }
+    }
+
+    /**
+     * 反向对账：把本进程里"不该存在"的触发器删掉。
+     *
+     * <p>为什么必须有：Quartz 的 JobKey = `jobName + jobGroup`，任务一改名/改组，旧触发器就与数据库**失去关联**
+     * ——正向遍历数据库永远发现不了它，于是它会一直按老定义（含老 cron、老 `invokeTarget`）继续触发。
+     *
+     * @param desired 本进程当前**应当**存在的任务标识集合
+     */
+    private int orphanCleanup(Set<JobKey> desired) {
+        int cleaned = 0;
+        try {
+            for (JobKey key : quartzManager.listJobKeys()) {
+                if (desired.contains(key)) {
+                    continue;
+                }
+                quartzManager.deleteJob(key.getName(), key.getGroup());
+                cleaned++;
+                log.warn("【定时任务】清理孤儿触发器（数据库中已无对应任务或已转归属/暂停）: {}.{}",
+                        key.getGroup(), key.getName());
+            }
+        } catch (Exception e) {
+            log.error("【定时任务】清理孤儿触发器失败（下次同步会重试）", e);
+        }
+        return cleaned;
     }
 
     /**
@@ -274,6 +312,8 @@ public class JobScheduler implements CommandLineRunner, DisposableBean {
     /**
      * 立即执行一次（页面上的"执行"按钮）。
      * <p>只有归属本服务的任务才能触发 —— 任务方法是反射调用的 Bean，本服务不一定有它。
+     * <p>⚠️ 抛 {@link IllegalStateException} 而不是业务异常，是因为本类在 Starter 里、不依赖 `jpfast-common`；
+     * 页面侧（`SysJobService.triggerJob`）会先做归属预检并把它转成 `BusinessException`，用户看到的是可读提示。
      */
     public void triggerNow(JobRecord row) {
         if (!canRunHere(row)) {
@@ -297,7 +337,8 @@ public class JobScheduler implements CommandLineRunner, DisposableBean {
                 quartzManager.deleteJob(jobName, jobGroup);
             }
         } catch (Exception e) {
-            log.error("【定时任务】取消调度失败: {}.{}", jobGroup, jobName, e);
+            // 这里只是"尽力而为"：即使本次失败，{@link #sync()} 的反向对账与下个周期同步也会把它清掉
+            log.error("【定时任务】取消调度失败（将由下一次 sync 的反向对账兜底）: {}.{}", jobGroup, jobName, e);
         }
     }
 

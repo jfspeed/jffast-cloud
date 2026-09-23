@@ -3,9 +3,7 @@ package io.github.jpfast.job.lock;
 import cn.hutool.core.util.IdUtil;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.redis.core.RedisTemplate;
-import org.springframework.data.redis.core.script.DefaultRedisScript;
 
-import java.util.Collections;
 import java.util.concurrent.TimeUnit;
 
 /**
@@ -20,10 +18,6 @@ import java.util.concurrent.TimeUnit;
  */
 @Slf4j
 public class RedisJobLock implements JobLock {
-
-    /** 与 RedisUtil 相同的释放语义：只有持有者本人能删 */
-    private static final String RELEASE_LUA =
-            "if redis.call('get', KEYS[1]) == ARGV[1] then return redis.call('del', KEYS[1]) else return 0 end";
 
     private final RedisTemplate<String, Object> redisTemplate;
 
@@ -46,20 +40,6 @@ public class RedisJobLock implements JobLock {
             // Redis 抖动时**不能**默认放行（那会退化成多副本重复执行），宁可跳过本次
             log.error("【定时任务】获取执行锁异常，跳过本次执行: {}", key, e);
             return null;
-        }
-    }
-
-    @Override
-    public void unlock(String key, String token) {
-        try {
-            DefaultRedisScript<Long> script = new DefaultRedisScript<>();
-            script.setScriptText(RELEASE_LUA);
-            script.setResultType(Long.class);
-            redisTemplate.execute(script, Collections.singletonList(key), token);
-            log.debug("【定时任务】释放执行锁: {}", key);
-        } catch (Exception e) {
-            // 释放失败无需影响任务结果：TTL 到期会自动清理，只是会多占用一段时间
-            log.warn("【定时任务】释放执行锁失败（将由 TTL 兜底）: {}", key, e);
         }
     }
 }

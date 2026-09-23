@@ -82,7 +82,10 @@ public class AutoFillHandler implements MetaObjectHandler {
         try {
             Long id = LoginUtil.getLoginUserId();
             return id != null ? id : 0L;
-        } catch (Exception e) {
+        } catch (Throwable e) {
+            // ⚠️ 必须捕获 Throwable：**没有 Sa-Token 的服务**里 LoginUtil.getLoginUserId() 抛的是
+            //    NoClassDefFoundError（Error，不是 Exception），只 catch(Exception) 会漏过去，
+            //    导致 insert/update 时自动填充用户信息把整个请求打挂（2026-09-24 评审发现）。
             return 0L;
         }
     }

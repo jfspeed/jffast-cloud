@@ -1,6 +1,7 @@
 package io.github.jpfast.job.manager;
 
 import java.util.Map;
+import java.util.Set;
 
 import org.quartz.CronScheduleBuilder;
 import org.quartz.CronTrigger;
@@ -13,6 +14,7 @@ import org.quartz.SchedulerException;
 import org.quartz.Trigger;
 import org.quartz.TriggerBuilder;
 import org.quartz.TriggerKey;
+import org.quartz.impl.matchers.GroupMatcher;
 
 public class QuartzManager {
 
@@ -129,6 +131,16 @@ public class QuartzManager {
 
     public boolean checkExists(String jobName, String jobGroup) throws SchedulerException {
         return scheduler.checkExists(JobKey.jobKey(jobName, jobGroup));
+    }
+
+    /**
+     * 本进程当前存在的任务标识集合 —— 供 {@code JobScheduler.sync()} 做**反向对账**。
+     *
+     * <p>任务改名 / 改组后，Quartz 里的 JobKey 与数据库行的关联就断了：正向遍历数据永远发现不了它，
+     * 旧触发器会按老 cron、老 `invokeTarget` 继续幽灵执行。所以要能枚举本进程现有的 JobKey 做差集清理。
+     */
+    public Set<JobKey> listJobKeys() throws SchedulerException {
+        return scheduler.getJobKeys(GroupMatcher.anyJobGroup());
     }
 
     /** 取本进程当前任务用的执行类全名（没有该 JobDetail 时返回 null）；用于判断 `concurrent` 变化后需要重建 */

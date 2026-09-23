@@ -67,6 +67,9 @@ services:
     environment:
       NACOS_ADDR: nacos:8848
       NACOS_NAMESPACE: ""
+      # ⚠️ 内部调用签名密钥：**必须显式提供**（compose 变量缺失时直接启动失败=部署期 fail-fast）。
+      # 不设的话会回落到代码里的开发默认值，任何人都能用公开默认密钥伪造 `X-User-Id` 直连服务。
+      JPFAST_INTERNAL_SIGN_SECRET: ${JPFAST_INTERNAL_SIGN_SECRET:?必须设置内部调用签名密钥（例如 openssl rand -hex 32）}
     ports:
       - "8080:8080"
     depends_on:
@@ -89,6 +92,8 @@ services:
     environment:
       NACOS_ADDR: nacos:8848
       NACOS_NAMESPACE: ""
+      # ⚠️ 必须与外层/网关使用**同一个**内部调用签名密钥（缺失时 compose 直接报错，见 gateway 段说明）
+      JPFAST_INTERNAL_SIGN_SECRET: ${JPFAST_INTERNAL_SIGN_SECRET:?必须设置内部调用签名密钥（例如 openssl rand -hex 32）}
       MYSQL_HOST: mysql
       MYSQL_PORT: 3306
       MYSQL_DB: ${MYSQL_DB:-jp_fast}
@@ -123,6 +128,8 @@ services:
     environment:
       NACOS_ADDR: nacos:8848
       NACOS_NAMESPACE: ""
+      # ⚠️ 必须与外层/网关使用**同一个**内部调用签名密钥（缺失时 compose 直接报错，见 gateway 段说明）
+      JPFAST_INTERNAL_SIGN_SECRET: ${JPFAST_INTERNAL_SIGN_SECRET:?必须设置内部调用签名密钥（例如 openssl rand -hex 32）}
       # 与 system 服务同库：Flowable 引擎表（ACT_*）必须与业务数据同库同事务
       MYSQL_HOST: mysql
       MYSQL_PORT: 3306
