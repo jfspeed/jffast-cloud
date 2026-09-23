@@ -1,1 +1,2 @@
 io.github.jpfast.web.config.JpFastWebAutoConfiguration
+io.github.jpfast.web.config.WebSocketAutoConfiguration
