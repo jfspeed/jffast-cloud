@@ -1,48 +1,167 @@
 # jpfast-cloud 项目规则
 
-> 疾风框架 **Spring Cloud 微服务版**，JAVA 21 + Spring Boot 3.5.14 + Spring Cloud 2025.0.0 + Spring Cloud Alibaba 2025.0.0.0。
-> 与 Base / Pro 单体版**共享同一套业务代码**（jpfast-demo 的 system），仅切换启动入口即可在单体 ↔ 微服务间无缝切换。
-> **复用优先（硬约束）**：动手写工具类 / 注解 / 过滤器 / 公共模块前，先查 Base `jpfast/docs/开发规范.md` §18 与 Base `jpfast/AGENTS.md` 可复用能力索引；**Base 已提供的能力禁止重写**（同名 Bean 冲突已多次踩坑），缺口才允许在 `jpfast-cloud-common` 自建。改 Base 逻辑一律改 `jpfast/` 后跑 `sync-base.ps1`，**禁止直接改 `jpfast-base/` 同步区**。
-> **开源边界（重要）**：本仓库对外开源的是**基础框架骨架**（Apache 2.0），**不含** Pro 商业能力
-> （多租户 / 数据权限 / AI / 页面设计器 / OAuth2 授权服务器 / 企微钉钉 / 短信 / 安全策略）。
-> 商业能力在客户购买授权后交付到 `jpfast-pro-starters/` 目录，
-> 该目录**只应存在于客户私有仓库**，禁止推送进公开分支。各分布私有规则见工作区 `.trae/rules/project_rules.md`。
-> **最后更新：2026-09-24**
->
-> **商业能力如何获取**：上表右侧的能力需**另行获取商业授权**（对比与获取方式见文档站 / 联系作者）。
-> 授权后的落地由授权方执行，**本仓库侧无需手工改动任何文件**；交付完成后会附带一份
-> `PRO-DELIVERY.md` 作业指导书，列明该次交付包含的模块、配置落点、建表脚本与冒烟验证清单。
->
-> **交付后约定**：随授权交付进来的商业能力目录视为**第三方依赖，请勿修改**（需要调整请走定制单），
-> 业务改动请放在 `jpfast-cloud-biz/` 下自己的服务里——这样后续补丁才能干净应用，
-> 否则每次升级都会退化成需要人工合并的冲突。
+> 疾风框架 **Spring Cloud 微服务版**。JAVA 21 + Spring Boot 3.5.14 + Spring Cloud 2025.0.0 + SCA 2025.0.0.0。  
+> 最后更新：2026-09-24。结构：协作规范 → 后端规范 → 项目信息。  
+> **复用优先**：Base 已提供能力**禁止重写**（同名 Bean 冲突已多次踩坑）；改 Base 先改源仓再 `sync-base.ps1`，**禁止直接改 `jpfast-base/` 同步区**。
 
----
+<!-- BEGIN: 协作规范 -->
+
+# jpfast-cloud 协作规范（通用）
+
+> 本节与具体技术栈无关。
+> 详细编码约定以 Base 公开 `jpfast/docs/开发规范.md` 为准（路径说明见项目信息），本节只定协作纪律。
+>
+> **术语「私有信息」（统称，两类都算）**
+> - **身份类**：姓名、个人邮箱、手机号、账号名、本机用户名
+> - **环境类**：本机绝对路径、私有端口、私有项目名、内部域名、内部机制（如同步方式）
+>
+> 下文一律用「私有信息」指代这两类，不再细分称呼。
+> 需要落地的**实际值**一律放 `LOCAL.md`（该文件不入库，必须列入 `.gitignore`）；`AGENTS.md` 里只保留引用，不写值。
+
+## 一、开发原则：先分析再实现
+
+收到功能需求后，**必须先完成需求分析，再动手写代码**。分析至少覆盖：
+
+1. **功能边界** 2. **影响范围**（跨哪些微服务 / 网关路由） 3. **数据模型** 4. **兼容性** 5. **配置方式**（Nacos / yml） 6. **交互与权限**（网关白名单 / 验签） 7. **文档同步**
+
+**禁止**：用户说一个需求就立刻写代码。先输出简洁的分析结论（要点列表），确认后再实现。
+
+## 二、文档同步规则
+
+### 2.1 文档归属
+
+| 归属 | 位置 | 说明 |
+|------|------|------|
+| 权威编码规范 | Base `docs/开发规范.md`（见项目信息） | 通用约定 |
+| 使用者 / 部署 | `README.md` + `docker/` | 快速开始与编排 |
+| 使用者文档 | `{{文档站路径}}` | 文档站 |
+| AI 规则文件 | 仓库根 `AGENTS.md` | 本文件 |
+
+### 2.2 同步规则
+
+| 变更类型 | 需更新的文档 |
+|----------|--------------|
+| 新增/修改服务、路由、验签 | 本文件项目信息 + README + 网关路由表 |
+| 改 Base | 改源仓 → `sync-base.ps1` → verify |
+| 修改端口 / Nacos 约定 | 本文件 |
+
+### 2.3 文档组织规范
+
+- 引用仓库根相对路径；写前确认存在
+- 治理类长文在工作区元文档仓维护（**不写入本仓多份副本**）
+
+### 2.4 AI 行为规范（硬性）
+
+1. 改完代码检查文档
+2. 改 Base / 同步区纪律见项目信息
+3. 新增能力补「后端规范」索引
+
+## 三、AI 规则文件（AGENTS.md）统一约定
+
+- 统一 `AGENTS.md`；锚定权威规范；自足性尽量满足（外部 Base 文档缺口见待填）
+- **私有信息零残留**：本机路径、签名密钥样例等 → `LOCAL.md` / 环境变量
+- 谁改动谁维护
+
+## 四、提交规范
+
+- `type(scope): description`；提交信息**不含私有信息**；改 Base 后 verify 无漂移再提交
+
+## 五、通用红线
+
+1. 不擅自扩大范围  
+2. 不硬编码敏感信息（`sign-secret` 生产必须环境变量）  
+3. 不泄露私有信息  
+4. 不跳过验证（启动冒烟 / 门禁）  
+5. 不吞异常（网关 `catch` 至少 `log.warn`）  
+6. 破坏性操作先确认  
+
+<!-- END: 协作规范 -->
+
+<!-- BEGIN: 后端规范 -->
+
+# jpfast-cloud 后端通用规范
+
+## 一、复用优先（硬约束）
+
+**Base 已提供的能力禁止重写**；缺口才在 `jpfast-cloud-common` 或业务服务自建，并**补进本表**。
+
+### 1.1 可复用能力索引
+
+#### A. Base 能力（优先复用）
+
+| 类别 | 能力 | 位置 | 何时用 |
+|------|------|------|--------|
+| 基类 / 响应 / 异常 / 工具 / 注解 | 同 Base 全套 | 同步区 `jpfast-base/*` 或 Base 权威 §18 | 业务服务标准 CRUD 与横切 |
+
+#### B. Cloud 特有能力
+
+| 类别 | 能力 | 位置 | 何时用 |
+|------|------|------|--------|
+| 公共 | `UserContext` / `UserContextFilter` / `SignatureUtil` | `jpfast-cloud-common` | 下游验签、读 userId |
+| 公共 | `SignedInternalCallDetector` | `jpfast-cloud-common` | Feign 内部调用放行登录校验 |
+| 网关 | `AuthGlobalFilter` / `SentinelGatewayFilter` | `jpfast-cloud-gateway` | 鉴权、白名单、限流 |
+| 调用 | `FeignUserContextInterceptor` | `jpfast-cloud-feign` | 透传 `X-User-Id` / Sign / Trace |
+| 配置 | `jpfast.cloud.*` | 各服务 yml / Nacos | `internal.sign-secret`、`auth.extra-excludes` |
+
+### 1.2 复用纪律
+
+- 统一 `R`；错误码枚举；权限注解在**适用的服务**使用（见项目信息：非 system 服务 `@SaCheckPermission` 边界）
+- 同步区只读；同名 Bean 先全局搜
+- 网关白名单写**未去前缀**原始 URI；改路由前缀必须同步改白名单
+
+## 二、开发规范纲要
+
+> 通用以 Base `docs/开发规范.md` 为准；Cloud 差异如下。
+
+### 2.1 分层与职责
+
+业务服务内同 Base；跨服务走网关 + Feign，不直连业务端口（生产）。
+
+### 2.2 服务间身份
+
+- 网关注入 `X-User-Id` + `X-User-Sign`（HmacSHA256）
+- 下游 `UserContextFilter` 验签通过才写 `UserContext`
+- Feign 透传签名与 trace
+
+### 2.3 事务边界
+
+同 Base：事务在 service；避免事务内远程调用。
+
+### 2.4 数据库
+
+- 默认 MySQL 8；多库驱动在应用 pom 显式声明
+- 业务初始化复用 Base SQL 脚本（路径见项目信息）
+
+### 2.5 接口约定
+
+CRUD 路径 = 网关前缀去掉后与 Base 控制器一致（`StripPrefix=1`）；**微服务不设 context-path**。
+
+## 三、测试形态
+
+- 单测 + 至少一条跨服务/鉴权冒烟；声称完成前实跑
+
+## 四、常见坑与已知限制
+
+- **同名 Bean**（曾删 cloud 自带 `traceIdFilter`）
+- **`shared-configs` 不生效** → 必须 `spring.config.import: optional:nacos:...`
+- **`sa-token.token-name` 与 Redis `database` 全服务一致**（否则登录 200 业务恒 401）
+- **非 system 服务 `@SaCheckPermission` 全拒**（权限链依赖 system 进程内能力）
+
+<!-- END: 后端规范 -->
+
+<!-- BEGIN: 项目信息 -->
+
+# jpfast-cloud 项目信息
+
+> 通用权威规范：Base 仓 `docs/开发规范.md`（工作区相对路径 `jpfast/docs/开发规范.md`）。单仓拉取缺口见待填。  
+> **开源边界**：本仓开源**基础框架骨架**（Apache 2.0），**不含** Pro 商业能力；授权交付目录见「交付约定」。
 
 ## 一、项目概览
 
-### 定位
-
-Spring Cloud 微服务架构。业务模块（`jpfast-system`）通过 Maven 依赖被 cloud-system 复用（零复制），
-网关统一鉴权 + 路由转发，服务间用 X-User-Sign 签名头传递可信身份。
-
-### 目录结构
-
-```
-jpfast-cloud/
-├── pom.xml                          # Cloud 父 POM（module 聚合 + 依赖管理）
-├── jpfast-base/                     # Base 同步区（只读，sync-base.ps1 维护）
-│   ├── jpfast-bom/ jpfast-common/ jpfast-system/
-│   └── jpfast-starter-*/（mybatis/web/security/redis/log/file/excel/social/job）
-├── jpfast-cloud-common/             # Cloud 公共模块（UserContext + UserContextFilter + SignatureUtil）
-├── jpfast-cloud-feign/              # Feign 客户端 + 请求头透传 + 错误解码
-├── jpfast-cloud-gateway/            # API 网关（WebMVC + 虚拟线程 + Sa-Token 鉴权）
-├── jpfast-cloud-biz/                # 业务微服务聚合
-│   ├── jpfast-cloud-system/         # 系统管理微服务（复用 Base jpfast-system）
-│   ├── jpfast-cloud-demo/           # 示例微服务模板
-│   └── jpfast-cloud-flow/           # 工作流微服务（Flowable 7 + 流程通知）
-└── docker/                          # Docker 部署（compose/Dockerfile/Nacos/SkyWalking）
-```
+- **定位**：Spring Cloud 微服务；业务模块经 Maven 依赖复用 Base `jpfast-system`（零复制）
+- **License**：Apache 2.0（骨架）；商业能力仅授权交付
+- **技术栈**：Java 21、Spring Boot 3.5.14、Spring Cloud 2025.0.0、SCA 2025.0.0.0、Sa-Token、Nacos、Sentinel、SkyWalking
+- **端口与环境**：见下表；MySQL 8、Redis 7、Nacos 8848
 
 ### 端口约定表
 
@@ -50,237 +169,146 @@ jpfast-cloud/
 |------|:----:|------|
 | jpfast-gateway | 8080 | API 网关 |
 | jpfast-system-service | 7201 | 系统管理微服务 |
-| jpfast-demo-service | 7202 | 示例微服务模板 |
-| jpfast-flow-service | 7203 | 工作流微服务（Flowable 7 引擎 + 流程通知） |
-| Nacos | 8848 / 9848 | 配置中心 + 服务发现 |
-| MySQL | 3306 | 业务库（默认 `jp_fast`） |
+| jpfast-demo-service | 7202 | 示例微服务 |
+| jpfast-flow-service | 7203 | 工作流微服务 |
+| Nacos | 8848 / 9848 | 配置 + 发现 |
+| MySQL | 3306 | 默认库 `jp_fast` |
 | Redis | 6379 | 缓存 + Sa-Token 会话 |
-| Sentinel Dashboard | 8858 | 限流规则可视化（可选） |
-| SkyWalking OAP | 11800 / 12800 | 链路后端 |
-| SkyWalking UI | 8088 | 链路可视化（映射到 8088 避开 Gateway 8080） |
-| Elasticsearch | 9200 | SkyWalking 存储 |
+| Sentinel Dashboard | 8858 | 可选 |
+| SkyWalking OAP / UI | 11800 / 12800、8088 | 链路 |
 
----
+### 交付约定（商业能力）
 
-## 二、微服务架构
+- 授权后能力进 `jpfast-pro-starters/`（**仅客户私有仓**，禁止进公开分支）
+- 该目录视为**第三方依赖勿改**；业务改动放 `jpfast-cloud-biz/`
+- 作业指导见交付附带的 `PRO-DELIVERY.md`（交付时生成）
 
-### 服务清单表
+## 二、架构与目录结构
 
-| 服务名（spring.application.name） | 模块 | 端口 | 角色 |
-|------|------|:----:|------|
-| `jpfast-gateway` | jpfast-cloud-gateway | 8080 | 网关：Sa-Token 鉴权、路由转发、X-User-Id/Sign 注入 |
-| `jpfast-system-service` | jpfast-cloud-biz/jpfast-cloud-system | 7201 | 系统管理微服务（复用 Base jpfast-system + starter-file/excel） |
-| `jpfast-demo-service` | jpfast-cloud-biz/jpfast-cloud-demo | 7202 | 示例微服务模板（新服务参照复制） |
-| `jpfast-flow-service` | jpfast-cloud-biz/jpfast-cloud-flow | 7203 | 工作流微服务（复用内联 `jpfast-flow` + Flowable 引擎；**独立成服务而非并入 system**，使改 BPMN/升级引擎不必重启 system 中断全站登录） |
+```
+jpfast-cloud/
+├── pom.xml
+├── jpfast-base/                     # Base 同步区（只读）
+├── jpfast-cloud-common/             # UserContext + Filter + SignatureUtil
+├── jpfast-cloud-feign/              # Feign 透传 + 解码
+├── jpfast-cloud-gateway/            # 网关（WebMVC + Sa-Token）
+├── jpfast-cloud-biz/
+│   ├── jpfast-cloud-system/         # 系统微服务（复用 Base system）
+│   ├── jpfast-cloud-demo/           # 示例
+│   └── jpfast-cloud-flow/           # 工作流（Flowable 7）
+└── docker/                          # compose / Nacos / SkyWalking
+```
 
-### 工作流服务约定
+### 服务清单
 
-- 网关路由：`/api/flow/**` → `lb://jpfast-flow-service`，`StripPrefix=1`。
-  下游 `jpfast-flow` 的控制器路径本身就是 `/flow/process`、`/flow/task` 等，因此去掉 `/api` 后正好命中，**不要给该服务设 context-path**。
-- 与 system 服务**共用同一个库**：Flowable 引擎表（`ACT_*`/`FLW_*`）必须与业务数据同库同事务。
-- 建表复用 base 脚本，按序执行：`jpfast-base/…/sql` 不可用时直接用 base 仓库的
-  `jpfast/sql/flowable_schema/flowable_mysql_all.sql`（引擎表；**Flowable 7.1.0 空库自动建表会失败，必须手工导入**）
-  → `jpfast/sql/system_sql.sql` → `jpfast/sql/system_init_data.sql` → `jpfast/sql/flow_sql.sql`（`wf_category` + 工作流菜单 **3000–3043**；
-  该菜单段连撞两次：原 1500–1599 撞 system 菜单 1005 的按钮 1501-1504（多行 INSERT 整体失败，工作流入口全丢），
-  改 2000–2043 又撞菜单 1011（在线用户）的按钮 2001/2002（`INSERT IGNORE` 静默丢掉「流程分类/流程定义」→ 前端路由缺失 → 空白页）。
-  2026-09-22 空库复核 + 前端 E2E 后迁至 3000 段；**分配新段前先查 `sys_menu` 实际占用**）。
-- 鉴权：网关签发 token → 下游 Sa-Token 经 **Redis 共享会话**读出登录用户（`LoginUtil`/`StpUtil` 可用），
-  因此本服务必须配 Redis 且与 system 同一 Redis 实例。
+| spring.application.name | 模块 | 端口 |
+|-------------------------|------|:----:|
+| `jpfast-gateway` | jpfast-cloud-gateway | 8080 |
+| `jpfast-system-service` | jpfast-cloud-system | 7201 |
+| `jpfast-demo-service` | jpfast-cloud-demo | 7202 |
+| `jpfast-flow-service` | jpfast-cloud-flow | 7203 |
+
+### 工作流服务要点
+
+- 路由 `/api/flow/**` → `lb://jpfast-flow-service`，`StripPrefix=1`；**不设 context-path**
+- 与 system **同库**（引擎表与业务同事务）
+- 建表顺序：Flowable 脚本 → `system_sql` → `system_init_data` → `flow_sql`（菜单段 **3000–3043**，新段先查占用）
 
 ### 服务分层
 
-- **common**（`jpfast-cloud-common`）：只提供纯工具 + 过滤器，不启动。核心类：
-  - `context/UserContext` — 用户上下文（ThreadLocal 持有 userId / userSign）
-  - `filter/UserContextFilter` — 下游服务校验 X-User-Id/X-User-Sign，验签通过才写入 UserContext
-  - **刻意不再自带 TraceId 过滤器**：base 的 `jpfast-starter-web`（`JpFastWebAutoConfiguration`）
-    已提供 bean 名同为 `traceIdFilter` 的实现，且更完整（额外写 `spanId`、复用 Micrometer Tracing
-    的 traceId/spanId、ULID 兜底、`OncePerRequestFilter`）。本模块原先那份是重名简化版，
-    两者同在 classpath 上会因 `allow-bean-definition-overriding=false`（Boot 默认）抛
-    `BeanDefinitionOverrideException` 导致**应用完全起不来**，故已删除（2026-09-20 端到端验收实测）。
-    链路追踪由 base 那条接管，开关仍是 `jpfast.web.trace-id.enabled`（默认 true）。
-  - `util/SignatureUtil` — HmacSHA256 签名工具（纯静态，不依赖 Spring）
-- **gateway**（`jpfast-cloud-gateway`）：唯一对外入口，`spring-cloud-starter-gateway-server-webmvc`（WebMVC 而非 WebFlux，全同步编程），启用虚拟线程。
-- **biz**（`jpfast-cloud-biz`）：业务微服务，`jpfast-cloud-system` + `jpfast-cloud-demo` 聚合。
+- **common**：纯工具 + 过滤器；**不**自带 TraceId（用 Base `jpfast-starter-web` 的，避免同名 Bean）
+- **gateway**：`spring-cloud-starter-gateway-server-webmvc` + 虚拟线程
+- **biz**：业务微服务
 
 ### 依赖关系
 
 ```
-gateway / system / demo ──► jpfast-cloud-common（UserContext + 过滤器 + 签名）
-system / demo      ──► jpfast-cloud-feign（服务间调用 Header 透传）
-system             ──► jpfast-system（Base 同步区业务代码）
-各服务             ──► jpfast-base/*（同步区内联模块）
+gateway / system / demo ──► jpfast-cloud-common
+system / demo ──► jpfast-cloud-feign
+system ──► jpfast-system（同步区）
+各服务 ──► jpfast-base/*
 ```
 
-### Nacos 配置中心与 data-id 约定
+### Nacos 约定（关键）
 
-- **共享配置** `jpfast-common.yml`（Group `DEFAULT_GROUP`）：所有服务经
-  `spring.config.import: optional:nacos:jpfast-common.yml?group=DEFAULT_GROUP` 引入，含虚拟线程开关、Sa-Token 会话、Jackson 序列化、连接池参数。样例见 `docker/nacos-config/jpfast-common.yml`。
-- ⚠️ **不要用 `spring.cloud.nacos.config.shared-configs`**：本项目是 Spring Cloud 2025.0.0 + SCA 2025.0.0.0，
-  该旧写法**完全不生效**（2026-09-23 实测：发布该 data-id 后重启，只存在于该配置的探针键在 `/actuator/env` 里
-  404、Nacos 客户端日志里连该 dataId 的请求都没有；把它挪进 `bootstrap.yml` 同样无效，
-  `spring-cloud-starter-bootstrap` 在本版本已是摆设）。改用 `spring.config.import` 后立刻生效，
-  且 **Nacos 优先级高于本地 `application.yml`**（实测 `sa-token.timeout` 由 86400 被 Nacos 的 12345 覆盖）。
-  `optional:` 前缀**必须**加，否则客户未发布该配置时服务直接启动失败。
-- ⚠️ **`sa-token.token-name` 是不变式，必须全服务一致**（含网关）：它既是前端携带 token 的请求头名，
-  **又是 Sa-Token 在 Redis 里拼接 key 的前缀**。不一致会导致「登录成功但所有业务接口恒 401」——
-  网关查 `token:login:token:xxx`，而签发方写的是 `satoken:login:token:xxx`，会话永不互通。
-  取值统一为 `token`（与 base 的 `jpfast-boot/application.yml` 对齐），
-  且**各服务 `application.yml` 里显式写了一份**，不单纯依赖共享配置下发（该 data-id 缺失时不能静默降级成默认值 `satoken`）。
-- ⚠️ **Redis 会话库也是不变式：`database` 必须全服务一致**（本套统一 `database: ${REDIS_DATABASE:3}`）。
-  会话要求「同一个 Redis 实例 + 同一个 `database` + 同一个 `token-name`」三者同时一致 ——
-  少任何一条的症状都是**登录 200、之后所有业务接口恒 401**，而且**网关侧不打日志**
-  （`AuthGlobalFilter` 只在异常分支打 500），前端与网关日志里都看不到痕迹。
-  2026-09-23 实测（缺陷 #44）：网关落在 db0、system 落在 db3 → 门禁从 27/0/3 掉到 11/15/4；
-  取证靠 `redis-cli -n <db> KEYS '*login:token*'`（新 token 只在 db3）+ `/actuator/env/spring.data.redis.database`。
-  新增服务时**别忘**在它的 `spring.data.redis` 下写这一行（AI 脚手架模板原来就漏了，已补）。
-  2026-09-21 实测踩坑，详见根 `AGENTS.md` 机制三「第二轮运行时验收」。
-- **各服务独立配置**：`{spring.application.name}.yml`，如 `jpfast-system-service.yml`、`jpfast-gateway.yml`。
-- **bootstrap.yml** 仅声明 application.name + Nacos config 地址（server-addr=`${NACOS_ADDR:127.0.0.1:8848}`、namespace=`${NACOS_NAMESPACE:}`、file-extension=`yml`），统一走 `spring-cloud-starter-bootstrap`。
-- Nacos 地址/命名空间均用环境变量注入，docker 内为 `nacos:8848`。
+- 共享配置 `jpfast-common.yml`：**必须** `spring.config.import: optional:nacos:jpfast-common.yml?group=DEFAULT_GROUP`  
+  （**不要用** `shared-configs` / 依赖 `bootstrap.yml` —— 本版本不生效）
+- **`sa-token.token-name` 全服务一致**（建议显式写死 `token`，勿只靠共享配置）
+- **Redis `database` 全服务一致**（本套 `${REDIS_DATABASE:3}`）
+- 各服务独立 `{application.name}.yml`；地址用环境变量
 
-### ⚠️ 服务间调用与权限：两个必须知道的边界（缺陷 #36 / #45，2026-09-23 实测）
+### 服务间调用与权限边界（必读）
 
-**1）非 system 服务里写 `@SaCheckPermission` 是无效的（会**全拒**，连超管也拒）。**
-权限判定链是 `SaTokenStpInterfaceImpl` → `LoginUtil.getPermList()` / `getRoleCodeList()`：
-前者对超管要 `Class.forName("io.github.jpfast.system.service.SysMenuService")` + `SpringUtil.getBean`
-（**进程内**遍历 `sys_menu` 的 F 类菜单），后者要反序列化会话里的 `SysUser`（反射调 `SysUser.getRoleList()`）。
-而 cloud 的非 system 服务（demo / ai）**按设计不带 `jpfast-system`**（见 demo 的 pom：
-"不鉴权的业务服务（鉴权在网关做完）"）⇒ 两者都拿不到 ⇒ 权限与角色列表都为空 ⇒
-`@SaCheckPermission`（**含 `orRole = super_admin` 兜底**）对所有人一律拒绝。
-需要细粒度权限时：走**网关按路径限权**、或把 `jpfast-system` 加到该服务（分库部署不可行）、或 Feign 回调 system 校验。
+1. **非 system 服务写 `@SaCheckPermission` 会全拒**（含超管）——权限链依赖进程内 `jpfast-system`；细粒度走网关限权或回调 system
+2. **Feign 与需登录接口**：`InternalCallDetector` SPI + `SignedInternalCallDetector`（共享密钥验签）；内部调用**无 Sa-Token 会话**、**不满足** `@SaCheckPermission`；实现 SPI 只能依据不可伪造证据
 
-**2）服务间调用（Feign）已能与"需登录"接口互通（#45 已修，采用"不扩散用户凭据"的方案）。**
-`SaTokenConfig` 在 `StpUtil.checkLogin()` 之前会咨询 SPI `io.github.jpfast.security.config.InternalCallDetector`；
-cloud 侧由 `jpfast-cloud-common` 的 `SignedInternalCallDetector` 实现 —— 判定依据是
-`UserContext.getUserId() != null`，而该值**只在 `UserContextFilter` 用共享密钥验签通过后**才被写入
-（裸造 `X-User-Id` 无效，2026-09-23 实测：伪造 `999999` 落库仍是 `createBy=1`）。
-⇒ 经网关代理、或由服务经 Feign 透传（签名原样复制、下游再验签）的调用，不再被登录校验拦住；
-单体**没有**该实现 bean，行为与改动前完全一致。
-⚠️ 两条能力边界：① 内部调用期间**没有 Sa-Token 会话** —— `LoginUtil` 那套（会话里的 `SysUser`、
-`getLoginUserId()` 等）取不到用户，需要身份请读 `UserContext.getUserId()`；
-② 内部调用**仍不满足** `@SaCheckPermission`（权限来自会话/菜单，见上面第 1 条）。
-若某个服务要自己实现 `InternalCallDetector`，**只允许**依据不可伪造的证据（共享密钥签名）判断，
-否则等于对所有人开放越权。
+### Sentinel / SkyWalking
 
-### Sentinel 限流熔断
+- 规则在 Nacos `SENTINEL_GROUP`；网关 resource = **路由 id**
+- Cloud 推荐 SkyWalking；Docker 见 `docker/docker-compose.skywalking.yml`
 
-- 网关 + system-service/demo 均引入 `spring-cloud-starter-alibaba-sentinel`，`eager: true` 提前加载。
-- 规则存 Nacos：`group = SENTINEL_GROUP`，`data-id = {spring.application.name}-{flow|degrade}-rules.json`。
-- 网关用 `{app}-gw-flow-rules.json`（路由级 resource 为路由 id）；服务用 `flow`（流控）+`degrade`（熔断），方法级用 `@SentinelResource(value=..., blockHandler=...)`。
-- URL 级阻塞由各端 `SentinelConfig` 注册的 `BlockExceptionHandler` 统一返回 JSON（429 流控 / 503 熔断 / 403 授权）。
-- 规则 JSON 样例见 `docker/nacos-config/sentinel/`。
+## 三、环境要求
 
-### SkyWalking 开关
+| 项 | 要求 |
+|----|------|
+| JDK | 21 |
+| Maven | 3.9+ |
+| 基础设施 | Nacos、MySQL 8、Redis 7 |
 
-- Cloud 版推荐 SkyWalking 全链路（对比 Base/Pro 单体默认 Zipkin，二者可并存但生产只用一个）。
-- 宿主 agent 注入：`-javaagent:.../skywalking-agent.jar -Dskywalking.agent.service_name=jpfast-xxx-service -Dskywalking.collector.backend_service=localhost:11800`。
-- Docker 方式：`docker compose -f docker/docker-compose.yml -f docker/docker-compose.skywalking.yml up -d`，
-  通过 `SW_AGENT_NAME` / `SW_AGENT_COLLECTOR_BACKEND_SERVICES` / `JAVA_TOOL_OPTIONS` 注入（详见该文件）。
+本机路径 / 签名密钥样例见 **`LOCAL.md`**；生产密钥一律环境变量。
 
----
+编译前：先在 Base 仓 `mvn clean install -DskipTests`（Cloud 依赖 local 产物）。
 
-## 三、微服务开发规范
+## 四、开发规范索引
 
-### 父 POM 指向 base
-
-- Cloud 父 POM `io.github.jpfast:jpfast-cloud:1.0.0-SNAPSHOT`，**不直接继承 base**，而是通过 `<module>` 聚合同步区内联模块 + `dependencyManagement`（import `spring-boot-dependencies` / `spring-cloud-dependencies` / `spring-cloud-alibaba-dependencies` / base `jpfast-bom`）。
-- 各业务服务依赖同步区内联模块（`jpfast-system`、`jpfast-starter-*`）时无需写版本号，由依赖管理统一。
-- 编译前须先 build Base 版（`cd jpfast && mvn clean install -DskipTests`），Cloud 依赖 base 的 local 产物。
-
-### 同步区 jpfast-base（只读）
-
-- `jpfast-base/` 是 Base 代码内联同步区，**只读**，禁止直接修改。
-- 修改 base 逻辑须改 `jpfast/` 下源码，再运行 `pwsh _infra/scripts/sync/sync-base.ps1`（含 `-Target jpfast-cloud`），提交前跑 `-Mode verify` 确认无漂移。
-- 业务服务引用同步区模块时依赖 Base 的 local install 产物 + Nacos 配置，二者一致才能正常启动。
-
-### X-User-Sign 网关验签规范（核心安全约定）
-
-网关与下游微服务共享密钥签名，防止绕过网关直连微服务端口伪造用户身份：
-
-1. **配置前缀**：`jpfast.cloud.internal.sign-secret`，默认 `jpfast-cloud-dev-internal-secret`；
-   生产必须用环境变量 `JPFAST_INTERNAL_SIGN_SECRET` 覆盖为强随机值（**网关与所有服务必须一致**）。
-2. **网关（AuthGlobalFilter）**：Sa-Token 校验通过后，签发
-   `X-User-Id`（loginId）+ `X-User-Sign`（`SignatureUtil.sign(secret, userId)`，HmacSHA256 十六进制小写）两个请求头注入下游。
-3. **下游（UserContextFilter）**：用共享密钥验签（`SignatureUtil.verify`），验签通过才将 userId 写入 `UserContext`（ThreadLocal）；验签失败/非法 ID 按**匿名**处理，不阻断请求但无用户上下文。
-4. **服务间调用（Feign）**：`FeignUserContextInterceptor` 自动透传 `X-User-Id` / `X-User-Sign` / `X-Trace-Id`，保证链路身份与追踪连续。
-5. **约定**：新增微服务必须依赖 `jpfast-cloud-common` 获得 UserContextFilter/SignatureUtil，且配置一致的 sign-secret，否则验签失败、无法识别登录用户。
-
-### 生产 fail-fast 与白名单收敛
-
-- **网关白名单分级**（`AuthGlobalFilter`）：
-  - 任何环境放行：`/api/sys/login`、`/api/sys/getCode`、`/api/sys/needCaptcha`、`/api/sys/phoneLogin`、
-    `/api/sys/sendPhoneCode`、`/api/social/authorize`、`/api/social/callback`、`/api/upload/**`、`/api/ws/**`。
-  - 仅开发/测试环境放行：`/doc.html`、`/webjars/**`、`/v3/api-docs/**`、`/actuator/**`。
-  - **生产环境（active profile = prod 或 production）这些文档/监控端点一律要求鉴权**，收敛对外暴露面。
-  - 白名单写的是**未去前缀的原始 URI**（servlet Filter 先于 StripPrefix 执行）；**改路由前缀必须同步改这里**。
-  - `/api/upload/**` 与 base 的 `SaTokenConfig.AUTH_WHITELIST` 中 `/upload/**` 保持一致（头像需在登录页可见）。
-    要收紧为「必须登录才能看上传文件」，删掉该项并让前端带 token 取图。
-- 生产环境安全感：`sign-secret` 用 `JPFAST_INTERNAL_SIGN_SECRET` 覆盖；数据库/Redis/Nacos 口令一律走环境变量（`MYSQL_PASSWORD` / `REDIS_PASSWORD` / Nacos 开启 `NACOS_AUTH_ENABLE`）。
-- 新服务上线生产前排查是否有 endpoint 落入白名单或因注解/配置泄露内部信息。
-
-### jpfast.cloud.* 配置前缀
-
-| 配置项 | 说明 | 环境变量覆盖 |
-|------|------|------|
-| `jpfast.cloud.internal.sign-secret` | 网关/服务间内部签名密钥 | `JPFAST_INTERNAL_SIGN_SECRET` |
-| `jpfast.cloud.auth.extra-excludes` | 网关**额外放行路径**（逗号分隔，Ant 风格，**未去前缀的原始 URI**，任何环境都生效含生产）。让「放行哪些前缀」变成配置而非改 `AuthGlobalFilter` 源码——改源码会让框架升级必然产生 git 冲突 | - |
-| `jpfast.web.enabled` / `mybatis` / `security` / `log` | Base Starter 开关（服务需显式开启） | - |
-
----
-
-## 四、数据库规范
-
-- **多数据库 MyBatis-Plus 原生支持**：`jpfast-starter-mybatis` 的驱动依赖为 `optional`，由**应用层显式声明**驱动。切库只改各服务 `pom.xml` 驱动坐标 + `application.yml` 数据源即可（MySQL → PostgreSQL / Oracle / DM / Kingbase），详见文档站 `/guide/multi-database.md`。
-- 默认 MySQL 8.0（`com.mysql:mysql-connector-j`，runtime），连接串均支持 `${MYSQL_HOST}`/`${MYSQL_PORT}`/`${MYSQL_DB}` 环境变量注入，只读库名默认 `jp_fast`。
-- 连接池统一 Hikari：`maximum-pool-size: 50`、`minimum-idle: 10`（可在 Nacos 共享或各服务 yml 覆盖）。
-- `mybatis-plus.mapper-locations: classpath*:mapper/**/*.xml`。
-- 业务库初始化脚本复用 Base：`jpfast/sql/system_sql.sql` + `jpfast/sql/system_init_data.sql`（用 docker exec 灌入 `jp_fast`）。
-
----
+| 主题 | 位置 |
+|------|------|
+| 通用编码（权威） | Base `docs/开发规范.md`（单仓缺口见待填） |
+| 可复用能力索引 | 本文件「后端规范」块 |
+| 部署编排 | `README.md`、`docker/` |
 
 ## 五、关键文件速查
 
-- **网关路由配置**：`jpfast-cloud-gateway/src/main/resources/application.yml`。**路径约定 = 网关前缀即下游路径的第一段**，`StripPrefix=1` 去掉 `/api` 后直接命中下游控制器，因此各微服务**不设** `server.servlet.context-path`：
+| 文件 | 说明 |
+|------|------|
+| `jpfast-cloud-gateway/.../application.yml` | 网关路由表（前缀约定见下） |
+| `.../filter/AuthGlobalFilter.java` | 鉴权 + 白名单（**未去前缀 URI**） |
+| `.../filter/SentinelGatewayFilter.java` | 网关限流 Servlet Filter |
+| `jpfast-cloud-common/.../UserContextFilter.java` + `SignatureUtil` | 下游验签 |
+| `jpfast-cloud-feign/.../FeignUserContextInterceptor` | 身份透传 |
+| `docker/docker-compose.yml` | Nacos+MySQL+Redis+应用 |
+| `docker/nacos-config/` | 共享配置与 Sentinel 样例 |
+| `.github/workflows/ci.yml` | CI |
 
-  | 路由 id | 前缀 | 下游 | 目标 |
-  |---|---|---|---|
-  | `system-service` | `/api/sys/**` | `lb://jpfast-system-service` | `/sys/**`（base 控制器） |
-  | `system-social-service` | `/api/social/**` | `lb://jpfast-system-service` | `/social/**`（base 社交登录回调，不在 `/sys` 下） |
-  | `flow-service` | `/api/flow/**` | `lb://jpfast-flow-service` | `/flow/**`（jpfast-flow 控制器） |
-  | `demo-service` | `/api/demo/**` | `lb://jpfast-demo-service` | `/demo/**`（示例服务） |
-  | `system-upload-service` | `/api/upload/**` | `lb://jpfast-system-service` | `/upload/**`（上传文件静态资源，`WebMvcConfig` 映射） |
-  | `system-ws-service` | `/api/ws/**` | `lb://jpfast-system-service` | `/ws/**`（站内通知 WebSocket） |
-  | `doc-system-service` | `/doc.html`、`/webjars/**`、`/v3/api-docs/**` | `lb://jpfast-system-service` | 同路径（**无 StripPrefix**） |
+**网关路由摘要**（详见 gateway `application.yml`）：
 
-  前端把 `VITE_API_URL` 配成 `/api`。
+| 路由 id | 前缀 | 目标 |
+|---------|------|------|
+| system-service | `/api/sys/**` | `jpfast-system-service` `/sys/**` |
+| system-social-service | `/api/social/**` | social 回调 |
+| flow-service | `/api/flow/**` | flow `/flow/**` |
+| demo-service | `/api/demo/**` | demo |
+| system-upload-service | `/api/upload/**` | 上传静态映射 |
+| system-ws-service | `/api/ws/**` | WebSocket |
+| doc-system-service | `/doc.html` 等 | **无 StripPrefix**（仅非生产放行） |
 
-  > **上传文件必须单开一条路由**：base 的 `WebMvcConfig`（`jpfast-starter-web`）把 `/upload/**` 映射到
-  > 本地磁盘 / MinIO，该映射由 system 服务承载，网关不路由则一律 404，且前端只表现为图片加载失败、很难定位。
+前端 `VITE_API_URL=/api`。改前缀必须同步 **白名单原始 URI** 与限流 resource。
 
-  > **接口文档是唯一不带 `/api` 前缀的一组路径**，所以 `doc-system-service` 那条路由**不写 StripPrefix**：
-  > knife4j 的页面会以根路径去请求 `/v3/api-docs/swagger-config` 与 `/webjars/**`，去掉前缀反而 404。
-  > Spring Cloud Gateway 的 **WebMVC** 模式**没有** knife4j 文档聚合能力（knife4j 的网关聚合 starter 只支持
-  > WebFlux 网关），因此这里不做聚合，只透传 system 服务的文档；flow / demo 的文档需直连各自端口，
-  > 若要网关级聚合需另起一个 WebFlux 网关。这些路径仅在非生产环境放行。
+## 六、常见坑与已知限制
 
-  > **`AuthGlobalFilter` 白名单必须写「未去前缀」的原始 URI**：它是 servlet Filter，在网关路由过滤器（StripPrefix）之前执行。
-  > 历史配置写成 `/auth/login`（已去前缀形态），与 `/api/**` 对不上，会把登录请求 401 拦掉；现改为 `/api/sys/login`、
-  > `/api/sys/getCode`、`/api/sys/needCaptcha`、`/api/sys/phoneLogin`、`/api/sys/sendPhoneCode`，
-  > 外加社交登录的 `/api/social/authorize`、`/api/social/callback`（只放行这两步；
-  > `bind`/`unbind`/`binds` 要求已登录，**不可**整段放行 `/api/social/**`）。
-  > 改动路由前缀时**必须同步改这里**。
-- **网关限流规则**：`docker/nacos-config/sentinel/jpfast-gateway-gw-flow-rules.json`，`resource` 取**路由 id**（改路由 id 要同步改这里）。
-- **Docker 构建约定**：`docker/*.Dockerfile` 里的 `COPY target/<x>.jar` 必须与对应模块 pom 的 `<finalName>` 一致
-  （gateway=`jpfast-cloud-gateway`、system=`jpfast-cloud-system`、flow=`jpfast-cloud-flow`）；
-  `docker-compose.yml` 的 `build.context` 必须指向**模块目录**（如 `../jpfast-cloud-biz/jpfast-cloud-system`），
-  否则 `COPY target/...` 找不到产物。
-- **网关鉴权**：`jpfast-cloud-gateway/.../filter/AuthGlobalFilter.java`；Sentinel：`.../config/SentinelConfig.java`；异常响应：`.../handler/GatewayExceptionHandler.java`。
-- **服务校验**：`jpfast-cloud-common/.../filter/UserContextFilter.java` + `SignatureUtil.java`；服务间：`jpfast-cloud-feign/.../interceptor/FeignUserContextInterceptor.java`。
-- **各服务 bootstrap**：`jpfast-cloud-gateway`、`jpfast-cloud-biz/jpfast-cloud-system`、`jpfast-cloud-biz/jpfast-cloud-demo` 的 `src/main/resources/bootstrap.yml`（统一 Nacos 配置）。
-- **Docker 部署**：
-  - `docker/docker-compose.yml` — Nacos(v3.0.3)+MySQL8.0+Redis7+Gateway+System 一键编排。
-  - `docker/gateway.Dockerfile`、`docker/system-service.Dockerfile` — 应用镜像。
-  - `docker/nacos-config/` — 共享配置 + Sentinel 规则 JSON 初始样例。
-  - `docker/skywalking/`（README + docker-compose.yml + download-agent.ps1）与 `docker/docker-compose.skywalking.yml` — SkyWalking（ES8.11.1 + OAP9.4.0 + UI9.4.0）。
-- **CI**：`.github/workflows/ci.yml`。
-- **治理元文档**（私有规划）：`_infra/docs/`；编码规范公开副本：`jpfast/docs/开发规范.md`、`jpfast/docs/前端开发指南.md`。
+1. **同名 Bean → 启动失败**（Boot 默认禁止 override）
+2. **`shared-configs` 静默失效** → `spring.config.import` + `optional:`
+3. **token-name / Redis database 不一致 → 登录后恒 401**，网关不打业务日志
+4. **`AuthGlobalFilter` 白名单必须未去前缀**；`extra-excludes` 必须**逗号分隔字符串**不是 YAML 列表
+5. **无 Sa-Token 服务**：`sa-token-core` 为 provided，能力探测隔离
+6. **build 不带 clean** 可能不更新胖包内 starter → 改依赖后 clean 打包
+7. **多实例**：限流 / `@RateLimit` 进程内；Quartz 云上需集群锁（见工作区验收文档结论）
+
+## 七、待填占位符
+
+| 占位符 | 出现位置 | 缺什么 | 什么条件下能补 |
+|--------|----------|--------|----------------|
+| `{{文档站路径}}` | 协作规范 §2.1 | 文档站未纳入本仓 | 可写本仓路径时删行 |
+| Base `docs/开发规范.md` 单仓副本 | 文首 | 单独 clone 无 Base 权威文档 | 快照 / 子模块后改引用 |
+
+<!-- END: 项目信息 -->
