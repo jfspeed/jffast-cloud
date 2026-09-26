@@ -1,5 +1,6 @@
 package io.github.jpfast.common.core.util;
 
+import io.github.jpfast.common.core.enums.FrameworkErrorCode;
 import io.github.jpfast.common.core.exception.BusinessException;
 import java.lang.reflect.Field;
 import java.util.ArrayList;
@@ -24,7 +25,7 @@ public class TreeUtil {
                 clazz = clazz.getSuperclass();
             }
         }
-        throw new BusinessException(-1, "反射异常，NoSuchFieldException");
+        throw new BusinessException(FrameworkErrorCode.SYSTEM_ERROR.getCode(), "反射异常，NoSuchFieldException");
     }
 
     private static <T> Object getFieldValue(T t, String fieldName) {
@@ -32,7 +33,7 @@ public class TreeUtil {
             Field field = getField(t, fieldName);
             return field.get(t);
         } catch (IllegalAccessException var3) {
-            throw new BusinessException(-1, "反射异常，IllegalAccessException");
+            throw new BusinessException(FrameworkErrorCode.SYSTEM_ERROR.getCode(), "反射异常，IllegalAccessException");
         }
     }
 

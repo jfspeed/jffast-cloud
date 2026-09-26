@@ -17,13 +17,13 @@ public class ApiUtil {
         try {
             dataStr = RSAUtil.decryptByPrivateKey(data, rsaPrivateKey);
         } catch (Exception e) {
-            throw new BusinessException(1404, "data进行rsa解密失败");
+            throw new BusinessException(ApiErrorCode.RSA_DECRYPT_FAILED);
         }
 
         Map<String, String> tempMap = JSONUtil.toBean(dataStr, Map.class);
         boolean flag = SignUtils.verifySign(tempMap, appSecret);
         if (!flag) {
-            throw new BusinessException(1405, "参数签名校验失败");
+            throw new BusinessException(ApiErrorCode.SIGN_VERIFY_FAILED);
         }
         return tempMap;
     }

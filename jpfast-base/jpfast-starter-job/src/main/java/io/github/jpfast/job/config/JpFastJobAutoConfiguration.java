@@ -59,7 +59,7 @@ public class JpFastJobAutoConfiguration {
 
     /**
      * 调度器：**任何服务引入本 Starter 就拥有"登记 + 调度自己的任务"的能力**，
-     * 不再要求把 `jpfast-system` 编进 classpath（这是缺陷 #50 的结构性修法）。
+     * 不依赖业务 system 模块是否在 classpath 上。
      */
     @Bean
     @ConditionalOnMissingBean

@@ -1,19 +1,18 @@
 package io.github.jpfast.security.config;
 
 /**
- * 「已验签的内部调用」识别 SPI（缺陷 #45）。
+ * 「已验签的内部调用」识别 SPI。
  *
  * <h3>为什么需要它</h3>
- * 微服务形态下存在两条完全不同的调用链，它们的身份机制也不一样：
+ * 分布式部署下存在两条调用链，身份机制不同：
  * <ul>
- *   <li><b>客户端 → 网关 → 服务</b>：走 Sa-Token，请求头带 {@code token}，{@link SaTokenConfig}
+ *   <li><b>客户端 → 服务</b>：走 Sa-Token，请求头带 {@code token}，{@link SaTokenConfig}
  *       的 {@code StpUtil.checkLogin()} 能拿到会话；</li>
- *   <li><b>服务 → 服务（Feign）</b>：透传的是网关签发的 {@code X-User-Id} / {@code X-User-Sign}
- *       （共享密钥签名），下游验签后写入<strong>自己的</strong>用户上下文，<b>没有</b> {@code token}。</li>
+ *   <li><b>服务 → 服务</b>：透传的是共享密钥签名的身份头（如 {@code X-User-Id} / {@code X-User-Sign}），
+ *       下游验签后写入<strong>自己的</strong>用户上下文，<b>没有</b> {@code token}。</li>
  * </ul>
- * 于是第二种调用一旦打到「需登录」的接口，就会抛 {@code NotLoginException} 并被兜成 500
- * （2026-09-23 cloud 端到端验收实测：demo → system {@code /sys/dashboard/stats}）。
- * 本 SPI 让**微服务侧**显式声明"当前请求是不是已验签的内部调用"，从而跳过登录校验。
+ * 于是第二种调用一旦打到「需登录」的接口，就会抛 {@code NotLoginException} 并被兜成 500。
+ * 本 SPI 让**被调用侧**显式声明"当前请求是不是已验签的内部调用"，从而跳过登录校验。
  *
  * <h3>安全边界（实现方必须保证）</h3>
  * 实现 {@link #isTrustedInternalCall()} 返回 true <b>必须</b>基于「调用方持有共享密钥」的证据

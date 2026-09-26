@@ -1,6 +1,8 @@
 package io.github.jpfast.system.controller;
 
+import cn.dev33.satoken.annotation.SaCheckPermission;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
+import io.github.jpfast.common.core.base.BaseConstant;
 import io.github.jpfast.common.data.base.BaseController;
 import io.github.jpfast.common.web.domain.dto.R;
 import io.github.jpfast.system.entity.SysLog;
@@ -31,6 +33,7 @@ public class SysDashboardController extends BaseController<SysUserService, SysUs
     private SysLogService sysLogService;
 
     @GetMapping("/stats")
+    @SaCheckPermission(orRole = BaseConstant.ROLE_SUPER_ADMIN, value = "system:log:view")
     @Operation(summary = "获取仪表盘统计数据")
     public R stats() {
         Map<String, Object> stats = new HashMap<>();
@@ -49,6 +52,7 @@ public class SysDashboardController extends BaseController<SysUserService, SysUs
     }
 
     @GetMapping("/logTrend")
+    @SaCheckPermission(orRole = BaseConstant.ROLE_SUPER_ADMIN, value = "system:log:view")
     @Operation(summary = "获取最近7天操作日志趋势")
     public R logTrend() {
         List<Map<String, Object>> trend = new ArrayList<>();
@@ -78,6 +82,7 @@ public class SysDashboardController extends BaseController<SysUserService, SysUs
     }
 
     @GetMapping("/recentLogs")
+    @SaCheckPermission(orRole = BaseConstant.ROLE_SUPER_ADMIN, value = "system:log:view")
     @Operation(summary = "获取最近操作日志")
     public R recentLogs() {
         QueryWrapper<SysLog> qw = new QueryWrapper<>();

@@ -2365,9 +2365,7 @@ public class CodeGenerator {
 
     private static boolean isValidProjectRoot(File dir) {
         if (dir == null || !dir.isDirectory()) return false;
-        // Base 与 Pro 的业务聚合目录同名，Cloud 使用独立目录
-        boolean hasBiz = new File(dir, "jpfast-biz").isDirectory()
-                || new File(dir, "jpfast-cloud-biz").isDirectory();
+        boolean hasBiz = new File(dir, "jpfast-biz").isDirectory();
         boolean hasPom = new File(dir, "pom.xml").exists();
         return hasBiz && hasPom;
     }
@@ -2391,7 +2389,7 @@ public class CodeGenerator {
                     File moduleDir = targetDir.getParentFile();
                     if (moduleDir != null) {
                         File bizDir = moduleDir.getParentFile();
-                        if (bizDir != null && (bizDir.getName().equals("jpfast-biz") || bizDir.getName().equals("jpfast-cloud-biz"))) {
+                        if (bizDir != null && bizDir.getName().equals("jpfast-biz")) {
                             File root = bizDir.getParentFile();
                             if (root != null) return root.getAbsolutePath();
                         }
@@ -2410,38 +2408,27 @@ public class CodeGenerator {
         return null;
     }
 
+    /**
+     * 项目形态：base（本开源版仅支持 base；探测逻辑保留以便扩展形态复用）。
+     * 例外约定：目录探测本身可保留，不在此硬编码私有构件名。
+     */
     public static String detectProjectType() {
         String projectRoot = getProjectRoot();
         File rootDir = new File(projectRoot);
-        // 先判 Cloud：其业务聚合目录名具有唯一性，且同步区不含租户能力模块
-        if (new File(rootDir, "jpfast-cloud-biz").isDirectory()) {
-            return "cloud";
-        }
-        // 再判 Pro：以 pro-boot 或 tenant starter 作为特征（二者均为 Pro 独有）
-        if (new File(rootDir, "jpfast-pro-boot").isDirectory()
-                || new File(rootDir, "jpfast-starters/jpfast-starter-tenant").isDirectory()) {
-            return "pro";
+        if (new File(rootDir, "jpfast-biz").isDirectory()) {
+            return "base";
         }
         return "base";
     }
 
-    /**
-     * 项目形态对应的模块命名前缀，由检测结果决定
-     * <p>供前端「代码生成」页展示，避免前端重复硬编码项目名导致前后端漂移</p>
-     */
+    /** 模块命名前缀 */
     public static String getNamingPrefix() {
-        return switch (detectProjectType()) {
-            case "pro" -> "jpfast-pro-";
-            case "cloud" -> "jpfast-cloud-";
-            default -> "jpfast-";
-        };
+        return "jpfast-";
     }
 
-    /**
-     * 业务模块聚合目录名，由检测到的项目形态决定
-     */
+    /** 业务模块聚合目录名 */
     public static String getBizDirName() {
-        return "cloud".equals(detectProjectType()) ? "jpfast-cloud-biz" : "jpfast-biz";
+        return "jpfast-biz";
     }
 
     private static String getBizDir(String projectRoot) {
@@ -2499,7 +2486,6 @@ public class CodeGenerator {
 
     public Map<String, Object> createModule(String moduleName) {
         String projectRoot = getProjectRoot();
-        String projectType = detectProjectType();
         String bizDir = getBizDir(projectRoot);
         String namingPrefix = getNamingPrefix();
         String fullModuleName = moduleName.startsWith(namingPrefix) ? moduleName : namingPrefix + moduleName;
@@ -2511,24 +2497,11 @@ public class CodeGenerator {
             return result;
         }
 
-        String parentArtifactId = switch (projectType) {
-            case "pro" -> "jpfast-pro-biz";
-            case "cloud" -> "jpfast-cloud-biz";
-            default -> "jpfast-biz";
-        };
-
         moduleDir.mkdirs();
         new File(moduleDir, "src/main/java").mkdirs();
         new File(moduleDir, "src/main/resources").mkdirs();
 
-        String pomContent;
-        if ("cloud".equals(projectType)) {
-            pomContent = generateCloudModulePom(fullModuleName, moduleName);
-        } else if ("pro".equals(projectType)) {
-            pomContent = generateProModulePom(fullModuleName, moduleName);
-        } else {
-            pomContent = generateBaseModulePom(fullModuleName, moduleName);
-        }
+        String pomContent = generateBaseModulePom(fullModuleName, moduleName);
         writeFile(moduleDir.getAbsolutePath() + "/pom.xml", pomContent);
 
         updateBizPom(bizDir, fullModuleName);
@@ -2577,128 +2550,6 @@ public class CodeGenerator {
                 "</project>\n";
     }
 
-    private String generateProModulePom(String artifactId, String moduleName) {
-        return "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n" +
-                "<project xmlns=\"http://maven.apache.org/POM/4.0.0\"\n" +
-                "         xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\"\n" +
-                "         xsi:schemaLocation=\"http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd\">\n" +
-                "    <modelVersion>4.0.0</modelVersion>\n\n" +
-                "    <parent>\n" +
-                "        <groupId>io.github.jpfast</groupId>\n" +
-                "        <artifactId>jpfast-pro-biz</artifactId>\n" +
-                "        <version>1.0.0-SNAPSHOT</version>\n" +
-                "        <relativePath>../pom.xml</relativePath>\n" +
-                "    </parent>\n\n" +
-                "    <artifactId>" + artifactId + "</artifactId>\n" +
-                "    <name>" + artifactId + "</name>\n" +
-                "    <description>jpfast Pro " + moduleName + " module</description>\n\n" +
-                "    <dependencies>\n" +
-                "        <dependency>\n" +
-                "            <groupId>io.github.jpfast</groupId>\n" +
-                "            <artifactId>jpfast-starter-mybatis</artifactId>\n" +
-                "        </dependency>\n" +
-                "        <dependency>\n" +
-                "            <groupId>io.github.jpfast</groupId>\n" +
-                "            <artifactId>jpfast-starter-web</artifactId>\n" +
-                "        </dependency>\n" +
-                "        <dependency>\n" +
-                "            <groupId>io.github.jpfast</groupId>\n" +
-                "            <artifactId>jpfast-starter-security</artifactId>\n" +
-                "        </dependency>\n" +
-                "        <dependency>\n" +
-                "            <groupId>io.github.jpfast</groupId>\n" +
-                "            <artifactId>jpfast-starter-log</artifactId>\n" +
-                "        </dependency>\n" +
-                "    </dependencies>\n\n" +
-                "</project>\n";
-    }
-
-    private String generateCloudModulePom(String artifactId, String moduleName) {
-        String className = toCamelCase(moduleName, true);
-        return "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n" +
-                "<project xmlns=\"http://maven.apache.org/POM/4.0.0\"\n" +
-                "         xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\"\n" +
-                "         xsi:schemaLocation=\"http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd\">\n" +
-                "    <modelVersion>4.0.0</modelVersion>\n\n" +
-                "    <parent>\n" +
-                "        <groupId>io.github.jpfast</groupId>\n" +
-                "        <artifactId>jpfast-cloud-biz</artifactId>\n" +
-                "        <version>1.0.0-SNAPSHOT</version>\n" +
-                "        <relativePath>../pom.xml</relativePath>\n" +
-                "    </parent>\n\n" +
-                "    <artifactId>" + artifactId + "</artifactId>\n" +
-                "    <name>" + artifactId + "</name>\n" +
-                "    <description>jpfast Cloud " + moduleName + " microservice</description>\n\n" +
-                "    <dependencies>\n" +
-                "        <dependency>\n" +
-                "            <groupId>io.github.jpfast</groupId>\n" +
-                "            <artifactId>jpfast-cloud-common</artifactId>\n" +
-                "        </dependency>\n" +
-                "        <dependency>\n" +
-                "            <groupId>com.alibaba.cloud</groupId>\n" +
-                "            <artifactId>spring-cloud-starter-alibaba-nacos-discovery</artifactId>\n" +
-                "        </dependency>\n" +
-                "        <dependency>\n" +
-                "            <groupId>com.alibaba.cloud</groupId>\n" +
-                "            <artifactId>spring-cloud-starter-alibaba-nacos-config</artifactId>\n" +
-                "        </dependency>\n" +
-                "        <dependency>\n" +
-                "            <groupId>org.springframework.cloud</groupId>\n" +
-                "            <artifactId>spring-cloud-starter-bootstrap</artifactId>\n" +
-                "        </dependency>\n" +
-                "        <dependency>\n" +
-                "            <groupId>io.github.jpfast</groupId>\n" +
-                "            <artifactId>jpfast-starter-mybatis</artifactId>\n" +
-                "        </dependency>\n" +
-                "        <dependency>\n" +
-                "            <groupId>io.github.jpfast</groupId>\n" +
-                "            <artifactId>jpfast-starter-security</artifactId>\n" +
-                "        </dependency>\n" +
-                "        <dependency>\n" +
-                "            <groupId>io.github.jpfast</groupId>\n" +
-                "            <artifactId>jpfast-starter-web</artifactId>\n" +
-                "        </dependency>\n" +
-                "        <dependency>\n" +
-                "            <groupId>io.github.jpfast</groupId>\n" +
-                "            <artifactId>jpfast-starter-redis</artifactId>\n" +
-                "        </dependency>\n" +
-                "        <dependency>\n" +
-                "            <groupId>io.github.jpfast</groupId>\n" +
-                "            <artifactId>jpfast-starter-log</artifactId>\n" +
-                "        </dependency>\n" +
-                "        <dependency>\n" +
-                "            <groupId>org.springframework.boot</groupId>\n" +
-                "            <artifactId>spring-boot-starter-actuator</artifactId>\n" +
-                "        </dependency>\n" +
-                "        <dependency>\n" +
-                "            <groupId>org.springframework.boot</groupId>\n" +
-                "            <artifactId>spring-boot-starter-test</artifactId>\n" +
-                "            <scope>test</scope>\n" +
-                "        </dependency>\n" +
-                "    </dependencies>\n\n" +
-                "    <build>\n" +
-                "        <finalName>" + artifactId + "</finalName>\n" +
-                "        <plugins>\n" +
-                "            <plugin>\n" +
-                "                <groupId>org.springframework.boot</groupId>\n" +
-                "                <artifactId>spring-boot-maven-plugin</artifactId>\n" +
-                "                <version>${spring-boot.version}</version>\n" +
-                "                <configuration>\n" +
-                "                    <mainClass>io.github.jpfast." + moduleName + "." + className + "ServiceApplication</mainClass>\n" +
-                "                </configuration>\n" +
-                "                <executions>\n" +
-                "                    <execution>\n" +
-                "                        <id>repackage</id>\n" +
-                "                        <goals>\n" +
-                "                            <goal>repackage</goal>\n" +
-                "                        </goals>\n" +
-                "                    </execution>\n" +
-                "                </executions>\n" +
-                "            </plugin>\n" +
-                "        </plugins>\n" +
-                "    </build>\n\n" +
-                "</project>\n";
-    }
 
     private void updateBizPom(String bizDir, String moduleName) {
         File bizPom = new File(bizDir, "pom.xml");

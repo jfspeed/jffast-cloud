@@ -5,6 +5,7 @@ import cn.dev33.satoken.stp.StpUtil;
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.extra.spring.SpringUtil;
 import io.github.jpfast.common.core.base.BaseConstant;
+import io.github.jpfast.common.core.enums.AuthErrorCode;
 import io.github.jpfast.common.security.domain.dto.LoginUser;
 import io.github.jpfast.common.core.exception.BusinessException;
 import lombok.extern.slf4j.Slf4j;
@@ -70,7 +71,7 @@ public class LoginUtil {
         String tokenValue = StpUtil.getTokenValue();
         if (!StpUtil.isLogin()) {
             log.error("登录失效，请重新登录,uri=" + request.getRequestURI());
-            throw new BusinessException(1003, "登录失效，请重新登录");
+            throw new BusinessException(AuthErrorCode.LOGIN_EXPIRED);
         }
         return tokenValue;
     }
@@ -142,7 +143,7 @@ public class LoginUtil {
     public static LoginUser getLoginUser(String token) {
         Object loginId = StpUtil.getLoginIdByToken(token);
         if (loginId == null) {
-            throw new BusinessException(1003, "登录失效，请重新登录");
+            throw new BusinessException(AuthErrorCode.LOGIN_EXPIRED);
         }
         Object userObj = StpUtil.getSessionByLoginId(loginId).get("user");
         if (userObj == null) {

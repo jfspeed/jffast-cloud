@@ -32,11 +32,6 @@ public class EncryptionUtil {
     @Deprecated
     public static final String apiParamTimeKey = API_PARAM_TIME_KEY;
 
-    @Deprecated
-    public static String getEncryptPassowrd(String rawPassword) {
-        return getEncryptPassword(rawPassword);
-    }
-
     public static String getEncryptPassword(String rawPassword) {
         String sha256Pwd = DigestUtil.sha256Hex(rawPassword);
         String newPassword = BCrypt.hashpw(sha256Pwd);
@@ -66,6 +61,9 @@ public class EncryptionUtil {
     }
 
     public static Map<String, String> generateAndAddApiSecret(String secretKey, Map<String, String> urlParams) {
+        if (urlParams == null || urlParams.isEmpty()) {
+            throw new IllegalArgumentException("参数缺失");
+        }
         Map<String, String> newParams = new HashMap<>(urlParams);
         String secret = generateApiSecret(secretKey, urlParams);
         newParams.put(API_PARAM_SIGN_KEY, secret);

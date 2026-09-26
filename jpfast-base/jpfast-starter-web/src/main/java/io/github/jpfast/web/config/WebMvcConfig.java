@@ -25,10 +25,10 @@ import java.nio.file.Paths;
 public class WebMvcConfig implements WebMvcConfigurer {
 
     /**
-     * 本地文件存储根目录，与 {@code io.github.jpfast.file.service.LocalFileStorageService}
-     * 使用的 {@code storage.local.path}（默认 upload）保持一致，确保静态映射与实际落盘路径一致。
+     * 本地文件存储根目录，与 {@code FileStorageProperties} 的 {@code jpfast.file.storage.local.path}
+     * （默认 {@code upload}）保持一致，确保静态映射与实际落盘路径一致。
      */
-    @org.springframework.beans.factory.annotation.Value("${storage.local.path:upload}")
+    @org.springframework.beans.factory.annotation.Value("${jpfast.file.storage.local.path:upload}")
     private String uploadBasePath;
     // 监听请求处理完成事件
     @EventListener(ServletRequestHandledEvent.class)
@@ -51,11 +51,12 @@ public class WebMvcConfig implements WebMvcConfigurer {
         configurer.defaultContentType(MediaType.APPLICATION_JSON);
     }
 
+    @Override
     public void addResourceHandlers(ResourceHandlerRegistry registry) {
-        String path = System.getProperty("user.dir") + System.getProperty("file.separator")+ "upload" + System.getProperty("file.separator");
-        // 本地文件存储访问映射：/upload/** 直接对外提供（与 storage.local.access-path=/upload 对应）
-        registry.addResourceHandler("/upload/**").addResourceLocations("file:" + path);
-//        registry.addResourceHandler("/static/**").addResourceLocations("classpath:/static/");
+        // 本地文件存储访问映射：/upload/** 直接对外提供（与 jpfast.file.storage.local.access-path=/upload 对应）
+        // 绝对路径避免相对路径解析不一致导致上传后 404
+        File baseDir = Paths.get(uploadBasePath).toAbsolutePath().normalize().toFile();
+        registry.addResourceHandler("/upload/**").addResourceLocations(baseDir.toURI().toString());
         /** 配置knife4j 显示文档 */
         registry.addResourceHandler("/doc.html").addResourceLocations("classpath:/META-INF/resources/");
         /** 公共部分内容 */
@@ -63,13 +64,23 @@ public class WebMvcConfig implements WebMvcConfigurer {
     }
 
     /**
-     * 允许跨域调用的过滤器
+     * 允许跨域调用的过滤器。
+     * 默认只放行 localhost（开发场景）；生产请通过 {@code jpfast.web.cors.allowed-origin-patterns}
+     * 配置真实前端域名，或关闭开关由网关/反向代理处理跨域。
      */
     @Bean
-    public CorsFilter corsFilter() {
+    @org.springframework.boot.autoconfigure.condition.ConditionalOnProperty(
+            prefix = "jpfast.web.cors", name = "enabled", havingValue = "true", matchIfMissing = true)
+    public CorsFilter corsFilter(
+            @org.springframework.beans.factory.annotation.Value("${jpfast.web.cors.allowed-origin-patterns:http://localhost:*,https://localhost:*}")
+            String allowedOriginPatterns) {
         CorsConfiguration config = new CorsConfiguration();
-        config.addAllowedOriginPattern("http://localhost:*");
-        config.addAllowedOriginPattern("https://localhost:*");
+        for (String pattern : allowedOriginPatterns.split(",")) {
+            String p = pattern.trim();
+            if (!p.isEmpty()) {
+                config.addAllowedOriginPattern(p);
+            }
+        }
         config.setAllowCredentials(true);
         config.addAllowedHeader("*");
         config.addAllowedMethod("*");

@@ -1,5 +1,6 @@
 package io.github.jpfast.social.util;
 
+import io.github.jpfast.common.core.enums.FrameworkErrorCode;
 import io.github.jpfast.common.core.exception.BusinessException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.MediaType;
@@ -24,7 +25,7 @@ public class SocialHttpUtil {
                     .bodyToMono(String.class)
                     .block();
         } catch (Exception e) {
-            throw new BusinessException(400, "HTTP GET 请求失败: " + e.getMessage());
+            throw new BusinessException(FrameworkErrorCode.PARAM_ERROR.getCode(), "HTTP GET 请求失败: " + e.getMessage());
         }
     }
 
@@ -38,7 +39,7 @@ public class SocialHttpUtil {
                     .bodyToMono(String.class)
                     .block();
         } catch (Exception e) {
-            throw new BusinessException(400, "HTTP GET 请求失败: " + e.getMessage());
+            throw new BusinessException(FrameworkErrorCode.PARAM_ERROR.getCode(), "HTTP GET 请求失败: " + e.getMessage());
         }
     }
 
@@ -55,7 +56,7 @@ public class SocialHttpUtil {
                     .bodyToMono(String.class)
                     .block();
         } catch (Exception e) {
-            throw new BusinessException(400, "HTTP POST 请求失败: " + e.getMessage());
+            throw new BusinessException(FrameworkErrorCode.PARAM_ERROR.getCode(), "HTTP POST 请求失败: " + e.getMessage());
         }
     }
 
@@ -75,7 +76,7 @@ public class SocialHttpUtil {
                     .bodyToMono(String.class)
                     .block();
         } catch (Exception e) {
-            throw new BusinessException(400, "HTTP GET 请求失败: " + e.getMessage());
+            throw new BusinessException(FrameworkErrorCode.PARAM_ERROR.getCode(), "HTTP GET 请求失败: " + e.getMessage());
         }
     }
 
@@ -96,7 +97,7 @@ public class SocialHttpUtil {
                     .bodyToMono(String.class)
                     .block();
         } catch (Exception e) {
-            throw new BusinessException(400, "HTTP POST 请求失败: " + e.getMessage());
+            throw new BusinessException(FrameworkErrorCode.PARAM_ERROR.getCode(), "HTTP POST 请求失败: " + e.getMessage());
         }
     }
 }

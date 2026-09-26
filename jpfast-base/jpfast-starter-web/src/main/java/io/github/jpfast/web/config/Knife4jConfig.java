@@ -6,10 +6,16 @@ import io.swagger.v3.oas.models.info.Contact;
 import io.swagger.v3.oas.models.info.Info;
 import org.springdoc.core.models.GroupedOpenApi;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
+/**
+ * 接口文档（Knife4j / springdoc）。
+ * 由 {@code jpfast.swagger.enabled} 控制（默认开启；生产 profile 设为 false 时不装配）。
+ */
 @Configuration
+@ConditionalOnProperty(prefix = "jpfast.swagger", name = "enabled", havingValue = "true", matchIfMissing = true)
 public class Knife4jConfig {
 
     @Value("${app.name:jpfast}")

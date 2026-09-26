@@ -20,8 +20,9 @@ public class JpFastSecurityAutoConfiguration {
     @Bean
     @ConditionalOnMissingBean
     public SaTokenConfig saTokenConfig(SecurityProperties securityProperties,
-                                       ObjectProvider<InternalCallDetector> internalCallDetector) {
-        return new SaTokenConfig(securityProperties, internalCallDetector);
+                                       ObjectProvider<InternalCallDetector> internalCallDetector,
+                                       @org.springframework.beans.factory.annotation.Value("${jpfast.swagger.enabled:true}") boolean swaggerEnabled) {
+        return new SaTokenConfig(securityProperties, internalCallDetector, swaggerEnabled);
     }
 
     @Bean

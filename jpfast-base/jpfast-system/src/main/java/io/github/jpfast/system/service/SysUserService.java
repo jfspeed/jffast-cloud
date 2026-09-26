@@ -21,6 +21,7 @@ import io.github.jpfast.common.core.util.page.PageRes;
 import io.github.jpfast.common.data.base.BaseService;
 import io.github.jpfast.common.data.util.page.PageUtil;
 import io.github.jpfast.security.annotation.DataPermission;
+import io.github.jpfast.system.constant.SystemErrorCode;
 import io.github.jpfast.system.entity.SysDept;
 import io.github.jpfast.system.entity.SysRole;
 import io.github.jpfast.system.entity.SysUser;
@@ -97,7 +98,7 @@ public class SysUserService extends BaseService<SysUserMapper, SysUser>{
         }
         SysUser user = baseMapper.getById(map);
         if (null == user){
-            throw new BusinessException(1001,msg);
+            throw new BusinessException(SystemErrorCode.USER_NOT_FOUND.getCode(), msg);
         }
 
         LambdaQueryWrapper<SysUserRole> roleLambdaQueryWrapper = new LambdaQueryWrapper<>();

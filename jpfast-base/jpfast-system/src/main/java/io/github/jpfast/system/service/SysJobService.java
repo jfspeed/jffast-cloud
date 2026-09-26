@@ -22,19 +22,19 @@ import org.springframework.stereotype.Service;
 /**
  * 定时任务管理（页面 / API 侧）。
  *
- * <p>⚠️ 2026-09-23 起**调度不再由本类发起**（缺陷 #50 的结构性整改）：
+ * <p>调度**不由本类发起**：
  * <ul>
- *   <li>调度能力下沉到 `jpfast-starter-job` 的 {@link JobScheduler}，**任何服务**引入该 Starter
+ *   <li>调度能力在 `jpfast-starter-job` 的 {@link JobScheduler}，**任何服务**引入该 Starter
  *       就能拥有自己归属的任务；本类只做"任务元数据的增删改查"；</li>
- *   <li>任务的**归属**由 `sys_job.service_name` 决定，只有归属服务会执行它 ——
- *       因此 cloud 里 system 与 flow 不再各跑一遍；</li>
+ *   <li>任务的**归属**由 `sys_job.service_name` 决定，只有归属服务会执行它，
+ *       避免多服务共享一张任务表时重复执行；</li>
  *   <li>页面上的启用/暂停/改 cron 只需写库 + 调一次 {@link JobScheduler#sync()}；
  *       **不归本服务的任务**会在其归属服务的下次周期同步（默认 30s）自动生效，
  *       不需要去重启那个服务。</li>
  * </ul>
  *
  * <p>{@code @ConditionalOnProperty}：`jpfast.job.enabled=false` 时本类与其 Controller 一起缺席，
- * 这样"关掉定时任务能力"不会因缺少 Starter 的 Bean 而让服务启动失败（旧实现有这个坑，已实测）。
+ * 这样"关掉定时任务能力"不会因缺少 Starter 的 Bean 而让服务启动失败。
  *
  * @author jpfast
  */
@@ -124,7 +124,7 @@ public class SysJobService extends BaseService<SysJobMapper, SysJob> {
     /**
      * 立即执行一次。
      * <p>⚠️ 只有**归属本服务**的任务才能在这里触发 —— 任务方法是被反射调用的 Bean，
-     * 而本服务并不一定有那个 Bean（例如 cloud 里 system 页面上的 demo 任务归属 demo 服务）。
+     * 而本服务并不一定有那个 Bean（例如示例任务归属 demo 模块时）。
      * 此时给出明确提示，而不是抛 `NoSuchBeanDefinitionException`。
      */
     public void triggerJob(Long id) {

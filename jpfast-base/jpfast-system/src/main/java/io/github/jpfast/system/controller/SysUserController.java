@@ -11,6 +11,10 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import io.github.jpfast.system.entity.SysLog;
 import io.github.jpfast.system.service.SysLogService;
 import io.github.jpfast.system.domain.dto.SysPasswordRequest;
+import io.github.jpfast.system.domain.dto.SysUserProfileRequest;
+import io.github.jpfast.system.domain.dto.SysUserSaveRequest;
+import io.github.jpfast.system.entity.SysDept;
+import io.github.jpfast.system.entity.SysRole;
 import io.github.jpfast.common.core.base.BaseConstant;
 import io.github.jpfast.redis.util.RedisUtil;
 import io.github.jpfast.common.data.base.BaseController;
@@ -59,7 +63,7 @@ public class SysUserController extends BaseController<SysUserService,SysUser> {
     private SysLogService sysLogService;
 
     /**
-     * 密码策略扩展点（可选）：Pro 版安全策略 Starter 提供实现后生效，
+     * 密码策略扩展点（可选）：可插拔安全策略 Starter 提供实现后生效，
      * Base 单独运行时为空实现，改密流程行为与改造前一致。
      */
     private final ObjectProvider<LoginPolicyProvider> loginPolicyProvider;
@@ -110,6 +114,7 @@ public class SysUserController extends BaseController<SysUserService,SysUser> {
     }
 
     @GetMapping("/detail/{id}")
+    @SaCheckPermission(orRole = BaseConstant.ROLE_SUPER_ADMIN, value = "system:user:view")
     @Operation(summary = "根据id获取用户")
     public R<SysUser> getById(@PathVariable("id")Long id) {
         SysUser user = service.getUser(id, null, null);
@@ -126,12 +131,13 @@ public class SysUserController extends BaseController<SysUserService,SysUser> {
     @RateLimit(value = "default")
     @Idempotent(expire = 5, message = "请勿重复提交新增用户请求")
     @Operation(summary = "新增用户")
-    public R insert(@RequestBody SysUser user) throws NoSuchAlgorithmException, InvalidKeySpecException {
-        if (service.checkUserNameAndPhone(user.getUserName(),user.getPhone(), user.getId())) {
+    public R insert(@RequestBody @Validated SysUserSaveRequest req) throws NoSuchAlgorithmException, InvalidKeySpecException {
+        SysUser user = toUser(req);
+        if (service.checkUserNameAndPhone(user.getUserName(), user.getPhone(), user.getId())) {
             return R.error("用户名或手机号码已存在");
         }
-        String password = RSAUtil.decryptPwd(user.getPassword());
-        password = EncryptionUtil.getEncryptPassowrd(password);
+        String password = RSAUtil.decryptPwd(req.getPassword());
+        password = EncryptionUtil.getEncryptPassword(password);
         user.setPassword(password);
         service.saveUser(user);
         return R.success();
@@ -140,15 +146,16 @@ public class SysUserController extends BaseController<SysUserService,SysUser> {
     @SLog(title = "修改用户")
     @PutMapping("/update")
     @SaCheckPermission(orRole = BaseConstant.ROLE_SUPER_ADMIN, value = "system:user:update")
-    @DistributedLock(key = "'user:' + #user.id", expireTime = 10000)
+    @DistributedLock(key = "'user:' + #req.id", expireTime = 10000)
     @Operation(summary = "修改用户")
-    public R update(@RequestBody @Validated SysUser user) {
-        if (service.checkUserNameAndPhone(user.getUserName(),user.getPhone(), user.getId())) {
+    public R update(@RequestBody @Validated SysUserSaveRequest req) {
+        SysUser user = toUser(req);
+        if (service.checkUserNameAndPhone(user.getUserName(), user.getPhone(), user.getId())) {
             return R.error("用户名或手机号码已存在");
         }
         service.saveUser(user);
-        if (user.getId().equals(loginId())){
-            SysUser userById = service.getUser(user.getId(),null,null);
+        if (user.getId().equals(loginId())) {
+            SysUser userById = service.getUser(user.getId(), null, null);
             service.setDataScope(userById);
             LoginUtil.updateUser(userById);
         }
@@ -170,8 +177,14 @@ public class SysUserController extends BaseController<SysUserService,SysUser> {
 
     @SLog(title = "修改密码")
     @PostMapping("/updatePassword")
+    @RateLimit(value = "default")
     @Operation(summary = "修改密码")
     public R updatePassword(@RequestBody @Validated SysPasswordRequest passwordDto) throws InvalidKeySpecException, NoSuchAlgorithmException {
+        // 仅允许修改当前登录用户本人的密码（目标始终为 loginId，请求体 userId 可选且必须一致）
+        Long currentId = loginId();
+        if (passwordDto.getUserId() != null && !passwordDto.getUserId().equals(currentId)) {
+            return R.error("只能修改本人密码");
+        }
         String oldPassword = RSAUtil.decryptPwd(passwordDto.getOldPassword());
         String newPassword = RSAUtil.decryptPwd(passwordDto.getNewPassword());
         if (StrUtil.isEmpty(oldPassword) || StrUtil.isEmpty(newPassword)){
@@ -183,12 +196,12 @@ public class SysUserController extends BaseController<SysUserService,SysUser> {
         if (!validatePasswordStrength(newPassword)) {
             return R.error("密码强度不足：需8-20位，包含大小写字母、数字和特殊字符");
         }
-        // 密码策略扩展点（Pro 版安全策略 Starter）：可配置复杂度、历史密码不可复用、弱口令拦截
+        // 密码策略扩展点（可插拔 Starter 提供实现后生效）：可配置复杂度、历史密码不可复用、弱口令拦截
         LoginPolicyProvider loginPolicyProvider = this.loginPolicyProvider.getIfAvailable();
         if (loginPolicyProvider != null) {
-            loginPolicyProvider.validateNewPassword(passwordDto.getUserId(), newPassword);
+            loginPolicyProvider.validateNewPassword(currentId, newPassword);
         }
-        SysUser user = service.getById(passwordDto.getUserId());
+        SysUser user = service.getById(currentId);
         if (user == null) {
             return R.error("用户不存在");
         }
@@ -196,7 +209,7 @@ public class SysUserController extends BaseController<SysUserService,SysUser> {
         if (!authenticate){
             return R.error("旧密码错误");
         }
-        String password = EncryptionUtil.getEncryptPassowrd(newPassword);
+        String password = EncryptionUtil.getEncryptPassword(newPassword);
         UpdateWrapper<SysUser> updateWrapper = new UpdateWrapper<>();
         updateWrapper.set("password", password);
         updateWrapper.set("update_pwd_time", LocalDateTime.now());
@@ -210,11 +223,14 @@ public class SysUserController extends BaseController<SysUserService,SysUser> {
     @PostMapping("/resetPassword")
     @Operation(summary = "重置密码")
     public R resetPassword(@RequestBody @Validated SysPasswordRequest passwordDto) throws InvalidKeySpecException, NoSuchAlgorithmException {
+        if (passwordDto.getUserId() == null) {
+            return R.error("用户ID不能为空");
+        }
         SysUser user = service.getById(passwordDto.getUserId());
         if (user == null){
             return R.error("用户不存在");
         }
-        String password = EncryptionUtil.getEncryptPassowrd(BaseConstant.initPassword);
+        String password = EncryptionUtil.getEncryptPassword(BaseConstant.initPassword);
         UpdateWrapper<SysUser> updateWrapper = new UpdateWrapper<>();
         updateWrapper.set("password", password);
         updateWrapper.set("update_pwd_time", LocalDateTime.now());
@@ -253,8 +269,44 @@ public class SysUserController extends BaseController<SysUserService,SysUser> {
         return hasUpper && hasLower && hasDigit && hasSpecial;
     }
 
+    /** DTO → 实体：只映射白名单字段，不暴露 salt/createBy/dataScope 等 */
+    private SysUser toUser(SysUserSaveRequest req) {
+        SysUser user = new SysUser();
+        user.setId(req.getId());
+        user.setUserName(req.getUserName());
+        user.setRealName(req.getRealName());
+        user.setNickName(req.getNickName());
+        user.setPhone(req.getPhone());
+        user.setEmail(req.getEmail());
+        user.setAvatar(req.getAvatar());
+        user.setState(req.getState());
+        user.setDeptId(req.getDeptId());
+        if (req.getRoleList() != null) {
+            user.setRoleList(req.getRoleList().stream()
+                    .filter(r -> r != null && r.getId() != null)
+                    .map(r -> {
+                        SysRole role = new SysRole();
+                        role.setId(r.getId());
+                        return role;
+                    })
+                    .collect(Collectors.toList()));
+        }
+        if (req.getDeptList() != null) {
+            user.setDeptList(req.getDeptList().stream()
+                    .filter(d -> d != null && d.getId() != null)
+                    .map(d -> {
+                        SysDept dept = new SysDept();
+                        dept.setId(d.getId());
+                        return dept;
+                    })
+                    .collect(Collectors.toList()));
+        }
+        return user;
+    }
+
     @SLog(title = "上传文件")
     @PostMapping("/upload")
+    @RateLimit(value = "default")
     @Operation(summary = "上传文件")
     public R upload(@RequestParam MultipartFile file) throws IOException {
         String fileName = file.getOriginalFilename();
@@ -264,6 +316,7 @@ public class SysUserController extends BaseController<SysUserService,SysUser> {
 
     @SLog(title = "上传头像")
     @PostMapping("/uploadHead")
+    @RateLimit(value = "default")
     @Operation(summary = "上传头像")
     public R uploadHead(@RequestParam MultipartFile file) throws IOException {
         String fileName = file.getOriginalFilename();
@@ -281,21 +334,21 @@ public class SysUserController extends BaseController<SysUserService,SysUser> {
     @SLog(title = "修改个人资料")
     @PostMapping("/updateProfile")
     @Operation(summary = "修改个人资料")
-    public R updateProfile(@RequestBody SysUser user) {
+    public R updateProfile(@RequestBody @Validated SysUserProfileRequest req) {
         Long currentId = loginId();
-        if (user.getId() == null || !user.getId().equals(currentId)) {
+        if (req.getId() == null || !req.getId().equals(currentId)) {
             return R.error("只能修改本人资料");
         }
-        if (StrUtil.isNotBlank(user.getPhone()) && service.checkUserNameAndPhone(null, user.getPhone(), currentId)) {
+        if (StrUtil.isNotBlank(req.getPhone()) && service.checkUserNameAndPhone(null, req.getPhone(), currentId)) {
             return R.error("手机号码已被占用");
         }
         SysUser update = new SysUser();
         update.setId(currentId);
-        update.setRealName(user.getRealName());
-        update.setNickName(user.getNickName());
-        update.setEmail(user.getEmail());
-        update.setPhone(user.getPhone());
-        update.setAvatar(user.getAvatar());
+        update.setRealName(req.getRealName());
+        update.setNickName(req.getNickName());
+        update.setEmail(req.getEmail());
+        update.setPhone(req.getPhone());
+        update.setAvatar(req.getAvatar());
         service.updateById(update);
         SysUser fresh = service.getUser(currentId, null, null);
         service.setDataScope(fresh);

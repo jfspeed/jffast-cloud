@@ -75,6 +75,7 @@ public class SysConfigController extends BaseController<SysConfigService, SysCon
     }
 
     @GetMapping("/getValue")
+    @SaCheckPermission(orRole = BaseConstant.ROLE_SUPER_ADMIN, value = "system:config:view")
     @Operation(summary = "根据参数键名获取参数值")
     public R getValue(@RequestParam String configKey) {
         return R.success(service.getConfigValue(configKey));

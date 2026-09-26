@@ -21,10 +21,10 @@ import lombok.extern.slf4j.Slf4j;
  * <p><b>为什么单独一个类：</b>本模块的 pom 里 {@code sa-token-core} 是 {@code provided}
  * （即「用得到就自己引」），但 {@link GlobalExceptionConfig} 是组件扫描进来的 Bean，
  * 它的 {@code @ExceptionHandler} 方法签名引用了 {@link NotLoginException}。
- * 当某个应用引入了本 starter 却**没有**引入 Sa-Token 时（例如不需要鉴权的业务微服务——
- * 鉴权已在网关完成，下游只从 Header 取 UserContext），Spring 在创建该 Bean 时要做类自省，
+ * 当某个应用引入了本 starter 却**没有**引入 Sa-Token 时（例如鉴权在上游完成、
+ * 下游只从 Header 取用户上下文的服务），Spring 在创建该 Bean 时要做类自省，
  * 立刻抛 {@code NoClassDefFoundError: cn/dev33/satoken/exception/NotLoginException}，
- * **整个应用起不来**（2026-09-21 Cloud 运行时验收实测，编译期毫无征兆）。
+ * **整个应用起不来**（编译期毫无征兆）。
  *
  * <p>这里用 {@link ConditionalOnClass} 把 Sa-Token 相关的处理器隔离出来：
  * 有 Sa-Token 就注册，没有就整体跳过——而 {@link GlobalExceptionConfig} 里
@@ -37,7 +37,7 @@ import lombok.extern.slf4j.Slf4j;
  * 它不会跨 advice 比较匹配精确度。{@link GlobalExceptionConfig} 里有
  * {@code @ExceptionHandler(Exception.class)}，能匹配一切异常；两个 advice 都没有 @Order 时
  * 顺序不确定，一旦通用 advice 排在前面，NotLoginException 就会被它兜成
- * HTTP 200 + code 500，本类的 401 处理器永远轮不到（2026-09-22 实测）。
+ * HTTP 200 + code 500，本类的 401 处理器永远轮不到。
  * 因此这里显式声明最高优先级，保证仅在两个类之间改变顺序，不影响其它 advice。
  */
 @Slf4j

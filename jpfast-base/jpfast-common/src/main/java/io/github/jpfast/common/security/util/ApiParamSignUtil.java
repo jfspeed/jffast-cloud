@@ -25,6 +25,9 @@ public class ApiParamSignUtil {
     public static final String apiParamSignKey = "sign";
 
     public static Map<String, String> generateAndAddApiSecret(String secretKey, Map<String, String> urlParams) {
+        if (urlParams == null || urlParams.isEmpty()) {
+            throw new IllegalArgumentException("参数缺失");
+        }
         Map<String, String> newParams = new HashMap<>(urlParams);
         String secret = generateApiSecret(secretKey, urlParams);
         newParams.put(apiParamSignKey, secret);

@@ -2,7 +2,6 @@ package io.github.jpfast.system.domain.dto;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.NotNull;
 import lombok.Data;
 
 import java.io.Serializable;
@@ -14,6 +13,6 @@ public class SysPasswordRequest implements Serializable {
     private String oldPassword;
     @NotBlank(message = "新密码不能为空")
     private String newPassword;
-    @NotNull(message = "用户ID不能为空")
+    /** 仅重置密码必填；本人改密可不传，服务端始终以登录态为准 */
     private Long userId;
 }

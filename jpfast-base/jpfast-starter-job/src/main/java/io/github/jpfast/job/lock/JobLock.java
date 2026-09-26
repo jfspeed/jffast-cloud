@@ -3,9 +3,9 @@ package io.github.jpfast.job.lock;
 /**
  * 任务执行的分布式锁 —— 保证**同一个任务在任意时刻只有一个实例在执行**。
  *
- * <p>为什么需要它：cloud 各服务用 Quartz 默认的**内存** RAMJobStore（非集群），
- * 同一服务的多个副本都会各自调度同一个任务；base 单体的 JDBC jobstore 也是
- * `isClustered=false`（缺陷 #41/#48）⇒ 没有锁就会"每个副本跑一次"。
+ * <p>为什么需要它：Quartz 默认的**内存** RAMJobStore（非集群）下，同一服务的多个副本
+ * 都会各自调度同一个任务；JDBC jobstore 在 `isClustered=false` 时同理
+ * ⇒ 没有锁就会"每个副本跑一次"。
  *
  * @author jpfast
  */

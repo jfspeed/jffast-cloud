@@ -115,12 +115,14 @@ public class SysJobController extends BaseController<SysJobService, SysJob> {
     }
 
     @GetMapping("/checkCron")
+    @SaCheckPermission(orRole = BaseConstant.ROLE_SUPER_ADMIN, value = "system:job:view")
     @Operation(summary = "校验CRON表达式")
     public R checkCron(@RequestParam("cronExpression") String cronExpression) {
         return R.success(service.checkCron(cronExpression));
     }
 
     @GetMapping("/nextExecution")
+    @SaCheckPermission(orRole = BaseConstant.ROLE_SUPER_ADMIN, value = "system:job:view")
     @Operation(summary = "获取下次执行时间")
     public R nextExecution(@RequestParam("cronExpression") String cronExpression) {
         return R.success(service.getNextExecution(cronExpression));

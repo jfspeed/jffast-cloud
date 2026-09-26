@@ -1,6 +1,5 @@
 package io.github.jpfast.web.config;
 
-import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.sql.SQLException;
 
@@ -109,9 +108,13 @@ public class GlobalExceptionConfig {
         return R.error(404, "请求资源不存在", IdUtils.snowflakeShort());
     }
 
-    @ResponseStatus(HttpStatus.OK)
+    /**
+     * 兜底异常：返回 HTTP 500 + 业务 code=500。
+     * 此前 @ResponseStatus(OK) 导致网关/监控按 HTTP 2xx 计数，5xx 告警恒为 0。
+     */
+    @ResponseStatus(HttpStatus.INTERNAL_SERVER_ERROR)
     @ExceptionHandler(Exception.class)
-    public R exception(Exception e) throws IOException {
+    public R exception(Exception e) {
         HttpServletRequest request = LoginUtil.getRequest();
 
         String msg = BaseConstant.UNKNOWN_EXCEPTION;

@@ -511,7 +511,7 @@ public class HttpUtils {
             return res;
         } else {
             log.error("get调用接口返回非json,url={},res={}",urlString,res);
-            throw new BusinessException(500, "调用接口返回非json");
+            throw new BusinessException(FrameworkErrorCode.SYSTEM_ERROR.getCode(), "调用接口返回非json");
         }
     }
 
@@ -593,7 +593,7 @@ public class HttpUtils {
             return res;
         } else {
             log.error("post调用接口返回非json,url={},res={}",urlString,res);
-            throw new BusinessException(500, "调用接口返回非json");
+            throw new BusinessException(FrameworkErrorCode.SYSTEM_ERROR.getCode(), "调用接口返回非json");
         }
     }
 
@@ -1427,13 +1427,13 @@ public class HttpUtils {
                         Thread.sleep(1000L * (long) Math.pow(2, i));
                     } catch (InterruptedException ie) {
                         Thread.currentThread().interrupt();
-                        throw new BusinessException(500, "重试被中断");
+                        throw new BusinessException(FrameworkErrorCode.SYSTEM_ERROR.getCode(), "重试被中断");
                     }
                 }
             }
         }
         
-        throw lastException != null ? lastException : new BusinessException(500, "请求失败，已重试" + maxRetries + "次");
+        throw lastException != null ? lastException : new BusinessException(FrameworkErrorCode.SYSTEM_ERROR.getCode(), "请求失败，已重试" + maxRetries + "次");
     }
 
     /**
@@ -1469,13 +1469,13 @@ public class HttpUtils {
                         Thread.sleep(1000L * (long) Math.pow(2, i));
                     } catch (InterruptedException ie) {
                         Thread.currentThread().interrupt();
-                        throw new BusinessException(500, "重试被中断");
+                        throw new BusinessException(FrameworkErrorCode.SYSTEM_ERROR.getCode(), "重试被中断");
                     }
                 }
             }
         }
         
-        throw lastException != null ? lastException : new BusinessException(500, "请求失败，已重试" + maxRetries + "次");
+        throw lastException != null ? lastException : new BusinessException(FrameworkErrorCode.SYSTEM_ERROR.getCode(), "请求失败，已重试" + maxRetries + "次");
     }
 
 }

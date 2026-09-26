@@ -12,9 +12,12 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import cn.dev33.satoken.annotation.SaCheckPermission;
+import io.github.jpfast.common.core.base.BaseConstant;
 import io.github.jpfast.common.core.util.CodeGenerator;
 import io.github.jpfast.common.web.domain.dto.R;
 import io.github.jpfast.system.domain.dto.SaveLocalRequest;
+import io.github.jpfast.security.annotation.RateLimit;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.annotation.Resource;
@@ -24,16 +27,21 @@ import jakarta.annotation.Resource;
 @Tag(name = "开发 - 代码生成器")
 public class CodeGenController {
 
+    private static final String PERM_VIEW = "system:codegen:view";
+    private static final String PERM_GEN  = "system:codegen:generate";
+
     @Resource
     private CodeGenerator codeGenerator;
 
     @Operation(summary = "获取所有表")
+    @SaCheckPermission(orRole = BaseConstant.ROLE_SUPER_ADMIN, value = PERM_VIEW)
     @GetMapping("/tables")
     public R<List<CodeGenerator.TableInfo>> tables() {
         return R.success(codeGenerator.listTables());
     }
 
     @Operation(summary = "预览生成代码")
+    @SaCheckPermission(orRole = BaseConstant.ROLE_SUPER_ADMIN, value = PERM_VIEW)
     @GetMapping("/preview")
     public R<CodeGenerator.GeneratedCode> preview(@RequestParam String tableName,
                                                    @RequestParam(defaultValue = "") String packageName,
@@ -51,12 +59,14 @@ public class CodeGenController {
     }
 
     @Operation(summary = "获取表的列信息")
+    @SaCheckPermission(orRole = BaseConstant.ROLE_SUPER_ADMIN, value = PERM_VIEW)
     @GetMapping("/columns")
     public R<List<CodeGenerator.ColumnInfo>> columns(@RequestParam String tableName) {
         return R.success(codeGenerator.getColumns(tableName));
     }
 
     @Operation(summary = "检查本地是否已存在生成文件")
+    @SaCheckPermission(orRole = BaseConstant.ROLE_SUPER_ADMIN, value = PERM_VIEW)
     @GetMapping("/check-local")
     public R<Map<String, Object>> checkLocal(@RequestParam String tableName,
                                                 @RequestParam(defaultValue = "") String packageName,
@@ -68,6 +78,8 @@ public class CodeGenController {
     }
 
     @Operation(summary = "保存代码到本地（仅本地开发环境）")
+    @SaCheckPermission(orRole = BaseConstant.ROLE_SUPER_ADMIN, value = PERM_GEN)
+    @RateLimit(value = "default")
     @PostMapping("/save-local")
     public R<Map<String, Object>> saveLocal(@RequestBody @Validated SaveLocalRequest request) {
         String tableName = request.getTableName();
@@ -102,6 +114,7 @@ public class CodeGenController {
     }
 
     @Operation(summary = "获取代码生成环境信息")
+    @SaCheckPermission(orRole = BaseConstant.ROLE_SUPER_ADMIN, value = PERM_VIEW)
     @GetMapping("/env")
     public R<Map<String, Object>> env() {
         Map<String, Object> info = new HashMap<>();
@@ -123,6 +136,7 @@ public class CodeGenController {
     }
 
     @Operation(summary = "获取当前项目的业务模块列表")
+    @SaCheckPermission(orRole = BaseConstant.ROLE_SUPER_ADMIN, value = PERM_VIEW)
     @GetMapping("/modules")
     public R<List<String>> modules() {
         if (CodeGenerator.isRunningFromJar()) {
@@ -132,6 +146,8 @@ public class CodeGenController {
     }
 
     @Operation(summary = "创建新业务模块")
+    @SaCheckPermission(orRole = BaseConstant.ROLE_SUPER_ADMIN, value = PERM_GEN)
+    @RateLimit(value = "default")
     @PostMapping("/create-module")
     public R<Map<String, Object>> createModule(@RequestParam String moduleName) {
         if (CodeGenerator.isRunningFromJar()) {

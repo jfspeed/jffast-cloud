@@ -29,7 +29,7 @@ public class RsaKeyGenerator {
         System.out.println();
         System.out.println("【后端配置】将以下配置添加到环境变量或 application-dev.yml：");
         System.out.println();
-        System.out.println("环境变量方式（推荐，写入 start-base.bat）：");
+        System.out.println("环境变量方式（推荐，写入启动脚本）：");
         System.out.println("set \"RSA_PRIVATE_KEY=" + privateKey + "\"");
         System.out.println("set \"RSA_PUBLIC_KEY=" + publicKey + "\"");
         System.out.println();

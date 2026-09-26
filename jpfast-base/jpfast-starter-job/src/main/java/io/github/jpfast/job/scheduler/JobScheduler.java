@@ -38,10 +38,8 @@ import java.util.concurrent.TimeUnit;
  *       于是"页面上启用/暂停任务、改 cron"**无需重启服务**即可生效。</li>
  * </ol>
  *
- * <p>⚠️ 与旧实现的区别（2026-09-23 缺陷 #50）：旧 `JobInitializer` 在 `jpfast-system` 里，
- * 只要服务把 system 编进 classpath（cloud 的 system 与 flow 都是）就会**无条件调度全表**，
- * 于是每个任务被两个服务各跑一次。现在能力下沉到 Starter + 归属判定，一个任务**只有一个**执行者；
- * 多副本之间再由 {@code JobLock}（Redis）保证同一时刻只执行一次。
+ * <p>设计意图：调度能力放在本 Starter（而非业务模块），配合任务归属判定，
+ * 一个任务**只有一个**执行者；多副本之间再由 {@code JobLock}（Redis）保证同一时刻只执行一次。
  *
  * @author jpfast
  */
@@ -288,7 +286,7 @@ public class JobScheduler implements CommandLineRunner, DisposableBean {
      * <ul>
      *   <li>`service_name` 非空：必须等于本服务名；</li>
      *   <li>`service_name` 为空（老数据 / 页面手工新建）：由 `jpfast.job.scheduler.default-scope=true`
-     *       的"默认调度者"执行（单体即唯一进程；cloud 里通常是 `jpfast-system-service`）。</li>
+     *       的"默认调度者"执行（单体即唯一进程；多服务部署时通常是系统服务）。</li>
      * </ul>
      */
     public boolean canRunHere(JobRecord row) {

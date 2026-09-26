@@ -4,6 +4,7 @@ import cn.dev33.satoken.context.SaHolder;
 import cn.dev33.satoken.interceptor.SaInterceptor;
 import cn.dev33.satoken.stp.StpUtil;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
@@ -23,11 +24,11 @@ import java.util.List;
  * 框架不预置业务向的宽泛匿名前缀（如 /oauth2/**、/open/**），由启用对应能力的
  * 应用按需声明，且需自行保证独立鉴权。
  * <p>
- * <b>服务间调用（缺陷 #45）：</b>微服务形态下，服务→服务（Feign）调用不透传 {@code token}，
- * 只透传网关签发的 {@code X-User-Id}/{@code X-User-Sign} 签名身份，因此打到"需登录"接口会
- * 抛 {@code NotLoginException}。若容器里存在 {@link InternalCallDetector} 且它判定当前请求
- * 为"已验签的内部调用"，本类跳过 {@code StpUtil.checkLogin()}（信任边界＝共享密钥签名，
- * 详见该接口的 Javadoc）。单体形态不提供该实现，行为不变。
+ * <b>服务间调用：</b>分布式部署下，服务→服务调用可能不透传 {@code token}，
+ * 只透传经共享密钥签名的身份头，因此打到"需登录"接口会抛 {@code NotLoginException}。
+ * 若容器里存在 {@link InternalCallDetector} 且它判定当前请求为"已验签的内部调用"，
+ * 本类跳过 {@code StpUtil.checkLogin()}（信任边界＝共享密钥签名，详见该接口的 Javadoc）。
+ * 单体形态不提供该实现，行为不变。
  *
  * @author jpfast
  */
@@ -47,19 +48,28 @@ public class SaTokenConfig implements WebMvcConfigurer {
     private static final List<String> AUTH_WHITELIST = Arrays.asList(
             "/wxback", "/sendMsg", "/getFriendList",
             "/api/favicon.ico", "/upload/**", "/static/**", "/error",
-            "/doc.html", "/webjars/**", "/v3/api-docs/swagger-config", "/v3/api-docs/**",
             "/index.html", "/ws/**"
     );
 
+    /** 接口文档路径：仅在 {@code jpfast.swagger.enabled=true}（默认）时加入免登录白名单 */
+    private static final List<String> SWAGGER_WHITELIST = Arrays.asList(
+            "/doc.html", "/webjars/**", "/v3/api-docs/swagger-config", "/v3/api-docs/**"
+    );
+
     private final SecurityProperties securityProperties;
+
+    /** 接口文档是否开启（与 Knife4j 同源：jpfast.swagger.enabled，默认 true） */
+    private final boolean swaggerEnabled;
 
     /** 可选的「已验签的内部调用」识别器；单体形态下为空（ObjectProvider 永远可注入，无需 null 判断容器） */
     private final ObjectProvider<InternalCallDetector> internalCallDetector;
 
     public SaTokenConfig(SecurityProperties securityProperties,
-                         ObjectProvider<InternalCallDetector> internalCallDetector) {
+                         ObjectProvider<InternalCallDetector> internalCallDetector,
+                         @Value("${jpfast.swagger.enabled:true}") boolean swaggerEnabled) {
         this.securityProperties = securityProperties;
         this.internalCallDetector = internalCallDetector;
+        this.swaggerEnabled = swaggerEnabled;
     }
 
     @Override
@@ -71,7 +81,7 @@ public class SaTokenConfig implements WebMvcConfigurer {
                 return;
             }
 
-            // 服务间调用：已验签的内部调用视为已认证（缺陷 #45）。
+            // 服务间调用：已验签的内部调用视为已认证。
             // 注意判定必须发生在 checkLogin() 之前，且实现只能依据共享密钥签名这类不可伪造的证据。
             InternalCallDetector detector = internalCallDetector.getIfAvailable();
             if (detector != null && detector.isTrustedInternalCall()) {
@@ -90,6 +100,9 @@ public class SaTokenConfig implements WebMvcConfigurer {
             excludes.addAll(securityProperties.getAuthExcludes());
         }
         excludes.addAll(AUTH_WHITELIST);
+        if (swaggerEnabled) {
+            excludes.addAll(SWAGGER_WHITELIST);
+        }
         return excludes;
     }
 }

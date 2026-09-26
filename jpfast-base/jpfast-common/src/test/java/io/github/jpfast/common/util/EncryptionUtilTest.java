@@ -21,7 +21,7 @@ class EncryptionUtilTest {
         @DisplayName("加密后的密码应能通过验证")
         void shouldVerifyEncryptedPassword() {
             String raw = "A@123456";
-            String encrypted = EncryptionUtil.getEncryptPassowrd(raw);
+            String encrypted = EncryptionUtil.getEncryptPassword(raw);
 
             assertNotNull(encrypted);
             assertTrue(EncryptionUtil.verifyPassword(raw, encrypted));
@@ -30,7 +30,7 @@ class EncryptionUtilTest {
         @Test
         @DisplayName("错误密码不应通过验证")
         void shouldRejectWrongPassword() {
-            String encrypted = EncryptionUtil.getEncryptPassowrd("A@123456");
+            String encrypted = EncryptionUtil.getEncryptPassword("A@123456");
             assertFalse(EncryptionUtil.verifyPassword("wrong", encrypted));
         }
     }

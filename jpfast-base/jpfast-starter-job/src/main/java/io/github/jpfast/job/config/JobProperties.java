@@ -21,7 +21,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  * <p><b>归属规则</b>：任务的执行者是 `sys_job.service_name`。注解登记的任务，
  * 其归属自动 = 声明它的服务名（`spring.application.name`）；**只有归属服务会调度它**。
  * 归属为空的（老数据 / 页面手工新建的）由 {@code scheduler.default-scope=true} 的那个服务执行 ——
- * 单体（base/pro）只有一个进程，保持 true 与改造前行为一致；cloud 里只让 `jpfast-system-service` 为 true。
+ * 单体只有一个进程，保持 true 即可；多服务部署时通常只让系统服务为 true。
  *
  * @author jpfast
  */

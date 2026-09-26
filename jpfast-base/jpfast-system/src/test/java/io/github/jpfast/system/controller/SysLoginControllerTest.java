@@ -1,6 +1,7 @@
 package io.github.jpfast.system.controller;
 
 import io.github.jpfast.common.core.base.BaseConstant;
+import io.github.jpfast.common.security.spi.LoginPolicyProvider;
 import io.github.jpfast.common.security.util.LoginUtil;
 import io.github.jpfast.redis.util.RedisUtil;
 import io.github.jpfast.system.entity.SysUser;
@@ -19,6 +20,8 @@ import org.mockito.MockedStatic;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
@@ -57,6 +60,8 @@ class SysLoginControllerTest {
     private SysLogService sysLogService;
     @Mock
     private SysMenuService sysMenuService;
+    @Mock
+    private ObjectProvider<LoginPolicyProvider> loginPolicyProvider;
 
     @InjectMocks
     private SysLoginController controller;
@@ -65,6 +70,11 @@ class SysLoginControllerTest {
 
     @BeforeEach
     void setUp() {
+        // 控制器走构造器注入（ObjectProvider）后，@Resource 字段不会被 @InjectMocks 自动填充
+        ReflectionTestUtils.setField(controller, "sysSafeService", sysSafeService);
+        ReflectionTestUtils.setField(controller, "sysUserService", sysUserService);
+        ReflectionTestUtils.setField(controller, "sysLogService", sysLogService);
+        ReflectionTestUtils.setField(controller, "sysMenuService", sysMenuService);
         mockMvc = MockMvcBuilders.standaloneSetup(controller).build();
     }
 

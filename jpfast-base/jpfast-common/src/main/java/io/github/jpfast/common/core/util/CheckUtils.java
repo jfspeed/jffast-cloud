@@ -1,5 +1,6 @@
 package io.github.jpfast.common.core.util;
 
+import io.github.jpfast.common.core.enums.FrameworkErrorCode;
 import io.github.jpfast.common.core.exception.BusinessException;
 
 import java.math.BigDecimal;
@@ -30,49 +31,49 @@ public class CheckUtils {
     public static void checkNull(Object obj, String... message) {
         if (obj == null) {
             String msg = getMessage(message, "信息不能为空");
-            throw new BusinessException(400, msg);
+            throw new BusinessException(FrameworkErrorCode.PARAM_ERROR.getCode(), msg);
         }
     }
 
     public static void checkNotNull(Object obj, String... message) {
         if (obj != null) {
             String msg = getMessage(message, "信息不能为空");
-            throw new BusinessException(400, msg);
+            throw new BusinessException(FrameworkErrorCode.PARAM_ERROR.getCode(), msg);
         }
     }
 
     public static void checkEmpty(String str, String... message) {
         if (str == null || str.trim().isEmpty()) {
             String msg = getMessage(message, "内容不能为空或空串");
-            throw new BusinessException(400, msg);
+            throw new BusinessException(FrameworkErrorCode.PARAM_ERROR.getCode(), msg);
         }
     }
 
     public static void checkEmpty(Collection<?> collection, String... message) {
         if (collection == null || collection.isEmpty()) {
             String msg = getMessage(message, "列表不能为空");
-            throw new BusinessException(400, msg);
+            throw new BusinessException(FrameworkErrorCode.PARAM_ERROR.getCode(), msg);
         }
     }
 
     public static void checkEmpty(Map<?, ?> map, String... message) {
         if (map == null || map.isEmpty()) {
             String msg = getMessage(message, "数据集合不能为空");
-            throw new BusinessException(400, msg);
+            throw new BusinessException(FrameworkErrorCode.PARAM_ERROR.getCode(), msg);
         }
     }
 
     public static void checkEmpty(Object[] array, String... message) {
         if (array == null || array.length == 0) {
             String msg = getMessage(message, "数组不能为空");
-            throw new BusinessException(400, msg);
+            throw new BusinessException(FrameworkErrorCode.PARAM_ERROR.getCode(), msg);
         }
     }
 
     public static void checkEmpty(Object object, String... message) {
         if (object == null) {
             String msg = getMessage(message, "对象不能为空");
-            throw new BusinessException(400, msg);
+            throw new BusinessException(FrameworkErrorCode.PARAM_ERROR.getCode(), msg);
         }
     }
 
@@ -80,33 +81,33 @@ public class CheckUtils {
         if (obj1 == null && obj2 == null) {
         } else if (obj1 == null || obj2 == null) {
             String msg = getMessage(message, "数据不一致");
-            throw new BusinessException(400, msg);
+            throw new BusinessException(FrameworkErrorCode.PARAM_ERROR.getCode(), msg);
         } else if (obj1 instanceof Number && obj2 instanceof Number && new BigDecimal(obj1.toString()).compareTo(new BigDecimal(obj2.toString())) != 0) {
             String msg = getMessage(message, "数据不一致");
-            throw new BusinessException(400, msg);
+            throw new BusinessException(FrameworkErrorCode.PARAM_ERROR.getCode(), msg);
         } else if (obj1 instanceof String && obj2 instanceof String && !obj1.equals(obj2)) {
             String msg = getMessage(message, "数据不一致");
-            throw new BusinessException(400, msg);
+            throw new BusinessException(FrameworkErrorCode.PARAM_ERROR.getCode(), msg);
         } else if (!obj1.getClass().isInstance(obj2) && !obj1.toString().equals(obj2.toString())) {
             String msg = getMessage(message, "数据不一致");
-            throw new BusinessException(400, msg);
+            throw new BusinessException(FrameworkErrorCode.PARAM_ERROR.getCode(), msg);
         }
     }
 
     public static void checkEqual(Object obj1, Object obj2, String... message) {
         if (obj1 == null && obj2 == null) {
             String msg = getMessage(message, "数据一致");
-            throw new BusinessException(400, msg);
+            throw new BusinessException(FrameworkErrorCode.PARAM_ERROR.getCode(), msg);
         } else if (obj1 == null || obj2 == null) {
         } else if (obj1 instanceof Number && obj2 instanceof Number && new BigDecimal(obj1.toString()).compareTo(new BigDecimal(obj2.toString())) == 0) {
             String msg = getMessage(message, "数据一致");
-            throw new BusinessException(400, msg);
+            throw new BusinessException(FrameworkErrorCode.PARAM_ERROR.getCode(), msg);
         } else if (obj1 instanceof String && obj2 instanceof String && obj1.equals(obj2)) {
             String msg = getMessage(message, "数据一致");
-            throw new BusinessException(400, msg);
+            throw new BusinessException(FrameworkErrorCode.PARAM_ERROR.getCode(), msg);
         } else if (obj1.getClass().isInstance(obj2) && obj1.toString().equals(obj2.toString())) {
             String msg = getMessage(message, "数据一致");
-            throw new BusinessException(400, msg);
+            throw new BusinessException(FrameworkErrorCode.PARAM_ERROR.getCode(), msg);
         }
     }
 
@@ -114,7 +115,7 @@ public class CheckUtils {
         list = list == null ? new ArrayList<>() : list;
         if (list.contains(obj1)) {
             String msg = getMessage(message, "数据在范围内");
-            throw new BusinessException(400, msg);
+            throw new BusinessException(FrameworkErrorCode.PARAM_ERROR.getCode(), msg);
         }
     }
 
@@ -122,7 +123,7 @@ public class CheckUtils {
         list = list == null ? new ArrayList<>() : list;
         if (list.contains(obj1)) {
             String msg = getMessage(message, "数据在范围内");
-            throw new BusinessException(400, msg);
+            throw new BusinessException(FrameworkErrorCode.PARAM_ERROR.getCode(), msg);
         }
     }
 
@@ -130,7 +131,7 @@ public class CheckUtils {
         list = list == null ? new ArrayList<>() : list;
         if (!list.contains(obj1)) {
             String msg = getMessage(message, "数据不在范围内");
-            throw new BusinessException(400, msg);
+            throw new BusinessException(FrameworkErrorCode.PARAM_ERROR.getCode(), msg);
         }
     }
 
@@ -138,7 +139,7 @@ public class CheckUtils {
         list = list == null ? new ArrayList<>() : list;
         if (!list.contains(obj1)) {
             String msg = getMessage(message, "数据不在范围内");
-            throw new BusinessException(400, msg);
+            throw new BusinessException(FrameworkErrorCode.PARAM_ERROR.getCode(), msg);
         }
     }
 
@@ -147,7 +148,7 @@ public class CheckUtils {
         checkNull(min, "最小值信息不能为空");
         if (number.doubleValue() < min.doubleValue()) {
             String msg = getMessage(message, String.format("数值不能小于%s", min));
-            throw new BusinessException(400, msg);
+            throw new BusinessException(FrameworkErrorCode.PARAM_ERROR.getCode(), msg);
         }
     }
 
@@ -156,7 +157,7 @@ public class CheckUtils {
         checkNull(max, "最大值信息不能为空");
         if (number.doubleValue() > max.doubleValue()) {
             String msg = getMessage(message, String.format("数值不能大于%s", max));
-            throw new BusinessException(400, msg);
+            throw new BusinessException(FrameworkErrorCode.PARAM_ERROR.getCode(), msg);
         }
     }
 
@@ -166,7 +167,7 @@ public class CheckUtils {
         checkNull(max, "最大值信息不能为空");
         if (number.doubleValue() < min.doubleValue() || number.doubleValue() > max.doubleValue()) {
             String msg = getMessage(message, String.format("数值必须在%s到%s之间", min, max));
-            throw new BusinessException(400, msg);
+            throw new BusinessException(FrameworkErrorCode.PARAM_ERROR.getCode(), msg);
         }
     }
 
@@ -174,7 +175,7 @@ public class CheckUtils {
         checkNull(str, "字符串信息不能为空");
         if (str.length() < minLen || str.length() > maxLen) {
             String msg = getMessage(message, String.format("长度必须在%s到%s个字符之间", minLen, maxLen));
-            throw new BusinessException(400, msg);
+            throw new BusinessException(FrameworkErrorCode.PARAM_ERROR.getCode(), msg);
         }
     }
 
@@ -182,7 +183,7 @@ public class CheckUtils {
         checkEmpty(email, "邮箱地址不能为空或空串");
         if (!EMAIL_PATTERN.matcher(email).matches()) {
             String msg = getMessage(message, "请输入有效的邮箱地址");
-            throw new BusinessException(400, msg);
+            throw new BusinessException(FrameworkErrorCode.PARAM_ERROR.getCode(), msg);
         }
     }
 
@@ -190,21 +191,21 @@ public class CheckUtils {
         checkEmpty(phone, "手机号码不能为空或空串");
         if (!PHONE_PATTERN.matcher(phone).matches()) {
             String msg = getMessage(message, "请输入有效的手机号码");
-            throw new BusinessException(400, msg);
+            throw new BusinessException(FrameworkErrorCode.PARAM_ERROR.getCode(), msg);
         }
     }
 
     public static void checkIsTrue(boolean expression, String... message) {
         if (!expression) {
             String msg = getMessage(message, "信息校验失败，请检查输入");
-            throw new BusinessException(400, msg);
+            throw new BusinessException(FrameworkErrorCode.PARAM_ERROR.getCode(), msg);
         }
     }
 
     public static void checkIsFalse(boolean expression, String... message) {
         if (expression) {
             String msg = getMessage(message, "信息校验失败，请检查输入");
-            throw new BusinessException(400, msg);
+            throw new BusinessException(FrameworkErrorCode.PARAM_ERROR.getCode(), msg);
         }
     }
 
@@ -212,7 +213,7 @@ public class CheckUtils {
         String msg = getMessage(message, "请输入有效的数字");
         checkEmpty(expression, msg);
         if (!NUMBER_PATTERN.matcher(expression).matches()) {
-            throw new BusinessException(400, msg);
+            throw new BusinessException(FrameworkErrorCode.PARAM_ERROR.getCode(), msg);
         }
     }
 

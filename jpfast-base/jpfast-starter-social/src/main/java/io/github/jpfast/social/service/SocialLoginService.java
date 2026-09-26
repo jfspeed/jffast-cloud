@@ -2,6 +2,8 @@ package io.github.jpfast.social.service;
 
 import cn.hutool.core.util.StrUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import io.github.jpfast.common.core.enums.AuthErrorCode;
+import io.github.jpfast.common.core.enums.FrameworkErrorCode;
 import io.github.jpfast.common.security.domain.dto.LoginUser;
 import io.github.jpfast.common.core.exception.BusinessException;
 import io.github.jpfast.common.security.util.LoginUtil;
@@ -51,12 +53,12 @@ public class SocialLoginService {
 
         String accessToken = loginProvider.getAccessToken(code);
         if (StrUtil.isBlank(accessToken)) {
-            throw new BusinessException(400, "获取 access_token 失败");
+            throw new BusinessException(FrameworkErrorCode.PARAM_ERROR.getCode(), "获取 access_token 失败");
         }
 
         SocialUser socialUser = loginProvider.getUserInfoByCode(code, accessToken);
         if (socialUser == null) {
-            throw new BusinessException(400, "获取用户信息失败");
+            throw new BusinessException(FrameworkErrorCode.PARAM_ERROR.getCode(), "获取用户信息失败");
         }
         socialUser.setProvider(socialState.getProvider().toLowerCase());
 
@@ -78,20 +80,20 @@ public class SocialLoginService {
     public void bind(SocialUser socialUser) {
         LoginUser user = LoginUtil.getLoginUser();
         if (user == null) {
-            throw new BusinessException(401, "请先登录");
+            throw new BusinessException(AuthErrorCode.NOT_LOGIN);
         }
 
         SocialBind existBind = findByProviderAndOpenId(socialUser.getProvider(), socialUser.getOpenId());
         if (existBind != null) {
             if (existBind.getUserId().equals(user.getId())) {
-                throw new BusinessException(400, "该社交账号已绑定到当前用户");
+                throw new BusinessException(FrameworkErrorCode.PARAM_ERROR.getCode(), "该社交账号已绑定到当前用户");
             }
-            throw new BusinessException(400, "该社交账号已被其他用户绑定");
+                throw new BusinessException(FrameworkErrorCode.PARAM_ERROR.getCode(), "该社交账号已被其他用户绑定");
         }
 
         SocialBind selfBind = findByUserIdAndProvider(user.getId(), socialUser.getProvider());
         if (selfBind != null) {
-            throw new BusinessException(400, "当前用户已绑定该平台的社交账号，请先解绑");
+                throw new BusinessException(FrameworkErrorCode.PARAM_ERROR.getCode(), "当前用户已绑定该平台的社交账号，请先解绑");
         }
 
         SocialBind bind = new SocialBind();
@@ -109,12 +111,12 @@ public class SocialLoginService {
     public void unbind(String provider) {
         LoginUser user = LoginUtil.getLoginUser();
         if (user == null) {
-            throw new BusinessException(401, "请先登录");
+            throw new BusinessException(AuthErrorCode.NOT_LOGIN);
         }
 
         SocialBind bind = findByUserIdAndProvider(user.getId(), provider.toLowerCase());
         if (bind == null) {
-            throw new BusinessException(400, "未绑定该平台的社交账号");
+            throw new BusinessException(FrameworkErrorCode.PARAM_ERROR.getCode(), "未绑定该平台的社交账号");
         }
 
         socialBindMapper.deleteById(bind.getId());
@@ -124,7 +126,7 @@ public class SocialLoginService {
     public List<SocialBind> listBinds() {
         LoginUser user = LoginUtil.getLoginUser();
         if (user == null) {
-            throw new BusinessException(401, "请先登录");
+            throw new BusinessException(AuthErrorCode.NOT_LOGIN);
         }
 
         LambdaQueryWrapper<SocialBind> wrapper = new LambdaQueryWrapper<>();
@@ -149,7 +151,7 @@ public class SocialLoginService {
     private SocialLoginProvider getProvider(String provider) {
         SocialLoginProvider loginProvider = providerMap.get(provider.toLowerCase());
         if (loginProvider == null) {
-            throw new BusinessException(400, "不支持的社交登录平台: " + provider + "，已注册: " + providerMap.keySet());
+            throw new BusinessException(FrameworkErrorCode.PARAM_ERROR.getCode(), "不支持的社交登录平台: " + provider + "，已注册: " + providerMap.keySet());
         }
         return loginProvider;
     }

@@ -1,6 +1,6 @@
 package io.github.jpfast.common.core.enums;
 
-public enum FrameworkErrorCode {
+public enum FrameworkErrorCode implements IErrorCode {
 
     SUCCESS(200, "请求成功"),
 

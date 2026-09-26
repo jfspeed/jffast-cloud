@@ -67,12 +67,14 @@ public class SysMenuController extends BaseController<SysMenuService,SysMenu> {
     }
 
     @GetMapping("/detail/{id}")
+    @SaCheckPermission(orRole = BaseConstant.ROLE_SUPER_ADMIN, value = "system:menu:view")
     @Operation(summary = "根据id获取信息")
     public R getById(@PathVariable("id") Long id) {
         return R.success(service.getById(id));
     }
 
     @GetMapping(value = "/roleMenuTree/{roleId}")
+    @SaCheckPermission(orRole = BaseConstant.ROLE_SUPER_ADMIN, value = "system:menu:view")
     @Operation(summary = "加载对应角色菜单列表树")
     public R roleMenuTree(@PathVariable("roleId") Long roleId) {
         Map<String,Object> map = new HashMap<>();

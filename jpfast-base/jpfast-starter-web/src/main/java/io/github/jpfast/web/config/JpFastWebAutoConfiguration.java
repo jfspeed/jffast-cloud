@@ -18,9 +18,9 @@ import io.github.jpfast.web.filter.XssFilter;
 @AutoConfiguration
 @ConditionalOnClass(DispatcherServlet.class)
 @EnableConfigurationProperties(WebProperties.class)
-@PropertySource("classpath:application-web-actuator.yml")
-@PropertySource("classpath:application-web-tracing.yml")
-@PropertySource("classpath:application-web-logging.yml")
+@PropertySource(value = "classpath:application-web-actuator.yml", factory = YamlPropertySourceFactory.class)
+@PropertySource(value = "classpath:application-web-tracing.yml", factory = YamlPropertySourceFactory.class)
+@PropertySource(value = "classpath:application-web-logging.yml", factory = YamlPropertySourceFactory.class)
 public class JpFastWebAutoConfiguration {
 
     @Bean
@@ -43,6 +43,7 @@ public class JpFastWebAutoConfiguration {
 
     @Bean
     @ConditionalOnMissingBean
+    @ConditionalOnProperty(prefix = "jpfast.swagger", name = "enabled", havingValue = "true", matchIfMissing = true)
     public Knife4jConfig knife4jConfig() {
         return new Knife4jConfig();
     }

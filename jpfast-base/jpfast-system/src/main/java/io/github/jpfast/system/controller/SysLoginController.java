@@ -17,6 +17,7 @@ import io.github.jpfast.common.web.util.IPUtil;
 import io.github.jpfast.common.core.exception.BusinessException;
 import io.github.jpfast.common.core.util.TreeUtil;
 import io.github.jpfast.redis.util.RedisUtil;
+import io.github.jpfast.system.constant.SystemErrorCode;
 import io.github.jpfast.system.domain.dto.RouterVo;
 import io.github.jpfast.system.entity.SysLog;
 import io.github.jpfast.system.entity.SysMenu;
@@ -65,7 +66,7 @@ public class SysLoginController {
     private SysMenuService sysMenuService;
 
     /**
-     * 登录安全策略扩展点（可选）：Pro 版安全策略 Starter 提供实现后生效，
+     * 登录安全策略扩展点（可选）：可插拔安全策略 Starter 提供实现后生效，
      * Base 单独运行时为空实现，行为与改造前一致。
      */
     private final ObjectProvider<LoginPolicyProvider> loginPolicyProvider;
@@ -241,63 +242,16 @@ public class SysLoginController {
     }
 
     @PostMapping("/phoneLogin")
-    @Operation(summary = "手机号码和短信验证码登录")
+    @Operation(summary = "手机号码和短信验证码登录（未启用）")
     public R phoneLogin(@RequestParam String phone, @RequestParam String code, HttpServletRequest request) {
-        try {
-            if (StrUtil.isBlank(phone) || StrUtil.isBlank(code)) {
-                return R.error("手机号和验证码不能为空");
-            }
-
-            // 登录安全策略前置校验（IP 白名单 / 登录频率限制）
-            LoginPolicyProvider policy = loginPolicyProvider.getIfAvailable();
-            if (policy != null) {
-                policy.checkLoginAllowed(phone, request);
-            }
-
-            SysUser user = sysUserService.getUser(null, null, phone);
-            if (user == null) {
-                return R.error("用户不存在");
-            }
-
-            String verCode = RedisUtil.get(BaseConstant.CACHE_VER_CODE + phone);
-            if (Objects.isNull(verCode) || !code.equals(verCode)) {
-                return R.error("验证码错误或已失效，请重新发送");
-            }
-            RedisUtil.del(BaseConstant.CACHE_VER_CODE + phone);
-
-            SysLog sysLog = new SysLog(IPUtil.getIpAddress(request), "手机号码登录", "phoneLogin");
-            sysLog.setId(IdUtils.snowflakeShort());
-            sysLog.setCreateBy(user.getId());
-            sysLog.setState("成功");
-            SysSafe safe = sysSafeService.list().get(0);
-            Map<String, Object> map = userLogin(user, sysLog, safe, phone);
-            return R.success(map);
-        } catch (BusinessException e) {
-            SysUser user = sysUserService.getUser(null, null, phone);
-            SysLog sysLog = new SysLog(IPUtil.getIpAddress(request), "手机号码登录", "phoneLogin");
-            sysLog.setId(IdUtils.snowflakeShort());
-            sysLog.setCreateBy(user != null ? user.getId() : null);
-            sysLog.setInfo(e.getMessage());
-            sysLog.setState("失败");
-            sysLogService.save(sysLog);
-            return R.error(e.getCode(), e.getMessage());
-        } catch (Exception e) {
-            SysUser user = sysUserService.getUser(null, null, phone);
-            SysLog sysLog = new SysLog(IPUtil.getIpAddress(request), "手机号码登录", "phoneLogin");
-            sysLog.setId(IdUtils.snowflakeShort());
-            sysLog.setCreateBy(user != null ? user.getId() : null);
-            sysLog.setInfo(BaseConstant.UNKNOWN_EXCEPTION);
-            sysLog.setState("失败");
-            sysLogService.save(sysLog);
-            log.error("", e);
-            return R.error(BaseConstant.UNKNOWN_EXCEPTION);
-        }
+        // 与 sendPhoneCode 一致：Base 未内置短信服务商，半残实现不可达成功路径，统一返回中性未启用
+        return R.error("短信登录未启用：请在配置中接入短信服务商");
     }
 
     @GetMapping(value = "/sendPhoneCode")
     @Operation(summary = "发送手机短信验证码")
     public R sendPhoneCode(String phone) {
-        return R.error("短信功能仅在 Pro 版本中可用");
+        return R.error("短信登录未启用：请在配置中接入短信服务商");
     }
 
     @SLog(title = "退出登录")
@@ -316,7 +270,7 @@ public class SysLoginController {
             int i = Integer.parseInt(RedisUtil.hget(BaseConstant.CACHE_ERROR_COUNT+userName,"errorNum").toString());
             if (i >= maxErrorCount && currentTime < loginTime){
                 Duration between = LocalDateTimeUtil.between(LocalDateTimeUtil.of(currentTime), LocalDateTimeUtil.of(loginTime));
-                throw new BusinessException(1004,"账号锁定中，还没到允许登录的时间，请"+between.toMinutes()+"分钟后再尝试");
+                throw new BusinessException(SystemErrorCode.ACCOUNT_LOCKED.getCode(),"账号锁定中，还没到允许登录的时间，请"+between.toMinutes()+"分钟后再尝试");
             }else{
                 flag = true;
             }
@@ -368,9 +322,9 @@ public class SysLoginController {
             }
             int i = Integer.parseInt(RedisUtil.hget(BaseConstant.CACHE_ERROR_COUNT+userName,"errorNum").toString());
             if (i==maxErrorCount){
-                throw new BusinessException(1004,"您的密码已错误"+maxErrorCount+"次，现已被锁定，"+str+"分钟后再尝试");
+                throw new BusinessException(SystemErrorCode.ACCOUNT_LOCKED.getCode(),"您的密码已错误"+maxErrorCount+"次，现已被锁定，"+str+"分钟后再尝试");
             }
-            throw new BusinessException(1000,"密码错误，总登录次数"+maxErrorCount+"次，剩余次数: " + (maxErrorCount-i));
+            throw new BusinessException(SystemErrorCode.PASSWORD_ERROR.getCode(),"密码错误，总登录次数"+maxErrorCount+"次，剩余次数: " + (maxErrorCount-i));
         }
         return user;
     }

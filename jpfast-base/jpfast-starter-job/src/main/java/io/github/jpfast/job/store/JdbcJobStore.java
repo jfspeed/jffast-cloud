@@ -20,8 +20,7 @@ import java.util.List;
  *
  * <p>设计要点：
  * <ul>
- *   <li><b>不依赖 `jpfast-system`</b>：这样任何服务引入本 Starter 就拥有"登记 + 调度自己的任务"的能力
- *       （缺陷 #50 的根因就是"调度能力被焊在 system 模块里"，导致 cloud 的 demo 服务无法承载自己的任务）；</li>
+ *   <li><b>不依赖 `jpfast-system`</b>：任何服务引入本 Starter 就拥有"登记 + 调度自己的任务"的能力；</li>
  *   <li><b>SQL 保持跨库可移植</b>：不写 `NOW()`/`SYSDATE` 之类函数，时间列交给 Java 传参或数据库默认值，
  *       以便 MySQL/PostgreSQL/Oracle/达梦/人大金仓 都能跑（项目支持多数据库）；</li>
  *   <li><b>降级分两类（2026-09-24 整改）</b>：
