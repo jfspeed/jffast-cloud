@@ -384,7 +384,7 @@ public PageRes<SysUser> handleBlock(..., BlockException ex) {
 
 URL 级阻塞（如 `/sys/user/page`）由 `io.github.jpfast.system.service.config.SentinelConfig` 统一处理，返回对应 HTTP 状态码（429 流控 / 503 熔断 / 403 授权）的 JSON。
 
-详见 [文档站 Sentinel 指南](https://jpfast.cc/pro/cloud/sentinel)。
+规则 JSON 样例见 `docker/nacos-config/sentinel/`，部署与 Dashboard 接入见 `AGENTS.md` 与 `docker/nacos-config/`。
 
 ---
 
@@ -416,7 +416,7 @@ java -javaagent:/path/to/skywalking-agent.jar \
 - Cloud 版推荐 SkyWalking（功能更强，含拓扑图、依赖分析、JVM 监控）
 - 两者不冲突，可并存；建议生产环境只用一个
 
-详见 [文档站 SkyWalking 指南](https://jpfast.cc/pro/cloud/skywalking)。
+部署细节见 `docker/skywalking/README.md`。
 
 ---
 
@@ -473,4 +473,4 @@ jpfast-cloud/
 **Pro 商业能力**（多租户 / 数据权限 / AI / 页面设计器 / OAuth2 授权服务器 / 企业社交登录 /
 短信 / 安全策略等，见上文对照表）为**闭源商业授权**，不在本开源仓内，需另行获取授权。
 
-详细架构设计请参阅 [docs/ARCHITECTURE.md](../docs/ARCHITECTURE.md)
+详细架构设计见工作区内部 `架构设计.md`（私有仓库）。
