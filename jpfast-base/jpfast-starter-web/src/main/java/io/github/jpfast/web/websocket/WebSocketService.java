@@ -7,13 +7,14 @@ import org.springframework.web.socket.WebSocketSession;
 import org.springframework.web.socket.handler.TextWebSocketHandler;
 
 import java.io.IOException;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * WebSocket 服务
- * 管理 WebSocket 连接和消息推送
+ * 管理 WebSocket 连接和消息推送，并回调业务扩展点 {@link WebSocketEventHandler}。
  */
 @Slf4j
 public class WebSocketService extends TextWebSocketHandler {
@@ -28,13 +29,24 @@ public class WebSocketService extends TextWebSocketHandler {
      */
     private static final Map<WebSocketSession, Long> SESSION_USER_MAP = new ConcurrentHashMap<>();
 
+    /** 业务扩展点（业务模块以 Spring Bean 注册，无则空列表） */
+    private final List<WebSocketEventHandler> handlers;
+
+    public WebSocketService(List<WebSocketEventHandler> handlers) {
+        this.handlers = handlers == null ? List.of() : handlers;
+    }
+
     @Override
     public void afterConnectionEstablished(WebSocketSession session) {
         Object userIdObj = session.getAttributes().get("userId");
-        if (userIdObj instanceof Long userId) {
+        Long userId = userIdObj instanceof Long u ? u : null;
+        if (userId != null) {
             USER_SESSIONS.computeIfAbsent(userId, k -> ConcurrentHashMap.newKeySet()).add(session);
             SESSION_USER_MAP.put(session, userId);
             log.debug("WebSocket 连接建立，userId: {}", userId);
+        }
+        for (WebSocketEventHandler handler : handlers) {
+            handler.onOpen(this, session, userId);
         }
     }
 
@@ -51,6 +63,9 @@ public class WebSocketService extends TextWebSocketHandler {
             }
             log.debug("WebSocket 连接关闭，userId: {}", userId);
         }
+        for (WebSocketEventHandler handler : handlers) {
+            handler.onClose(this, session, userId);
+        }
     }
 
     @Override
@@ -63,6 +78,11 @@ public class WebSocketService extends TextWebSocketHandler {
             } catch (IOException e) {
                 log.error("发送心跳响应失败", e);
             }
+            return;
+        }
+        Long userId = SESSION_USER_MAP.get(session);
+        for (WebSocketEventHandler handler : handlers) {
+            handler.onMessage(this, session, userId, payload);
         }
     }
 

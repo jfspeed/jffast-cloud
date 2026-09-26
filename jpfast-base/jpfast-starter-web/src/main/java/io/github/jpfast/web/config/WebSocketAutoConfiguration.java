@@ -1,7 +1,9 @@
 package io.github.jpfast.web.config;
 
 import io.github.jpfast.web.websocket.WebSocketHandshakeInterceptor;
+import io.github.jpfast.web.websocket.WebSocketEventHandler;
 import io.github.jpfast.web.websocket.WebSocketService;
+import java.util.List;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
@@ -25,9 +27,11 @@ import org.springframework.web.socket.server.standard.ServerEndpointExporter;
 public class WebSocketAutoConfiguration implements WebSocketConfigurer {
 
     private final WebSocketProperties properties;
+    private final List<WebSocketEventHandler> handlers;
 
-    public WebSocketAutoConfiguration(WebSocketProperties properties) {
+    public WebSocketAutoConfiguration(WebSocketProperties properties, List<WebSocketEventHandler> handlers) {
         this.properties = properties;
+        this.handlers = handlers;
     }
 
     @Bean
@@ -37,7 +41,7 @@ public class WebSocketAutoConfiguration implements WebSocketConfigurer {
 
     @Bean
     public WebSocketService webSocketService() {
-        return new WebSocketService();
+        return new WebSocketService(handlers);
     }
 
     @Bean
