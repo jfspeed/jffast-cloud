@@ -12,6 +12,9 @@ import org.aspectj.lang.annotation.Around;
 import org.aspectj.lang.annotation.Aspect;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.stereotype.Component;
+import org.springframework.web.context.request.RequestAttributes;
+import org.springframework.web.context.request.RequestContextHolder;
+import org.springframework.web.context.request.ServletRequestAttributes;
 
 import java.util.Map;
 
@@ -25,10 +28,18 @@ public class DataPermissionAspect {
             String sqlFragment = buildDataScopeSql(dataPermission);
             if (StrUtil.isNotBlank(sqlFragment)) {
                 DataScopeContext.set(sqlFragment);
+                publishRequestAttribute(sqlFragment);
             }
             return point.proceed();
         } finally {
             DataScopeContext.clear();
+        }
+    }
+
+    static void publishRequestAttribute(String sqlFragment) {
+        RequestAttributes requestAttributes = RequestContextHolder.getRequestAttributes();
+        if (requestAttributes instanceof ServletRequestAttributes servletRequestAttributes) {
+            servletRequestAttributes.getRequest().setAttribute(DataScopeContext.REQUEST_ATTRIBUTE, sqlFragment);
         }
     }
 

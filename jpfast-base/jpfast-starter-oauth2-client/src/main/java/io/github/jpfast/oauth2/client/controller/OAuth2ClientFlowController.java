@@ -25,6 +25,9 @@ import org.springframework.web.bind.annotation.*;
 @ConditionalOnProperty(name = "jpfast.oauth2.client.enabled", havingValue = "true")
 @RequestMapping("/oauth2/client")
 @Tag(name = "OAuth2客户端授权流程")
+// 匿名端点：授权码流程的 authorize / callback 回调无法携带登录态 —— 已在
+// {@code jpfast.security.auth-excludes} 放行，故不加 {@code @SaCheckPermission}
+// （白名单与理由见 jpfast-boot 的 EndpointPermissionAnnotationTest）。
 public class OAuth2ClientFlowController {
 
     private final OAuth2ClientService clientService;

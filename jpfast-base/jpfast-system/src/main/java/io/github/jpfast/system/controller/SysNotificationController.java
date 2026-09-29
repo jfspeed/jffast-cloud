@@ -124,6 +124,7 @@ public class SysNotificationController extends BaseController<SysNotificationSer
         return R.success(sysNotificationRecordService.getNotificationStats(id, userName, isRead, pageReq));
     }
 
+    // 登录态即可：本人通知列表（userId 取自登录态），故不设权限码
     @GetMapping("/userNotifications")
     @Operation(summary = "获取当前用户的通知列表")
     public R<List<UserNotificationVO>> userNotifications() {
@@ -131,6 +132,7 @@ public class SysNotificationController extends BaseController<SysNotificationSer
         return R.success(sysNotificationRecordService.getUserNotifications(userId));
     }
 
+    // 登录态即可：本人通知分页（userId 取自登录态），故不设权限码
     @GetMapping("/userNotificationPage")
     @Operation(summary = "分页查询当前用户的通知列表")
     public R<PageRes<UserNotificationVO>> userNotificationPage(
@@ -142,6 +144,7 @@ public class SysNotificationController extends BaseController<SysNotificationSer
         return R.success(sysNotificationRecordService.getUserNotificationPage(userId, title, isRead, type, pageReq));
     }
 
+    // 登录态即可：本人未读角标（userId 取自登录态），故不设权限码
     @GetMapping("/unreadCount")
     @Operation(summary = "获取当前用户未读通知数量")
     public R<Long> unreadCount() {
@@ -149,6 +152,7 @@ public class SysNotificationController extends BaseController<SysNotificationSer
         return R.success(sysNotificationRecordService.getUnreadCount(userId));
     }
 
+    // 登录态即可：本人通知标已读（service 内校验归属），故不设权限码
     @PutMapping("/markAsRead/{notificationId}")
     @Operation(summary = "标记通知为已读")
     public R<String> markAsRead(@PathVariable("notificationId") Long notificationId) {
@@ -157,6 +161,7 @@ public class SysNotificationController extends BaseController<SysNotificationSer
         return R.successMsg("操作成功");
     }
 
+    // 登录态即可：本人通知全部标已读（userId 取自登录态），故不设权限码
     @PutMapping("/markAllAsRead")
     @Operation(summary = "标记全部通知为已读")
     public R<String> markAllAsRead() {

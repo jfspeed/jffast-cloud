@@ -159,6 +159,55 @@ class SysUserServiceTest {
     }
 
     @Nested
+    @DisplayName("saveUser：维护遗留列 sys_user.role_id（与 sys_user_role 关系表同步）")
+    class SaveUser {
+
+        @Test
+        @DisplayName("新增非超管用户应把 roleList 拼接写入 role_id")
+        void shouldJoinRoleIdsWhenCreate() {
+            SysUser user = buildUser(null, "probe_ds_u1", 10L, "技术部");
+            user.setRoleList(java.util.Arrays.asList(buildRole(2L, 3), buildRole(7L, 4)));
+
+            service.saveUser(user);
+
+            assertEquals("2,7", user.getRoleId());
+        }
+
+        @Test
+        @DisplayName("roleList 为空列表应把 role_id 置空串（与关系表清空一致）")
+        void shouldSetEmptyRoleIdWhenNoRoles() {
+            SysUser user = buildUser(null, "probe_ds_u2", 10L, "技术部");
+            user.setRoleList(Collections.emptyList());
+
+            service.saveUser(user);
+
+            assertEquals("", user.getRoleId());
+        }
+
+        @Test
+        @DisplayName("roleList 为 null（请求未携带角色）不应改动 role_id")
+        void shouldKeepRoleIdWhenRoleListAbsent() {
+            SysUser user = buildUser(9L, "probe_ds_u3", 10L, "技术部");
+            user.setRoleId("5");
+
+            service.saveUser(user);
+
+            assertEquals("5", user.getRoleId());
+        }
+
+        @Test
+        @DisplayName("超管用户即使携带 roleList 也不改 role_id（与关系表跳过一致）")
+        void shouldNotTouchRoleIdForSuperAdmin() {
+            SysUser user = buildUser(1L, BaseConstant.SUPER_ADMIN, 10L, "技术部");
+            user.setRoleList(Collections.singletonList(buildRole(2L, 3)));
+
+            service.saveUser(user);
+
+            assertNull(user.getRoleId());
+        }
+    }
+
+    @Nested
     @DisplayName("setDataScope：数据权限范围设置")
     class SetDataScope {
 

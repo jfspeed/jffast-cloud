@@ -48,6 +48,9 @@ public class SysUserService extends BaseService<SysUserMapper, SysUser>{
 
     @Transactional(rollbackFor = Exception.class)
     public void saveUser(SysUser user){
+        if (user.getRoleList() != null && !BaseConstant.SUPER_ADMIN.equals(user.getUserName())) {
+            user.setRoleId(joinRoleIds(user.getRoleList()));
+        }
         if(user.getId()==null){
             this.save(user);
         } else {
@@ -83,6 +86,14 @@ public class SysUserService extends BaseService<SysUserMapper, SysUser>{
 
         }
     }
+
+    static String joinRoleIds(List<SysRole> roleList) {
+        return roleList.stream()
+                .filter(role -> role != null && role.getId() != null)
+                .map(role -> String.valueOf(role.getId()))
+                .collect(Collectors.joining(","));
+    }
+
     public SysUser getUser(Long id,String name,String phone){
         Map<String,Object> map = new HashMap<>();
         String msg = "用户不存在";

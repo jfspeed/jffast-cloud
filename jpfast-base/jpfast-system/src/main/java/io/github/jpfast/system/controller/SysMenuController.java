@@ -37,6 +37,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 @Tag(name = "菜单管理")
 public class SysMenuController extends BaseController<SysMenuService,SysMenu> {
 
+    // 登录态即可：返回当前用户自己的菜单树（前端装配路由用），故不设权限码
     @GetMapping("/routes")
     @Operation(summary = "获取当前用户菜单路由")
     public R<List<RouterVo>> routes() {

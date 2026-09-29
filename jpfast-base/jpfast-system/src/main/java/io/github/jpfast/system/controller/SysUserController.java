@@ -76,6 +76,7 @@ public class SysUserController extends BaseController<SysUserService,SysUser> {
         this.loginPolicyProvider = loginPolicyProvider;
     }
 
+    // 登录态即可：本人信息（userId 取自登录态），任何登录用户都可见，故不设权限码
     @GetMapping("/getLoginUser")
     @Operation(summary = "获取当前登录用户信息")
     public R getLoginUserInfo() {
@@ -179,6 +180,7 @@ public class SysUserController extends BaseController<SysUserService,SysUser> {
         return R.success();
     }
 
+    // 登录态即可：本人改密（方法内强制 loginId + @RateLimit），普通用户必须能自助改密，故不设权限码
     @SLog(title = "修改密码")
     @PostMapping("/updatePassword")
     @RateLimit(value = "default")
@@ -308,6 +310,7 @@ public class SysUserController extends BaseController<SysUserService,SysUser> {
         return user;
     }
 
+    // 登录态即可：通用附件上传（个人资料场景），登录态 + @RateLimit 兜底，故不设权限码
     @SLog(title = "上传文件")
     @PostMapping("/upload")
     @RateLimit(value = "default")
@@ -318,6 +321,7 @@ public class SysUserController extends BaseController<SysUserService,SysUser> {
         return R.success(imgUrl);
     }
 
+    // 登录态即可：本人头像上传，登录态 + @RateLimit 兜底，故不设权限码
     @SLog(title = "上传头像")
     @PostMapping("/uploadHead")
     @RateLimit(value = "default")
@@ -332,6 +336,7 @@ public class SysUserController extends BaseController<SysUserService,SysUser> {
         return R.success(imgUrl);
     }
 
+    // 登录态即可：本人资料（方法内仅取登录态用户），故不设权限码
     /**
      * 修改个人资料（仅当前登录用户本人）
      */
