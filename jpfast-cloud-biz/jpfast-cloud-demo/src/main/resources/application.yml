@@ -75,6 +75,15 @@ spring:
         pool:
           max-active: 50
           max-idle: 20
+  # Quartz：Cloud 各服务默认走 Spring Boot 的**内存调度器**（RAMJobStore），跨实例的一致性由
+  # jpfast 自己那层保证（sys_job 每 N 秒回读 + Redis 执行锁），这点已在缺陷 #47/#41 复核中确认。
+  # 这里按服务显式命名，是为**将来把 cloud 切到 JDBC 存储**（job-store-type=jdbc + isClustered=true）
+  # 提前兜底：instanceName 就是 Quartz 的行分区键（QRTZ_*.SCHED_NAME）—— 若各服务都用 Boot 默认的
+  # quartzScheduler，同库的多个服务会被并进**同一个集群、互相领取对方的 trigger**，而对方的
+  # job Bean 不在本服务 classpath 里，执行即失败（缺陷 #47 那类"无 Bean 失败"）。
+  quartz:
+    properties:
+      org.quartz.scheduler.instanceName: ${spring.application.name}
 
 # Sa-Token。**必须与网关及所有服务完全一致**：token-name 决定前端请求头名，
 # 同时决定 Sa-Token 在 Redis 里拼接 key 的前缀；不一致会导致网关查不到会话

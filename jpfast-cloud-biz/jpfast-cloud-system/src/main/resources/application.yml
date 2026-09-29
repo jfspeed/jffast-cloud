@@ -86,6 +86,15 @@ spring:
         pool:
           max-active: 50
           max-idle: 20
+  # Quartz：Cloud 各服务默认走 Spring Boot 的**内存调度器**（RAMJobStore），跨实例的一致性由
+  # jpfast 自己那层保证（sys_job 每 N 秒回读 + Redis 执行锁），这点已在缺陷 #47/#41 复核中确认。
+  # 这里按服务显式命名，是为**将来把 cloud 切到 JDBC 存储**（job-store-type=jdbc + isClustered=true）
+  # 提前兜底：instanceName 就是 Quartz 的行分区键（QRTZ_*.SCHED_NAME）—— 若各服务都用 Boot 默认的
+  # quartzScheduler，同库的多个服务会被并进**同一个集群、互相领取对方的 trigger**，而对方的
+  # job Bean 不在本服务 classpath 里，执行即失败（缺陷 #47 那类"无 Bean 失败"）。
+  quartz:
+    properties:
+      org.quartz.scheduler.instanceName: ${spring.application.name}
 
 # Sa-Token。**必须与网关及所有服务完全一致**：token-name 同时决定
 #   (1) 前端携带 token 的请求头名（网关 AuthGlobalFilter 按 header "token" 取）
@@ -147,6 +156,9 @@ jpfast:
   # 2026-09-22 前端 E2E 实测：不开启时通知中心页面整页取不到数据。
   # 因此交付默认开启；确实不需要通知的部署可用环境变量显式关掉。
   system:
+    # 初始密码（DataInitializer 初始化 admin / 重置密码写入值 / 新密码禁用比对基准）。
+    # 生产环境务必用 JPFAST_INIT_PASSWORD 覆盖；不覆盖则沿用下方开箱即用的示例密码。
+    init-password: ${JPFAST_INIT_PASSWORD:A@123456}
     notification:
       enabled: ${JPFAST_NOTIFICATION_ENABLED:true}
   cloud:

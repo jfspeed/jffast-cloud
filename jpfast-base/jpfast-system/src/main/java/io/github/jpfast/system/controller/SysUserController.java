@@ -16,6 +16,7 @@ import io.github.jpfast.system.domain.dto.SysUserSaveRequest;
 import io.github.jpfast.system.entity.SysDept;
 import io.github.jpfast.system.entity.SysRole;
 import io.github.jpfast.common.core.base.BaseConstant;
+import io.github.jpfast.common.core.config.JpFastSystemProperties;
 import io.github.jpfast.redis.util.RedisUtil;
 import io.github.jpfast.common.data.base.BaseController;
 import io.github.jpfast.common.security.util.LoginUtil;
@@ -61,6 +62,9 @@ public class SysUserController extends BaseController<SysUserService,SysUser> {
     private FileStorageService fileStorageService;
     @Resource
     private SysLogService sysLogService;
+    /** 初始密码（jpfast.system.init-password）：重置密码写入值 + 新密码禁用值的比对基准 */
+    @Resource
+    private JpFastSystemProperties jpFastSystemProperties;
 
     /**
      * 密码策略扩展点（可选）：可插拔安全策略 Starter 提供实现后生效，
@@ -190,7 +194,7 @@ public class SysUserController extends BaseController<SysUserService,SysUser> {
         if (StrUtil.isEmpty(oldPassword) || StrUtil.isEmpty(newPassword)){
             return R.error("数据解密失败");
         }
-        if (BaseConstant.initPassword.equals(newPassword)){
+        if (jpFastSystemProperties.getInitPassword().equals(newPassword)){
             return R.error("新密码不可与初始密码相同");
         }
         if (!validatePasswordStrength(newPassword)) {
@@ -230,7 +234,7 @@ public class SysUserController extends BaseController<SysUserService,SysUser> {
         if (user == null){
             return R.error("用户不存在");
         }
-        String password = EncryptionUtil.getEncryptPassword(BaseConstant.initPassword);
+        String password = EncryptionUtil.getEncryptPassword(jpFastSystemProperties.getInitPassword());
         UpdateWrapper<SysUser> updateWrapper = new UpdateWrapper<>();
         updateWrapper.set("password", password);
         updateWrapper.set("update_pwd_time", LocalDateTime.now());

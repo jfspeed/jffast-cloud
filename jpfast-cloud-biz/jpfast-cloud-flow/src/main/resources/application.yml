@@ -85,6 +85,9 @@ jpfast:
   # **空实现**（启动日志 "注册为空实现"），净效果是"待办/办结通知一条都不产生，且不报错"，
   # 极难排查。flow 与 system 同库共用 sys_notification* 表，所以这里打开即可。
   system:
+    # 初始密码（DataInitializer 初始化 admin / 重置密码写入值 / 新密码禁用比对基准）。
+    # 生产环境务必用 JPFAST_INIT_PASSWORD 覆盖；不覆盖则沿用下方开箱即用的示例密码。
+    init-password: ${JPFAST_INIT_PASSWORD:A@123456}
     notification:
       enabled: ${JPFAST_NOTIFICATION_ENABLED:true}
   flow:
