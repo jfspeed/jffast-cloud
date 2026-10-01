@@ -3,8 +3,9 @@ package cn.jfspeed.flowable.constant;
 /**
  * 工作流常量。
  * <p>
- * 审批人类型（assigneeType）用于 BPMN 扩展属性 {@code flowable:assigneeType}，
- * 由 {@code AssigneeTaskListener} 在任务创建时解析为实际审批人。
+ * 审批人类型（assigneeType）：流程设计器以任务级 BPMN 扩展属性 {@code flowable:assigneeType}
+ * 配置在 UserTask 上，业务层也可以同名流程变量传入；
+ * {@code AssigneeTaskListener} 在任务创建时优先读任务级属性，其次读流程变量。
  *
  * @author jffast
  */
@@ -14,12 +15,12 @@ public final class FlowConstant {
     }
 
     /**
-     * BPMN 扩展属性键：审批人类型
+     * 审批人类型键（任务级 BPMN 扩展属性 {@code flowable:assigneeType} / 同名流程变量）
      */
     public static final String EXT_ATTR_ASSIGNEE_TYPE = "assigneeType";
 
     /**
-     * BPMN 扩展属性键：审批人值（用户ID/角色key/部门ID，多个用逗号分隔）
+     * 审批人取值键（任务级 BPMN 扩展属性 / 同名流程变量；用户ID/角色key/部门ID，多个用逗号分隔）
      */
     public static final String EXT_ATTR_ASSIGNEE_VALUE = "assigneeValue";
 

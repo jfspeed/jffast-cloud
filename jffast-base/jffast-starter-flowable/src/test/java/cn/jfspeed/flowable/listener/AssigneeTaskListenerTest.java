@@ -2,6 +2,11 @@ package cn.jfspeed.flowable.listener;
 
 import cn.jfspeed.flowable.constant.FlowConstant;
 import cn.jfspeed.flowable.resolver.AssigneeResolver;
+import org.flowable.bpmn.model.BpmnModel;
+import org.flowable.bpmn.model.ExtensionAttribute;
+import org.flowable.bpmn.model.Process;
+import org.flowable.bpmn.model.UserTask;
+import org.flowable.engine.RepositoryService;
 import org.flowable.engine.RuntimeService;
 import org.flowable.engine.TaskService;
 import org.flowable.task.service.delegate.DelegateTask;
@@ -38,6 +43,8 @@ class AssigneeTaskListenerTest {
     @Mock
     private TaskService taskService;
     @Mock
+    private RepositoryService repositoryService;
+    @Mock
     private DelegateTask delegateTask;
     @Mock
     private AssigneeResolver assigneeResolver;
@@ -47,8 +54,8 @@ class AssigneeTaskListenerTest {
 
     @BeforeEach
     void setUp() {
-        listener = new AssigneeTaskListener(runtimeService, taskService, assigneeResolver);
-        listenerWithoutResolver = new AssigneeTaskListener(runtimeService, taskService, null);
+        listener = new AssigneeTaskListener(runtimeService, taskService, repositoryService, assigneeResolver);
+        listenerWithoutResolver = new AssigneeTaskListener(runtimeService, taskService, repositoryService, null);
         when(delegateTask.getExecutionId()).thenReturn("exec-1");
         when(delegateTask.getId()).thenReturn("task-1");
     }
@@ -247,6 +254,97 @@ class AssigneeTaskListenerTest {
 
             verify(taskService, never()).setAssignee(anyString(), anyString());
             verify(taskService, never()).addCandidateUser(anyString(), anyString());
+        }
+    }
+
+    @Nested
+    @DisplayName("任务级 BPMN 扩展属性：优先于流程变量（设计器产出）")
+    class TaskAttributePriority {
+
+        @Test
+        @DisplayName("任务级属性存在时应逐任务生效，不理会流程变量")
+        void shouldPreferTaskAttributes() {
+            when(delegateTask.getProcessDefinitionId()).thenReturn("def-1");
+            when(delegateTask.getTaskDefinitionKey()).thenReturn("task_1");
+            when(repositoryService.getBpmnModel("def-1"))
+                    .thenReturn(modelWithTaskAttributes(FlowConstant.ASSIGNEE_TYPE_ROLE, "manager"));
+            when(runtimeService.getVariable(anyString(), anyString())).thenReturn(FlowConstant.ASSIGNEE_TYPE_USER);
+            when(assigneeResolver.resolveUserIds(FlowConstant.ASSIGNEE_TYPE_ROLE, "manager"))
+                    .thenReturn(List.of("u-role-1", "u-role-2"));
+
+            listener.notify(delegateTask);
+
+            verify(assigneeResolver).resolveUserIds(FlowConstant.ASSIGNEE_TYPE_ROLE, "manager");
+            verify(taskService).addCandidateUser("task-1", "u-role-1");
+            verify(taskService).addCandidateUser("task-1", "u-role-2");
+            verify(taskService, never()).setAssignee(anyString(), anyString());
+        }
+
+        @Test
+        @DisplayName("任务未配置扩展属性时应回退流程变量（兼容既有接入）")
+        void shouldFallBackToVariables() {
+            when(delegateTask.getProcessDefinitionId()).thenReturn("def-1");
+            when(delegateTask.getTaskDefinitionKey()).thenReturn("task_1");
+            when(repositoryService.getBpmnModel("def-1")).thenReturn(modelWithTaskAttributes(null, null));
+            when(runtimeService.getVariable("exec-1", FlowConstant.EXT_ATTR_ASSIGNEE_TYPE))
+                    .thenReturn(FlowConstant.ASSIGNEE_TYPE_USER);
+            when(runtimeService.getVariable("exec-1", FlowConstant.EXT_ATTR_ASSIGNEE_VALUE))
+                    .thenReturn("u-100");
+
+            listener.notify(delegateTask);
+
+            verify(taskService).setAssignee("task-1", "u-100");
+        }
+
+        @Test
+        @DisplayName("模型读取异常时应回退流程变量（不阻塞任务创建）")
+        void shouldFallBackWhenModelUnavailable() {
+            when(delegateTask.getProcessDefinitionId()).thenReturn("def-1");
+            when(delegateTask.getTaskDefinitionKey()).thenReturn("task_1");
+            when(repositoryService.getBpmnModel("def-1")).thenThrow(new RuntimeException("boom"));
+            when(runtimeService.getVariable("exec-1", FlowConstant.EXT_ATTR_ASSIGNEE_TYPE))
+                    .thenReturn(FlowConstant.ASSIGNEE_TYPE_INITIATOR);
+            when(runtimeService.getVariable("exec-1", FlowConstant.VAR_INITIATOR_USER_ID))
+                    .thenReturn("u-init");
+
+            listener.notify(delegateTask);
+
+            verify(taskService).setAssignee("task-1", "u-init");
+        }
+
+        @Test
+        @DisplayName("无定义上下文时直接走流程变量（不触碰 RepositoryService）")
+        void shouldSkipAttributeLookupWithoutDefinition() {
+            when(runtimeService.getVariable("exec-1", FlowConstant.EXT_ATTR_ASSIGNEE_TYPE))
+                    .thenReturn(FlowConstant.ASSIGNEE_TYPE_USER);
+            when(runtimeService.getVariable("exec-1", FlowConstant.EXT_ATTR_ASSIGNEE_VALUE))
+                    .thenReturn("u-100");
+
+            listener.notify(delegateTask);
+
+            verifyNoInteractions(repositoryService);
+            verify(taskService).setAssignee("task-1", "u-100");
+        }
+
+        private BpmnModel modelWithTaskAttributes(String type, String value) {
+            UserTask userTask = new UserTask();
+            userTask.setId("task_1");
+            if (type != null) {
+                ExtensionAttribute typeAttr = new ExtensionAttribute(FlowConstant.EXT_ATTR_ASSIGNEE_TYPE);
+                typeAttr.setValue(type);
+                userTask.addAttribute(typeAttr);
+            }
+            if (value != null) {
+                ExtensionAttribute valueAttr = new ExtensionAttribute(FlowConstant.EXT_ATTR_ASSIGNEE_VALUE);
+                valueAttr.setValue(value);
+                userTask.addAttribute(valueAttr);
+            }
+            Process process = new Process();
+            process.setId("process_1");
+            process.addFlowElement(userTask);
+            BpmnModel model = new BpmnModel();
+            model.addProcess(process);
+            return model;
         }
     }
 }

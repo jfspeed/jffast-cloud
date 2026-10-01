@@ -33,7 +33,8 @@ public class FlowableAutoConfiguration {
 
     /**
      * 审批人解析监听器：BPMN UserTask 通过 delegateExpression="${assigneeTaskListener}" 引用，
-     * 任务创建时根据流程变量 assigneeType/assigneeValue 解析实际审批人。
+     * 任务创建时优先按任务级 BPMN 扩展属性 flowable:assigneeType/assigneeValue（设计器画布产出）
+     * 解析实际审批人，其次回退流程变量 assigneeType/assigneeValue（业务层发起时写入）。
      * <p>
      * AssigneeResolver 可选：业务模块（jffast-flow）提供实现后支持 role/dept 解析，
      * 未提供则只支持 user/initiator。
@@ -42,8 +43,9 @@ public class FlowableAutoConfiguration {
     @ConditionalOnMissingBean
     public AssigneeTaskListener assigneeTaskListener(RuntimeService runtimeService,
                                                       TaskService taskService,
+                                                      RepositoryService repositoryService,
                                                       ObjectProvider<AssigneeResolver> resolverProvider) {
-        return new AssigneeTaskListener(runtimeService, taskService, resolverProvider.getIfAvailable());
+        return new AssigneeTaskListener(runtimeService, taskService, repositoryService, resolverProvider.getIfAvailable());
     }
 
     /**
