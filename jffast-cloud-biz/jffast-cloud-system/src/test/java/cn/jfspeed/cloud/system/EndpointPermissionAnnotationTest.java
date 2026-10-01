@@ -60,8 +60,6 @@ class EndpointPermissionAnnotationTest {
                 "#36：同 DemoController —— 权限与角色列表恒为空，鉴权职责在网关侧");
         WHITELIST.put("ConfigRefreshController#refresh",
                 "运维配置刷新端点，本服务无权限体系，靠网关白名单限制（类注释已写明）");
-        WHITELIST.put("ConfigRefreshTestController#getDemoValue",
-                "配置刷新演示端点（只读），同上靠网关白名单限制");
         // ---- Base 同步区（与 jffast-boot 的 EndpointPermissionAnnotationTest 逐条一致） ----
         WHITELIST.put("SysLoginController#*",
                 "验证码/登录/手机号登录/登出：登录前匿名可达，走 Sa-Token 登录校验而非权限校验");
