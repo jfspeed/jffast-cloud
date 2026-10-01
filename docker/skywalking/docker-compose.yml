@@ -13,7 +13,7 @@ version: '3.8'
 services:
   elasticsearch:
     image: elasticsearch:8.11.1
-    container_name: jpfast-skywalking-es
+    container_name: jffast-skywalking-es
     environment:
       - discovery.type=single-node
       - xpack.security.enabled=false
@@ -33,7 +33,7 @@ services:
 
   oap:
     image: apache/skywalking-oap-server:9.4.0
-    container_name: jpfast-skywalking-oap
+    container_name: jffast-skywalking-oap
     depends_on:
       elasticsearch:
         condition: service_healthy
@@ -56,7 +56,7 @@ services:
 
   ui:
     image: apache/skywalking-ui:9.4.0
-    container_name: jpfast-skywalking-ui
+    container_name: jffast-skywalking-ui
     depends_on:
       oap:
         condition: service_healthy

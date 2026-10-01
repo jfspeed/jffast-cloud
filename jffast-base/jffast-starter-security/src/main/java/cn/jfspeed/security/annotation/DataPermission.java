@@ -1,0 +1,41 @@
+package cn.jfspeed.security.annotation;
+
+import java.lang.annotation.*;
+
+/**
+ * 数据权限注解 - 自动注入数据范围过滤条件
+ * <p>
+ * 标注在Service方法上，AOP切面会自动将当前用户的数据权限转换为SQL过滤条件，
+ * 注入到方法的Map参数中。适用于任何继承了BaseService的业务Service。
+ * <p>
+ * 使用方式：
+ * <pre>
+ * // 按部门过滤
+ * {@code @DataPermission(deptField = "d.id")}
+ * public PageRes<Order> page(Map<String, Object> params, PageReq pageReq) { ... }
+ *
+ * // 按部门和用户过滤
+ * {@code @DataPermission(deptField = "d.id", userField = "u.id")}
+ * public PageRes<User> page(Map<String, Object> params) { ... }
+ * </pre>
+ */
+@Target(ElementType.METHOD)
+@Retention(RetentionPolicy.RUNTIME)
+@Documented
+public @interface DataPermission {
+
+    /**
+     * 部门ID字段（SQL中的列别名，如 "d.id" 表示 dept表的id列）
+     */
+    String deptField() default "";
+
+    /**
+     * 用户ID字段（SQL中的列别名，如 "u.id" 表示 user表的id列）
+     */
+    String userField() default "";
+
+    /**
+     * 是否使用ID进行过滤，默认true
+     */
+    boolean useId() default true;
+}

@@ -4,39 +4,39 @@
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
     <modelVersion>4.0.0</modelVersion>
 
-    <groupId>io.github.jpfast</groupId>
-    <artifactId>jpfast-cloud</artifactId>
+    <groupId>cn.jfspeed</groupId>
+    <artifactId>jffast-cloud</artifactId>
     <version>1.0.0-SNAPSHOT</version>
     <packaging>pom</packaging>
-    <name>jpfast-cloud</name>
-    <description>jpfast Cloud - Microservices architecture based on Spring Cloud</description>
+    <name>jffast-cloud</name>
+    <description>jffast Cloud - Microservices architecture based on Spring Cloud</description>
 
     <modules>
         <!-- 内联的 base 模块（同步区，只读） -->
-        <module>jpfast-base/jpfast-bom</module>
-        <module>jpfast-base/jpfast-common</module>
-        <module>jpfast-base/jpfast-system</module>
-        <module>jpfast-base/jpfast-starter-mybatis</module>
-        <module>jpfast-base/jpfast-starter-web</module>
-        <module>jpfast-base/jpfast-starter-security</module>
-        <module>jpfast-base/jpfast-starter-redis</module>
-        <module>jpfast-base/jpfast-starter-log</module>
-        <module>jpfast-base/jpfast-starter-file</module>
-        <module>jpfast-base/jpfast-starter-excel</module>
-        <module>jpfast-base/jpfast-starter-social</module>
-        <!-- OAuth2 客户端（本服务去调第三方）。同步区 jpfast-system 的 pom 依赖它，
+        <module>jffast-base/jffast-bom</module>
+        <module>jffast-base/jffast-common</module>
+        <module>jffast-base/jffast-system</module>
+        <module>jffast-base/jffast-starter-mybatis</module>
+        <module>jffast-base/jffast-starter-web</module>
+        <module>jffast-base/jffast-starter-security</module>
+        <module>jffast-base/jffast-starter-redis</module>
+        <module>jffast-base/jffast-starter-log</module>
+        <module>jffast-base/jffast-starter-file</module>
+        <module>jffast-base/jffast-starter-excel</module>
+        <module>jffast-base/jffast-starter-social</module>
+        <!-- OAuth2 客户端（本服务去调第三方）。同步区 jffast-system 的 pom 依赖它，
              必须参与 reactor 构建：漏聚合时干净环境会去仓库找
-             io.github.jpfast:jpfast-starter-oauth2-client 而直接构建失败。 -->
-        <module>jpfast-base/jpfast-starter-oauth2-client</module>
-        <module>jpfast-base/jpfast-starter-job</module>
-        <!-- 工作流：Flowable 引擎 Starter + 工作流业务模块（由 jpfast-cloud-flow 服务承载） -->
-        <module>jpfast-base/jpfast-starter-flowable</module>
-        <module>jpfast-base/jpfast-flow</module>
+             cn.jfspeed:jffast-starter-oauth2-client 而直接构建失败。 -->
+        <module>jffast-base/jffast-starter-oauth2-client</module>
+        <module>jffast-base/jffast-starter-job</module>
+        <!-- 工作流：Flowable 引擎 Starter + 工作流业务模块（由 jffast-cloud-flow 服务承载） -->
+        <module>jffast-base/jffast-starter-flowable</module>
+        <module>jffast-base/jffast-flow</module>
         <!-- cloud 自己的模块 -->
-        <module>jpfast-cloud-common</module>
-        <module>jpfast-cloud-feign</module>
-        <module>jpfast-cloud-gateway</module>
-        <module>jpfast-cloud-biz</module>
+        <module>jffast-cloud-common</module>
+        <module>jffast-cloud-feign</module>
+        <module>jffast-cloud-gateway</module>
+        <module>jffast-cloud-biz</module>
     </modules>
 
     <properties>
@@ -93,21 +93,21 @@
                 <scope>import</scope>
             </dependency>
             <dependency>
-                <groupId>io.github.jpfast</groupId>
-                <artifactId>jpfast-bom</artifactId>
+                <groupId>cn.jfspeed</groupId>
+                <artifactId>jffast-bom</artifactId>
                 <version>${project.version}</version>
                 <type>pom</type>
                 <scope>import</scope>
             </dependency>
 
             <dependency>
-                <groupId>io.github.jpfast</groupId>
-                <artifactId>jpfast-cloud-common</artifactId>
+                <groupId>cn.jfspeed</groupId>
+                <artifactId>jffast-cloud-common</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <dependency>
-                <groupId>io.github.jpfast</groupId>
-                <artifactId>jpfast-cloud-feign</artifactId>
+                <groupId>cn.jfspeed</groupId>
+                <artifactId>jffast-cloud-feign</artifactId>
                 <version>${project.version}</version>
             </dependency>
         </dependencies>
@@ -262,11 +262,11 @@
             <distributionManagement>
                 <repository>
                     <id>github</id>
-                    <url>https://maven.pkg.github.com/jpfast/jpfast</url>
+                    <url>https://maven.pkg.github.com/jfspeed/jffast</url>
                 </repository>
                 <snapshotRepository>
                     <id>github</id>
-                    <url>https://maven.pkg.github.com/jpfast/jpfast</url>
+                    <url>https://maven.pkg.github.com/jfspeed/jffast</url>
                 </snapshotRepository>
             </distributionManagement>
         </profile>

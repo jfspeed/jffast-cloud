@@ -1,6 +1,6 @@
 # SkyWalking 全链路追踪部署指南
 
-> jpfast Cloud 微服务版可观测性方案：分布式链路追踪 + 拓扑图 + JVM 监控 + 慢接口分析
+> jffast Cloud 微服务版可观测性方案：分布式链路追踪 + 拓扑图 + JVM 监控 + 慢接口分析
 
 ## 📐 架构
 
@@ -61,14 +61,14 @@ powershell docker/skywalking/download-agent.ps1
 
 # 启动 gateway
 $env:JAVA_TOOL_OPTIONS="-javaagent:d:/path/to/docker/skywalking/agent/skywalking-agent.jar"
-$env:SW_AGENT_NAME="jpfast-gateway"
+$env:SW_AGENT_NAME="jffast-gateway"
 $env:SW_AGENT_COLLECTOR_BACKEND_SERVICES="localhost:11800"
-cd jpfast-cloud-gateway
+cd jffast-cloud-gateway
 mvn spring-boot:run
 
 # 启动 system-service
-$env:SW_AGENT_NAME="jpfast-system-service"
-cd ../jpfast-cloud-biz/jpfast-cloud-system
+$env:SW_AGENT_NAME="jffast-system-service"
+cd ../jffast-cloud-biz/jffast-cloud-system
 mvn spring-boot:run
 ```
 
@@ -88,7 +88,7 @@ Agent 通过环境变量配置（docker-compose.skywalking.yml 已注入）：
 ## 📊 验证
 
 1. **UI 访问**：http://localhost:8088/skywalking
-2. **General Service** 页面应看到 `jpfast-gateway` + `jpfast-system-service`
+2. **General Service** 页面应看到 `jffast-gateway` + `jffast-system-service`
 3. **Trace** 页面查询请求链路，可见 Gateway → System 的完整 span
 4. **Topology** 页面自动生成服务依赖拓扑图
 
@@ -96,7 +96,7 @@ Agent 通过环境变量配置（docker-compose.skywalking.yml 已注入）：
 
 | 维度 | Base/Pro（单体） | Cloud（微服务） |
 |------|----------------|----------------|
-| 默认链路追踪 | Zipkin（`jpfast.web.trace-id.enabled=true`） | SkyWalking |
+| 默认链路追踪 | Zipkin（`jffast.web.trace-id.enabled=true`） | SkyWalking |
 | TraceId 注入 | `TraceIdFilter` 写 MDC + 响应头 `X-Trace-Id` | Agent 自动注入 |
 | 拓扑图 | 无 | 有（自动服务依赖图） |
 | JVM 监控 | 无 | 有（CPU/内存/GC） |

@@ -1,6 +1,6 @@
 <div align="center">
 
-# 🌪️ 疾风 (jpfast) Cloud
+# 🌪️ 疾风 (jffast) Cloud
 
 > 极速开发，如风而至 —— Spring Cloud 微服务版，零业务代码修改切换部署模式
 
@@ -24,11 +24,11 @@
 
 | 特性 | 说明 |
 |------|------|
-| 🔄 **零代码切换** | 业务模块（jpfast-system）以 Maven 依赖形式被 cloud-system 复用，单体改一行 Cloud 受益 |
+| 🔄 **零代码切换** | 业务模块（jffast-system）以 Maven 依赖形式被 cloud-system 复用，单体改一行 Cloud 受益 |
 | ⚡ **虚拟线程** | 所有服务启用 `spring.threads.virtual.enabled=true`，JDK 21 原生协程 |
 | 🛡️ **WebMVC Gateway** | 用 `spring-cloud-starter-gateway-server-webmvc` 而非 WebFlux，全同步编程模型，调试简单 |
 | 🔐 **Sa-Token 鉴权** | 网关统一鉴权，通过 `X-User-Id` Header 传 UserContext，下游 `UserContextFilter` 解析到 ThreadLocal |
-| 📡 **Nacos 配置中心** | 共享配置 `jpfast-common.yml` + 各服务独立配置，热更新 |
+| 📡 **Nacos 配置中心** | 共享配置 `jffast-common.yml` + 各服务独立配置，热更新 |
 | 🚦 **Sentinel 限流熔断** | 网关 + 服务双层限流，规则存 Nacos 动态推送 |
 | 🔍 **SkyWalking 全链路** | agent 注入式，OAP + UI + ES 一键 docker-compose 部署 |
 | 📦 **Docker 一键启动** | `docker compose up -d` 含 Nacos + MySQL + Redis + Gateway + System |
@@ -37,8 +37,8 @@
 
 | 维度 | Base（单体） | Pro（单体增强） | Cloud（微服务） |
 |------|:----------:|:--------------:|:--------------:|
-| 启动入口 | `jpfast-boot` | `jpfast-pro-boot` | `jpfast-cloud-gateway` + `jpfast-cloud-system` |
-| 业务代码 | `jpfast-system` | `jpfast-system` + Pro 增强 | 复用 Base `jpfast-system`（零重复） |
+| 启动入口 | `jffast-boot` | `jffast-pro-boot` | `jffast-cloud-gateway` + `jffast-cloud-system` |
+| 业务代码 | `jffast-system` | `jffast-system` + Pro 增强 | 复用 Base `jffast-system`（零重复） |
 | 配置中心 | application.yml | application.yml | Nacos |
 | 服务发现 | - | - | Nacos Discovery |
 | 网关 | - | - | Spring Cloud Gateway WebMVC |
@@ -54,20 +54,20 @@
 
 | ✅ 开源版包含 | ❌ 不包含（Pro 商业能力） |
 |---|---|
-| Spring Cloud Gateway 网关（Sa-Token 鉴权 + 路由转发） | 多租户隔离 `jpfast-starter-tenant` |
-| Nacos 配置中心 + 服务发现 | 数据权限增强 `jpfast-starter-data-scope` |
-| Sentinel 限流熔断（网关 + 服务双层） | AI 大模型 / AI 视觉 `jpfast-starter-ai` / `-ai-vision` |
-| SkyWalking 全链路追踪 | 页面设计器 `jpfast-starter-page-design` |
-| 服务间 HmacSHA256 内部验签（`X-User-Sign`） | OAuth2 授权服务器 `jpfast-starter-oauth2-server` |
-| Base 全部业务能力（用户 / 角色 / 菜单 / 部门 / 字典 / 日志 / 通知 / 工作流…） | 企业社交登录（企微 / 钉钉）`jpfast-starter-social-pro` |
-| 示例微服务模板 `jpfast-cloud-demo` | 短信（阿里云 / 腾讯云）`jpfast-starter-sms` |
-| Docker 一键编排 | 安全策略（密码策略 / IP 白名单 / 登录限制）`jpfast-starter-security-policy` |
+| Spring Cloud Gateway 网关（Sa-Token 鉴权 + 路由转发） | 多租户隔离 `jffast-starter-tenant` |
+| Nacos 配置中心 + 服务发现 | 数据权限增强 `jffast-starter-data-scope` |
+| Sentinel 限流熔断（网关 + 服务双层） | AI 大模型 / AI 视觉 `jffast-starter-ai` / `-ai-vision` |
+| SkyWalking 全链路追踪 | 页面设计器 `jffast-starter-page-design` |
+| 服务间 HmacSHA256 内部验签（`X-User-Sign`） | OAuth2 授权服务器 `jffast-starter-oauth2-server` |
+| Base 全部业务能力（用户 / 角色 / 菜单 / 部门 / 字典 / 日志 / 通知 / 工作流…） | 企业社交登录（企微 / 钉钉）`jffast-starter-social-pro` |
+| 示例微服务模板 `jffast-cloud-demo` | 短信（阿里云 / 腾讯云）`jffast-starter-sms` |
+| Docker 一键编排 | 安全策略（密码策略 / IP 白名单 / 登录限制）`jffast-starter-security-policy` |
 |  | Pro 前端页面（短信服务 / 安全策略 / 多租户配置等） |
 
 **购买 Pro 商业授权后**，即可把上述商业能力移植到本仓库（或你的派生仓库）：
 
 1. 向作者获取授权与 Pro 源码；
-2. 运行交付脚本 `sync-pro-to-cloud.ps1`——它会把商业模块拷到 `jpfast-pro-starters/`、改写 pom parent、
+2. 运行交付脚本 `sync-pro-to-cloud.ps1`——它会把商业模块拷到 `jffast-pro-starters/`、改写 pom parent、
    登记到顶层 pom，并**生成一份交付 runbook**（含每个模块该装到哪个服务、单体 yml 配置原文、
    网关路由与白名单片段、建表顺序、交付后验证清单）；
 3. 按 runbook 完成 4 层人工步骤：**服务依赖接线 → 配置拆到各服务 / Nacos → 网关路由与白名单 → 执行建表 SQL**；
@@ -91,7 +91,7 @@
                               └──────────┬──────────┘
                                          │
        客户端 ──── HTTP ────► ┌──────────▼──────────┐
-                              │  jpfast-cloud-      │
+                              │  jffast-cloud-      │
                               │  gateway (8080)     │   Sa-Token 鉴权
                               │  WebMVC + 虚拟线程   │   StripPrefix 路由
                               └──────────┬──────────┘
@@ -123,11 +123,11 @@
 
 | 服务 | 模块 | 端口 | 说明 |
 |------|------|:----:|------|
-| **Gateway** | `jpfast-cloud-gateway` | 8080 | API 网关，Sa-Token 鉴权 + 路由转发 |
-| **System Service** | `jpfast-cloud-biz/jpfast-cloud-system` | 7201 | 系统管理微服务（复用 Base jpfast-system） |
-| **Demo Service** | `jpfast-cloud-biz/jpfast-cloud-demo` | 7202 | 示例微服务模板 |
-| **Cloud Common** | `jpfast-cloud-common` | - | 公共模块（UserContext + UserContextFilter） |
-| **Cloud Feign** | `jpfast-cloud-feign` | - | Feign 客户端 + 请求头透传 |
+| **Gateway** | `jffast-cloud-gateway` | 8080 | API 网关，Sa-Token 鉴权 + 路由转发 |
+| **System Service** | `jffast-cloud-biz/jffast-cloud-system` | 7201 | 系统管理微服务（复用 Base jffast-system） |
+| **Demo Service** | `jffast-cloud-biz/jffast-cloud-demo` | 7202 | 示例微服务模板 |
+| **Cloud Common** | `jffast-cloud-common` | - | 公共模块（UserContext + UserContextFilter） |
+| **Cloud Feign** | `jffast-cloud-feign` | - | Feign 客户端 + 请求头透传 |
 
 ### 基础设施
 
@@ -150,12 +150,12 @@
 - JDK 21+
 - Maven 3.9+
 - Docker + Docker Compose
-- 已编译 Base 版（`cd jpfast && mvn clean install -DskipTests`）
+- 已编译 Base 版（`cd jffast && mvn clean install -DskipTests`）
 
 ### 1. Docker 一键启动基础设施
 
 ```bash
-cd jpfast-cloud/docker
+cd jffast-cloud/docker
 docker compose up -d   # 启动 Nacos + MySQL + Redis
 ```
 
@@ -164,27 +164,27 @@ docker compose up -d   # 启动 Nacos + MySQL + Redis
 ### 2. 初始化数据库
 
 ```bash
-docker exec -i jpfast-mysql mysql -uroot -proot jp_fast < ../../jpfast/sql/system_sql.sql
-docker exec -i jpfast-mysql mysql -uroot -proot jp_fast < ../../jpfast/sql/system_init_data.sql
+docker exec -i jffast-mysql mysql -uroot -proot jp_fast < ../../jffast/sql/system_sql.sql
+docker exec -i jffast-mysql mysql -uroot -proot jp_fast < ../../jffast/sql/system_init_data.sql
 ```
 
 ### 3. 推送 Nacos 共享配置
 
-在 Nacos 控制台新建 `jpfast-common.yml`（Group: `DEFAULT_GROUP`），内容参考 [docker/nacos-config/jpfast-common.yml](docker/nacos-config/jpfast-common.yml)。
+在 Nacos 控制台新建 `jffast-common.yml`（Group: `DEFAULT_GROUP`），内容参考 [docker/nacos-config/jffast-common.yml](docker/nacos-config/jffast-common.yml)。
 
 ### 4. 编译启动 Cloud 服务
 
 ```bash
 # 编译整个 Cloud 项目
-cd jpfast-cloud
+cd jffast-cloud
 mvn clean install -DskipTests
 
 # 启动 System 服务（先）
-cd jpfast-cloud-biz/jpfast-cloud-system
+cd jffast-cloud-biz/jffast-cloud-system
 mvn spring-boot:run
 
 # 启动 Gateway（后）
-cd jpfast-cloud-gateway
+cd jffast-cloud-gateway
 mvn spring-boot:run
 ```
 
@@ -193,7 +193,7 @@ mvn spring-boot:run
 - Gateway 健康：http://localhost:8080/actuator/health
 - System 路由：http://localhost:8080/api/sys/actuator/health
 - Flow 路由：http://localhost:8080/api/flow/actuator/health
-- Nacos 服务列表：http://localhost:8848/nacos（应看到 `jpfast-gateway` + `jpfast-system-service` + `jpfast-flow-service`）
+- Nacos 服务列表：http://localhost:8848/nacos（应看到 `jffast-gateway` + `jffast-system-service` + `jffast-flow-service`）
 
 > 路径约定：网关前缀 = 下游路径第一段，`StripPrefix=1` 去掉 `/api` 后直接命中下游控制器
 > （`/api/sys/**` → `/sys/**`，`/api/flow/**` → `/flow/**`，`/api/demo/**` → `/demo/**`，`/api/social/**` → `/social/**`）。
@@ -205,8 +205,8 @@ mvn spring-boot:run
 
 ```bash
 # 两个前端仓库都已内置 .env.cloud，直接以 cloud 模式启动即可
-cd jpfast-ui && npm run dev -- --mode cloud        # 开源版（base 页面）
-cd jpfast-ui-pro && npm run dev -- --mode cloud    # 购买了 Pro 的客户（含 Pro 页面）
+cd jffast-ui && npm run dev -- --mode cloud        # 开源版（base 页面）
+cd jffast-ui-pro && npm run dev -- --mode cloud    # 购买了 Pro 的客户（含 Pro 页面）
 ```
 
 `.env.cloud` 里只有两件事：后端在哪（`VITE_API_URL=/api` + `VITE_PROXY_TARGET=http://localhost:8080`）。
@@ -222,7 +222,7 @@ dev 代理由 `vite.config.ts` 按这两个变量自动生成，等价于：
 > **为什么不需要单独的 cloud 前端工程**：菜单、路由、权限都由后端 `sys_menu` 驱动，前端对部署形态零假设，
 > 唯一差异就是这两条代理规则。主流开源项目也是这么做的——`plus-ui` 同时服务 RuoYi-Vue-Plus（单体）与
 > RuoYi-Cloud-Plus（微服务），`yudao-ui-admin-vue3` 同时服务 ruoyi-vue-pro（单体）与 yudao-cloud（微服务）。
-> 开源用户用 `jpfast-ui` + 上面配置；买了 Pro 的客户把同样的配置加到 `jpfast-ui-pro`，即得 Pro 页面。
+> 开源用户用 `jffast-ui` + 上面配置；买了 Pro 的客户把同样的配置加到 `jffast-ui-pro`，即得 Pro 页面。
 
 **两条容易漏的代理**：
 
@@ -238,7 +238,7 @@ dev 代理由 `vite.config.ts` 按这两个变量自动生成，等价于：
 ### 完整编排（含应用）
 
 ```bash
-cd jpfast-cloud/docker
+cd jffast-cloud/docker
 docker compose up -d   # 含 Nacos + MySQL + Redis + Gateway + System
 ```
 
@@ -277,9 +277,9 @@ docker compose up -d   # 仅 OAP + UI + ES
 
 ## ⚙️ Nacos 配置
 
-### 共享配置 `jpfast-common.yml`
+### 共享配置 `jffast-common.yml`
 
-所有微服务通过 `spring.config.import: optional:nacos:jpfast-common.yml?group=DEFAULT_GROUP` 引入此配置。
+所有微服务通过 `spring.config.import: optional:nacos:jffast-common.yml?group=DEFAULT_GROUP` 引入此配置。
 ⚠️ 旧的 `spring.cloud.nacos.config.shared-configs` 在 **Spring Cloud 2025.0.0 + SCA 2025.0.0.0** 下**完全不生效**
 （发布该 data-id 后重启也不会有任何效果，缺陷 #43 实测），请勿再使用；`optional:` 前缀必须保留，
 否则客户未发布该配置时服务会启动失败。内容示例：
@@ -288,7 +288,7 @@ docker compose up -d   # 仅 OAP + UI + ES
 # 公共日志
 logging:
   level:
-    io.github.jpfast: info
+    cn.jfspeed: info
 
 # 公共 Sa-Token（除 Gateway 外，其他服务从 Header 解析 UserContext）
 sa-token:
@@ -305,7 +305,7 @@ spring:
 
 ### 各服务独立配置
 
-每个服务在 Nacos 上有独立 `data-id`：`{spring.application.name}.yml`。例如 `jpfast-system-service.yml`：
+每个服务在 Nacos 上有独立 `data-id`：`{spring.application.name}.yml`。例如 `jffast-system-service.yml`：
 
 ```yaml
 server:
@@ -313,7 +313,7 @@ server:
 
 spring:
   datasource:
-    url: jdbc:mysql://jpfast-cloud-mysql:3306/jp_fast?...
+    url: jdbc:mysql://jffast-cloud-mysql:3306/jp_fast?...
     username: root
     password: root
 ```
@@ -359,9 +359,9 @@ spring:
 
 | data-id | 规则类型 | 示例 |
 |---------|---------|------|
-| `jpfast-gateway-gw-flow-rules.json` | 网关路由级流控 | [文件](docker/nacos-config/sentinel/jpfast-gateway-gw-flow-rules.json) |
-| `jpfast-system-service-flow-rules.json` | 服务级流控 | [文件](docker/nacos-config/sentinel/jpfast-system-service-flow-rules.json) |
-| `jpfast-system-service-degrade-rules.json` | 服务级熔断 | [文件](docker/nacos-config/sentinel/jpfast-system-service-degrade-rules.json) |
+| `jffast-gateway-gw-flow-rules.json` | 网关路由级流控 | [文件](docker/nacos-config/sentinel/jffast-gateway-gw-flow-rules.json) |
+| `jffast-system-service-flow-rules.json` | 服务级流控 | [文件](docker/nacos-config/sentinel/jffast-system-service-flow-rules.json) |
+| `jffast-system-service-degrade-rules.json` | 服务级熔断 | [文件](docker/nacos-config/sentinel/jffast-system-service-degrade-rules.json) |
 
 ### 网关层路由级限流
 
@@ -382,7 +382,7 @@ public PageRes<SysUser> handleBlock(..., BlockException ex) {
 }
 ```
 
-URL 级阻塞（如 `/sys/user/page`）由 `io.github.jpfast.system.service.config.SentinelConfig` 统一处理，返回对应 HTTP 状态码（429 流控 / 503 熔断 / 403 授权）的 JSON。
+URL 级阻塞（如 `/sys/user/page`）由 `cn.jfspeed.system.service.config.SentinelConfig` 统一处理，返回对应 HTTP 状态码（429 流控 / 503 熔断 / 403 授权）的 JSON。
 
 规则 JSON 样例见 `docker/nacos-config/sentinel/`，部署与 Dashboard 接入见 `AGENTS.md` 与 `docker/nacos-config/`。
 
@@ -393,7 +393,7 @@ URL 级阻塞（如 `/sys/user/page`）由 `io.github.jpfast.system.service.conf
 ### 部署 OAP + UI + ES
 
 ```bash
-cd jpfast-cloud/docker/skywalking
+cd jffast-cloud/docker/skywalking
 docker compose up -d
 ```
 
@@ -405,14 +405,14 @@ docker compose up -d
 
 ```bash
 java -javaagent:/path/to/skywalking-agent.jar \
-     -Dskywalking.agent.service_name=jpfast-system-service \
+     -Dskywalking.agent.service_name=jffast-system-service \
      -Dskywalking.collector.backend_service=localhost:11800 \
-     -jar jpfast-cloud-system.jar
+     -jar jffast-cloud-system.jar
 ```
 
 ### 与现有 Zipkin 的关系
 
-- Base / Pro 单体版默认用 Zipkin（`jpfast.web.trace-id.enabled=true`）
+- Base / Pro 单体版默认用 Zipkin（`jffast.web.trace-id.enabled=true`）
 - Cloud 版推荐 SkyWalking（功能更强，含拓扑图、依赖分析、JVM 监控）
 - 两者不冲突，可并存；建议生产环境只用一个
 
@@ -423,24 +423,24 @@ java -javaagent:/path/to/skywalking-agent.jar \
 ## 📦 模块结构
 
 ```
-jpfast-cloud/
+jffast-cloud/
 ├── pom.xml                          # Cloud 父 POM（聚合同步区内联模块 + 依赖管理）
 ├── LICENSE                          # Apache 2.0（仅覆盖基础框架）
-├── jpfast-base/                     # Base 同步区（只读，sync-base.ps1 维护）
-│   ├── jpfast-bom/
-│   ├── jpfast-common/
-│   ├── jpfast-system/
-│   ├── jpfast-flow/                 # 工作流业务模块（由 jpfast-cloud-flow 服务承载）
-│   └── jpfast-starter-*/            # mybatis / web / security / redis / log / file /
+├── jffast-base/                     # Base 同步区（只读，sync-base.ps1 维护）
+│   ├── jffast-bom/
+│   ├── jffast-common/
+│   ├── jffast-system/
+│   ├── jffast-flow/                 # 工作流业务模块（由 jffast-cloud-flow 服务承载）
+│   └── jffast-starter-*/            # mybatis / web / security / redis / log / file /
 │                                    #   excel / social / oauth2-client / job / flowable
-├── jpfast-cloud-common/             # Cloud 公共（UserContext + 过滤器 + 签名）
-├── jpfast-cloud-feign/              # Feign 客户端 + Header 透传
-├── jpfast-cloud-gateway/            # API 网关（WebMVC + 虚拟线程）
-├── jpfast-cloud-biz/                # Cloud 业务服务聚合
-│   ├── jpfast-cloud-system/         # 系统管理微服务（复用 Base jpfast-system）
-│   ├── jpfast-cloud-flow/           # 工作流微服务（Flowable 7 + 流程通知）
-│   └── jpfast-cloud-demo/           # 示例微服务模板
-├── jpfast-pro-starters/             # ⚠️ 仅购买 Pro 授权后由交付脚本生成，开源仓不含此目录
+├── jffast-cloud-common/             # Cloud 公共（UserContext + 过滤器 + 签名）
+├── jffast-cloud-feign/              # Feign 客户端 + Header 透传
+├── jffast-cloud-gateway/            # API 网关（WebMVC + 虚拟线程）
+├── jffast-cloud-biz/                # Cloud 业务服务聚合
+│   ├── jffast-cloud-system/         # 系统管理微服务（复用 Base jffast-system）
+│   ├── jffast-cloud-flow/           # 工作流微服务（Flowable 7 + 流程通知）
+│   └── jffast-cloud-demo/           # 示例微服务模板
+├── jffast-pro-starters/             # ⚠️ 仅购买 Pro 授权后由交付脚本生成，开源仓不含此目录
 └── docker/                          # Docker 部署
     ├── docker-compose.yml           # 基础设施编排
     ├── gateway.Dockerfile
@@ -453,16 +453,16 @@ jpfast-cloud/
 
 ## 🛠️ 开发新微服务
 
-参考 `jpfast-cloud-demo` 模板：
+参考 `jffast-cloud-demo` 模板：
 
-1. 在 `jpfast-cloud-biz/` 下复制 `jpfast-cloud-demo/`，重命名为 `jpfast-cloud-{业务名}`
-2. 包名 `io.github.jpfast.{业务名}`
+1. 在 `jffast-cloud-biz/` 下复制 `jffast-cloud-demo/`，重命名为 `jffast-cloud-{业务名}`
+2. 包名 `cn.jfspeed.{业务名}`
 3. 标准 CRUD 结构：`controller/` `service/` `mapper/` `entity/`
 4. Entity 继承 `BaseEntity`，Service 继承 `BaseService`，Controller 继承 `BaseController`
-5. 在 `jpfast-cloud-biz/pom.xml` 加 module 声明
+5. 在 `jffast-cloud-biz/pom.xml` 加 module 声明
 6. 在 Gateway `application.yml` 加路由规则
 7. 启用虚拟线程：`spring.threads.virtual.enabled=true`
-8. 配置 Nacos 共享配置：用 `spring.config.import: optional:nacos:jpfast-common.yml?group=DEFAULT_GROUP` 引入 `jpfast-common.yml`（**不要**用 `shared-configs`，SCA 2025 下失效）；同时确认本服务的 `spring.data.redis.database` 与其它服务一致（否则会话不通，表现为"登录 200 但业务接口恒 401"）
+8. 配置 Nacos 共享配置：用 `spring.config.import: optional:nacos:jffast-common.yml?group=DEFAULT_GROUP` 引入 `jffast-common.yml`（**不要**用 `shared-configs`，SCA 2025 下失效）；同时确认本服务的 `spring.data.redis.database` 与其它服务一致（否则会话不通，表现为"登录 200 但业务接口恒 401"）
 
 ---
 

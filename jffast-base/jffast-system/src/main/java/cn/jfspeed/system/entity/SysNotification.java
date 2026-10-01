@@ -1,0 +1,44 @@
+package cn.jfspeed.system.entity;
+
+import com.baomidou.mybatisplus.annotation.TableField;
+import com.baomidou.mybatisplus.annotation.TableName;
+import cn.jfspeed.common.data.base.BaseEntity;
+import io.swagger.v3.oas.annotations.media.Schema;
+import lombok.Data;
+import lombok.EqualsAndHashCode;
+
+import java.time.LocalDateTime;
+
+@Data
+@EqualsAndHashCode(callSuper = true)
+@TableName("sys_notification")
+@Schema(title = "系统通知表")
+public class SysNotification extends BaseEntity {
+
+    @Schema(title = "通知标题")
+    private String title;
+
+    @Schema(title = "通知内容")
+    private String content;
+
+    @Schema(title = "通知类型(system-系统通知,biz-业务通知)")
+    private String type;
+
+    @Schema(title = "通知级别(info/warning/error)")
+    private String level;
+
+    @Schema(title = "发送人")
+    private String sender;
+
+    @Schema(title = "接收人类型(all-全体,role-角色,dept-部门,user-用户)")
+    private String recipientType;
+
+    @Schema(title = "接收人ID列表(逗号分隔)")
+    private String recipientIds;
+
+    @Schema(title = "状态(0-未发送,1-已发送)")
+    private Integer status;
+
+    @Schema(title = "发送时间")
+    private LocalDateTime sendTime;
+}

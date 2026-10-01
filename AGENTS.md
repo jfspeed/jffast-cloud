@@ -1,15 +1,15 @@
-# jpfast-cloud 项目规则
+# jffast-cloud 项目规则
 
 > 疾风框架 **Spring Cloud 微服务版**。JAVA 21 + Spring Boot 3.5.14 + Spring Cloud 2025.0.0 + SCA 2025.0.0.0。  
 > 最后更新：2026-09-24。结构：协作规范 → 后端规范 → 项目信息。  
-> **复用优先**：Base 已提供能力**禁止重写**（同名 Bean 冲突已多次踩坑）；改 Base 先改源仓再 `sync-base.ps1`，**禁止直接改 `jpfast-base/` 同步区**。
+> **复用优先**：Base 已提供能力**禁止重写**（同名 Bean 冲突已多次踩坑）；改 Base 先改源仓再 `sync-base.ps1`，**禁止直接改 `jffast-base/` 同步区**。
 
 <!-- BEGIN: 协作规范 -->
 
-# jpfast-cloud 协作规范（通用）
+# jffast-cloud 协作规范（通用）
 
 > 本节与具体技术栈无关。
-> 详细编码约定以 Base 公开 `jpfast/docs/开发规范.md` 为准（路径说明见项目信息），本节只定协作纪律。
+> 详细编码约定以 Base 公开 `jffast/docs/开发规范.md` 为准（路径说明见项目信息），本节只定协作纪律。
 >
 > **术语「私有信息」（统称，两类都算）**
 > - **身份类**：姓名、个人邮箱、手机号、账号名、本机用户名
@@ -79,11 +79,11 @@
 
 <!-- BEGIN: 后端规范 -->
 
-# jpfast-cloud 后端通用规范
+# jffast-cloud 后端通用规范
 
 ## 一、复用优先（硬约束）
 
-**Base 已提供的能力禁止重写**；缺口才在 `jpfast-cloud-common` 或业务服务自建，并**补进本表**。
+**Base 已提供的能力禁止重写**；缺口才在 `jffast-cloud-common` 或业务服务自建，并**补进本表**。
 
 ### 1.1 可复用能力索引
 
@@ -91,17 +91,17 @@
 
 | 类别 | 能力 | 位置 | 何时用 |
 |------|------|------|--------|
-| 基类 / 响应 / 异常 / 工具 / 注解 | 同 Base 全套 | 同步区 `jpfast-base/*` 或 Base 权威 §18 | 业务服务标准 CRUD 与横切 |
+| 基类 / 响应 / 异常 / 工具 / 注解 | 同 Base 全套 | 同步区 `jffast-base/*` 或 Base 权威 §18 | 业务服务标准 CRUD 与横切 |
 
 #### B. Cloud 特有能力
 
 | 类别 | 能力 | 位置 | 何时用 |
 |------|------|------|--------|
-| 公共 | `UserContext` / `UserContextFilter` / `SignatureUtil` | `jpfast-cloud-common` | 下游验签、读 userId |
-| 公共 | `SignedInternalCallDetector` | `jpfast-cloud-common` | Feign 内部调用放行登录校验 |
-| 网关 | `AuthGlobalFilter` / `SentinelGatewayFilter` | `jpfast-cloud-gateway` | 鉴权、白名单、限流 |
-| 调用 | `FeignUserContextInterceptor` | `jpfast-cloud-feign` | 透传 `X-User-Id` / Sign / Trace |
-| 配置 | `jpfast.cloud.*` | 各服务 yml / Nacos | `internal.sign-secret`、`auth.extra-excludes` |
+| 公共 | `UserContext` / `UserContextFilter` / `SignatureUtil` | `jffast-cloud-common` | 下游验签、读 userId |
+| 公共 | `SignedInternalCallDetector` | `jffast-cloud-common` | Feign 内部调用放行登录校验 |
+| 网关 | `AuthGlobalFilter` / `SentinelGatewayFilter` | `jffast-cloud-gateway` | 鉴权、白名单、限流 |
+| 调用 | `FeignUserContextInterceptor` | `jffast-cloud-feign` | 透传 `X-User-Id` / Sign / Trace |
+| 配置 | `jffast.cloud.*` | 各服务 yml / Nacos | `internal.sign-secret`、`auth.extra-excludes` |
 
 ### 1.2 复用纪律
 
@@ -151,14 +151,14 @@ CRUD 路径 = 网关前缀去掉后与 Base 控制器一致（`StripPrefix=1`）
 
 <!-- BEGIN: 项目信息 -->
 
-# jpfast-cloud 项目信息
+# jffast-cloud 项目信息
 
-> 通用权威规范：Base 仓 `docs/开发规范.md`（工作区相对路径 `jpfast/docs/开发规范.md`）。单仓拉取缺口见待填。  
+> 通用权威规范：Base 仓 `docs/开发规范.md`（工作区相对路径 `jffast/docs/开发规范.md`）。单仓拉取缺口见待填。  
 > **开源边界**：本仓开源**基础框架骨架**（Apache 2.0），**不含** Pro 商业能力；授权交付目录见「交付约定」。
 
 ## 一、项目概览
 
-- **定位**：Spring Cloud 微服务；业务模块经 Maven 依赖复用 Base `jpfast-system`（零复制）
+- **定位**：Spring Cloud 微服务；业务模块经 Maven 依赖复用 Base `jffast-system`（零复制）
 - **License**：Apache 2.0（骨架）；商业能力仅授权交付
 - **技术栈**：Java 21、Spring Boot 3.5.14、Spring Cloud 2025.0.0、SCA 2025.0.0.0、Sa-Token、Nacos、Sentinel、SkyWalking
 - **端口与环境**：见下表；MySQL 8、Redis 7、Nacos 8848
@@ -167,10 +167,10 @@ CRUD 路径 = 网关前缀去掉后与 Base 控制器一致（`StripPrefix=1`）
 
 | 服务 / 组件 | 端口 | 说明 |
 |------|:----:|------|
-| jpfast-gateway | 8080 | API 网关 |
-| jpfast-system-service | 7201 | 系统管理微服务 |
-| jpfast-demo-service | 7202 | 示例微服务 |
-| jpfast-flow-service | 7203 | 工作流微服务 |
+| jffast-gateway | 8080 | API 网关 |
+| jffast-system-service | 7201 | 系统管理微服务 |
+| jffast-demo-service | 7202 | 示例微服务 |
+| jffast-flow-service | 7203 | 工作流微服务 |
 | Nacos | 8848 / 9848 | 配置 + 发现 |
 | MySQL | 3306 | 默认库 `jp_fast` |
 | Redis | 6379 | 缓存 + Sa-Token 会话 |
@@ -179,23 +179,23 @@ CRUD 路径 = 网关前缀去掉后与 Base 控制器一致（`StripPrefix=1`）
 
 ### 交付约定（商业能力）
 
-- 授权后能力进 `jpfast-pro-starters/`（**仅客户私有仓**，禁止进公开分支）
-- 该目录视为**第三方依赖勿改**；业务改动放 `jpfast-cloud-biz/`
+- 授权后能力进 `jffast-pro-starters/`（**仅客户私有仓**，禁止进公开分支）
+- 该目录视为**第三方依赖勿改**；业务改动放 `jffast-cloud-biz/`
 - 作业指导见交付附带的 `PRO-DELIVERY.md`（交付时生成）
 
 ## 二、架构与目录结构
 
 ```
-jpfast-cloud/
+jffast-cloud/
 ├── pom.xml
-├── jpfast-base/                     # Base 同步区（只读）
-├── jpfast-cloud-common/             # UserContext + Filter + SignatureUtil
-├── jpfast-cloud-feign/              # Feign 透传 + 解码
-├── jpfast-cloud-gateway/            # 网关（WebMVC + Sa-Token）
-├── jpfast-cloud-biz/
-│   ├── jpfast-cloud-system/         # 系统微服务（复用 Base system）
-│   ├── jpfast-cloud-demo/           # 示例
-│   └── jpfast-cloud-flow/           # 工作流（Flowable 7）
+├── jffast-base/                     # Base 同步区（只读）
+├── jffast-cloud-common/             # UserContext + Filter + SignatureUtil
+├── jffast-cloud-feign/              # Feign 透传 + 解码
+├── jffast-cloud-gateway/            # 网关（WebMVC + Sa-Token）
+├── jffast-cloud-biz/
+│   ├── jffast-cloud-system/         # 系统微服务（复用 Base system）
+│   ├── jffast-cloud-demo/           # 示例
+│   └── jffast-cloud-flow/           # 工作流（Flowable 7）
 └── docker/                          # compose / Nacos / SkyWalking
 ```
 
@@ -203,35 +203,35 @@ jpfast-cloud/
 
 | spring.application.name | 模块 | 端口 |
 |-------------------------|------|:----:|
-| `jpfast-gateway` | jpfast-cloud-gateway | 8080 |
-| `jpfast-system-service` | jpfast-cloud-system | 7201 |
-| `jpfast-demo-service` | jpfast-cloud-demo | 7202 |
-| `jpfast-flow-service` | jpfast-cloud-flow | 7203 |
+| `jffast-gateway` | jffast-cloud-gateway | 8080 |
+| `jffast-system-service` | jffast-cloud-system | 7201 |
+| `jffast-demo-service` | jffast-cloud-demo | 7202 |
+| `jffast-flow-service` | jffast-cloud-flow | 7203 |
 
 ### 工作流服务要点
 
-- 路由 `/api/flow/**` → `lb://jpfast-flow-service`，`StripPrefix=1`；**不设 context-path**
+- 路由 `/api/flow/**` → `lb://jffast-flow-service`，`StripPrefix=1`；**不设 context-path**
 - 与 system **同库**（引擎表与业务同事务）
 - 建表顺序：Flowable 脚本 → `system_sql` → `system_init_data` → `flow_sql`（菜单段 **3000–3043**，新段先查占用）
 
 ### 服务分层
 
-- **common**：纯工具 + 过滤器；**不**自带 TraceId（用 Base `jpfast-starter-web` 的，避免同名 Bean）
+- **common**：纯工具 + 过滤器；**不**自带 TraceId（用 Base `jffast-starter-web` 的，避免同名 Bean）
 - **gateway**：`spring-cloud-starter-gateway-server-webmvc` + 虚拟线程
 - **biz**：业务微服务
 
 ### 依赖关系
 
 ```
-gateway / system / demo ──► jpfast-cloud-common
-system / demo ──► jpfast-cloud-feign
-system ──► jpfast-system（同步区）
-各服务 ──► jpfast-base/*
+gateway / system / demo ──► jffast-cloud-common
+system / demo ──► jffast-cloud-feign
+system ──► jffast-system（同步区）
+各服务 ──► jffast-base/*
 ```
 
 ### Nacos 约定（关键）
 
-- 共享配置 `jpfast-common.yml`：**必须** `spring.config.import: optional:nacos:jpfast-common.yml?group=DEFAULT_GROUP`  
+- 共享配置 `jffast-common.yml`：**必须** `spring.config.import: optional:nacos:jffast-common.yml?group=DEFAULT_GROUP`  
   （**不要用** `shared-configs` / 依赖 `bootstrap.yml` —— 本版本不生效）
 - **`sa-token.token-name` 全服务一致**（建议显式写死 `token`，勿只靠共享配置）
 - **Redis `database` 全服务一致**（本套 `${REDIS_DATABASE:3}`）
@@ -239,7 +239,7 @@ system ──► jpfast-system（同步区）
 
 ### 服务间调用与权限边界（必读）
 
-1. **非 system 服务写 `@SaCheckPermission` 会全拒**（含超管）——权限链依赖进程内 `jpfast-system`；细粒度走网关限权或回调 system
+1. **非 system 服务写 `@SaCheckPermission` 会全拒**（含超管）——权限链依赖进程内 `jffast-system`；细粒度走网关限权或回调 system
 2. **Feign 与需登录接口**：`InternalCallDetector` SPI + `SignedInternalCallDetector`（共享密钥验签）；内部调用**无 Sa-Token 会话**、**不满足** `@SaCheckPermission`；实现 SPI 只能依据不可伪造证据
 
 ### Sentinel / SkyWalking
@@ -271,11 +271,11 @@ system ──► jpfast-system（同步区）
 
 | 文件 | 说明 |
 |------|------|
-| `jpfast-cloud-gateway/.../application.yml` | 网关路由表（前缀约定见下） |
+| `jffast-cloud-gateway/.../application.yml` | 网关路由表（前缀约定见下） |
 | `.../filter/AuthGlobalFilter.java` | 鉴权 + 白名单（**未去前缀 URI**） |
 | `.../filter/SentinelGatewayFilter.java` | 网关限流 Servlet Filter |
-| `jpfast-cloud-common/.../UserContextFilter.java` + `SignatureUtil` | 下游验签 |
-| `jpfast-cloud-feign/.../FeignUserContextInterceptor` | 身份透传 |
+| `jffast-cloud-common/.../UserContextFilter.java` + `SignatureUtil` | 下游验签 |
+| `jffast-cloud-feign/.../FeignUserContextInterceptor` | 身份透传 |
 | `docker/docker-compose.yml` | Nacos+MySQL+Redis+应用 |
 | `docker/nacos-config/` | 共享配置与 Sentinel 样例 |
 | `.github/workflows/ci.yml` | CI |
@@ -284,7 +284,7 @@ system ──► jpfast-system（同步区）
 
 | 路由 id | 前缀 | 目标 |
 |---------|------|------|
-| system-service | `/api/sys/**` | `jpfast-system-service` `/sys/**` |
+| system-service | `/api/sys/**` | `jffast-system-service` `/sys/**` |
 | system-social-service | `/api/social/**` | social 回调 |
 | flow-service | `/api/flow/**` | flow `/flow/**` |
 | demo-service | `/api/demo/**` | demo |

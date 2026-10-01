@@ -15,7 +15,7 @@ services:
   # ─── SkyWalking 基础设施 ────────────────────────────────
   elasticsearch:
     image: elasticsearch:8.11.1
-    container_name: jpfast-skywalking-es
+    container_name: jffast-skywalking-es
     environment:
       - discovery.type=single-node
       - xpack.security.enabled=false
@@ -35,7 +35,7 @@ services:
 
   oap:
     image: apache/skywalking-oap-server:9.4.0
-    container_name: jpfast-skywalking-oap
+    container_name: jffast-skywalking-oap
     depends_on:
       elasticsearch:
         condition: service_healthy
@@ -57,7 +57,7 @@ services:
 
   ui:
     image: apache/skywalking-ui:9.4.0
-    container_name: jpfast-skywalking-ui
+    container_name: jffast-skywalking-ui
     depends_on:
       oap:
         condition: service_healthy
@@ -71,7 +71,7 @@ services:
   # ─── 应用 Agent 注入（覆盖主 compose 的同名服务）─────
   gateway:
     environment:
-      SW_AGENT_NAME: jpfast-gateway
+      SW_AGENT_NAME: jffast-gateway
       SW_AGENT_COLLECTOR_BACKEND_SERVICES: oap:11800
       SW_AGENT_TRACE_IGNORE_PATH: "/actuator/**"
       JAVA_TOOL_OPTIONS: "-javaagent:/skywalking/agent/skywalking-agent.jar"
@@ -83,7 +83,7 @@ services:
 
   system-service:
     environment:
-      SW_AGENT_NAME: jpfast-system-service
+      SW_AGENT_NAME: jffast-system-service
       SW_AGENT_COLLECTOR_BACKEND_SERVICES: oap:11800
       SW_AGENT_TRACE_IGNORE_PATH: "/actuator/**"
       JAVA_TOOL_OPTIONS: "-javaagent:/skywalking/agent/skywalking-agent.jar"

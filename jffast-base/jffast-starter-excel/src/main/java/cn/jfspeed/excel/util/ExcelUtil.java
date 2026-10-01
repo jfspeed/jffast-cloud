@@ -1,0 +1,51 @@
+package cn.jfspeed.excel.util;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
+
+import cn.idev.excel.FastExcel;
+import cn.idev.excel.context.AnalysisContext;
+import cn.idev.excel.event.AnalysisEventListener;
+import cn.idev.excel.write.style.column.LongestMatchColumnWidthStyleStrategy;
+import cn.jfspeed.excel.handler.SensitiveMaskCellWriteHandler;
+import jakarta.servlet.http.HttpServletResponse;
+import lombok.extern.slf4j.Slf4j;
+
+@Slf4j
+public class ExcelUtil {
+
+    public static <T> List<T> read(InputStream inputStream, Class<T> clazz) {
+        List<T> list = new ArrayList<>();
+        FastExcel.read(inputStream, clazz, new AnalysisEventListener<T>() {
+            @Override
+            public void invoke(T data, AnalysisContext context) {
+                list.add(data);
+            }
+
+            @Override
+            public void doAfterAllAnalysed(AnalysisContext context) {
+            }
+        }).sheet().doRead();
+        return list;
+    }
+
+    public static <T> void export(HttpServletResponse response, String fileName, List<T> data, Class<T> clazz) {
+        try {
+            response.setContentType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+            response.setCharacterEncoding("utf-8");
+            response.setHeader("Content-disposition", "attachment;filename=" + URLEncoder.encode(fileName, StandardCharsets.UTF_8).replace("\\+", "%20"));
+            FastExcel.write(response.getOutputStream(), clazz)
+                    .registerWriteHandler(new LongestMatchColumnWidthStyleStrategy())
+                    .registerWriteHandler(new SensitiveMaskCellWriteHandler())
+                    .sheet("Sheet1")
+                    .doWrite(data);
+        } catch (IOException e) {
+            log.error("导出Excel失败", e);
+            throw new RuntimeException("导出Excel失败", e);
+        }
+    }
+}
