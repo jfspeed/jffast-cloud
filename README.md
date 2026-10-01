@@ -84,6 +84,9 @@
 
 ## 🏗️ 架构
 
+> 服务拆分取舍见工作区 ADR `_infra/docs/ADR-Cloud分布式单体取舍-2026-10-01.md`
+> （薄骨架 + flow 与 system 同库是刻意选择；`@SaCheckPermission` 仅 system 进程内生效）。
+
 ```
                               ┌─────────────────────┐
                               │   Nacos Config &    │
