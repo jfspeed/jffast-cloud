@@ -32,6 +32,8 @@
         <!-- 工作流：Flowable 引擎 Starter + 工作流业务模块（由 jffast-cloud-flow 服务承载） -->
         <module>jffast-base/jffast-starter-flowable</module>
         <module>jffast-base/jffast-flow</module>
+        <!-- 演示模式：上线演示站可操作不入库（默认关闭，随 starter 同步进来即可） -->
+        <module>jffast-base/jffast-starter-demo-mode</module>
         <!-- cloud 自己的模块 -->
         <module>jffast-cloud-common</module>
         <module>jffast-cloud-feign</module>
