@@ -45,7 +45,7 @@ spring:
       port: ${REDIS_PORT:6379}
       # 各应用独立 database：Cloud 整套（网关 + 各微服务）统一用 db3，
       # 避免与 base / demo-biz / lingledger 共用同一 Sa-Token 会话键空间而互相踢下线
-      database: ${REDIS_DATABASE:3}
+      database: ${REDIS_DATABASE:7}
       password: ${REDIS_PASSWORD:}
       lettuce:
         pool:
