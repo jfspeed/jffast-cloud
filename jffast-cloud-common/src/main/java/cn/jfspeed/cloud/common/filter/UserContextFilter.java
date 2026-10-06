@@ -20,6 +20,8 @@ import java.io.IOException;
  * <p>
  * 从请求头读取网关签发的 {@code X-User-Id} 与 {@code X-User-Sign}，使用共享密钥验签通过后才写入
  * {@link UserContext}，防止绕过网关直连微服务端口时伪造用户身份。验签失败的请求按匿名处理。
+ *
+ * @author jffast
  */
 @Component
 @Order(Ordered.HIGHEST_PRECEDENCE)

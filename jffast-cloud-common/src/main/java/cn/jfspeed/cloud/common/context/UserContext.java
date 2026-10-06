@@ -5,6 +5,8 @@ package cn.jfspeed.cloud.common.context;
  * <p>
  * userId 与 userSign 成对出现：{@code userSign} 是网关签发的 {@code X-User-Sign}，
  * 由 {@code UserContextFilter} 验签通过后写入，供 Feign 内部调用透传，保证下游再次验签通过。
+ *
+ * @author jffast
  */
 public class UserContext {
 

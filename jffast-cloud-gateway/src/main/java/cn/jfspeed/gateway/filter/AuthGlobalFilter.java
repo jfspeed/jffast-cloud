@@ -38,6 +38,8 @@ import java.util.stream.Collectors;
  *   <li>将 X-User-Id 及对应 X-User-Sign（HmacSHA256 签名）注入请求 Header 传递给下游，供下游验签</li>
  *   <li>鉴权失败返回标准 JSON 错误响应</li>
  * </ul>
+ *
+ * @author jffast
  */
 @Slf4j
 @Component

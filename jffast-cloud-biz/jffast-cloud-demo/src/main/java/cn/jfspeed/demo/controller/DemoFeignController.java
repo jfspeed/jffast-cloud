@@ -31,6 +31,8 @@ import org.springframework.web.bind.annotation.RestController;
  * 因此本示例**刻意不加**权限注解：需要细粒度权限时，或者在网关层按路径限权，
  * 或者把 `jffast-system` 加到本服务（会连带把 system 的表/服务拖进本进程，分库部署下不可行），
  * 或者走 Feign 回调 system 校验。详见交付文档缺陷 #36 与 `jffast-cloud/AGENTS.md`。
+ *
+ * @author jffast
  */
 @RestController
 @RequestMapping("/demo/feign")

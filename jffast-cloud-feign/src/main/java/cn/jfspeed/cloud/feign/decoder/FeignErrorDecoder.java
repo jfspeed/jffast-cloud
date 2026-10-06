@@ -20,6 +20,8 @@ import java.nio.charset.StandardCharsets;
  *   "msg": "错误信息"
  * }
  * </pre>
+ *
+ * @author jffast
  */
 @Slf4j
 public class FeignErrorDecoder implements ErrorDecoder {

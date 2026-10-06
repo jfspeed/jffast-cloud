@@ -37,6 +37,8 @@ import cn.dev33.satoken.annotation.SaCheckPermission;
  * 加了 {@code @SaCheckPermission} 会对所有人一律拒绝），细粒度限权走网关或 Feign
  * 回调 system 校验；注解仍是必备契约，缺了将来网关侧与 system 回调都无从校验，
  * 故此处只做“有注解或白名单”门禁，不做运行时鉴权断言。
+ *
+ * @author jffast
  */
 class EndpointPermissionAnnotationTest {
 

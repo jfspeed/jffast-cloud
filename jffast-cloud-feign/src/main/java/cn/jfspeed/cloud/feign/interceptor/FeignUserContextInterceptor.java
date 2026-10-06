@@ -13,6 +13,8 @@ import org.slf4j.MDC;
  *   <li>X-User-Id / X-User-Sign — 用户身份及网关签名，下游 UserContextFilter 验签后自动解析</li>
  *   <li>X-Trace-Id — 链路追踪 ID，下游 TraceIdFilter 自动解析</li>
  * </ul>
+ *
+ * @author jffast
  */
 public class FeignUserContextInterceptor implements RequestInterceptor {
 

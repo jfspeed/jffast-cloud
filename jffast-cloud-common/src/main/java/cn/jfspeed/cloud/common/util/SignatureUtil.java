@@ -16,6 +16,8 @@ import java.util.Locale;
  * 从而避免非法请求绕过网关直连微服务端口时伪造用户身份。
  * <p>
  * 纯静态工具，不依赖 Spring，密钥由各端配置注入。
+ *
+ * @author jffast
  */
 public final class SignatureUtil {
 

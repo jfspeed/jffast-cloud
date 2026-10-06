@@ -30,6 +30,8 @@ import org.springframework.util.AntPathMatcher;
  *   <li>漏 StripPrefix：下游控制器路径与 Base 不一致，全路由 404。</li>
  * </ul>
  * 新增路由/白名单项时同步更新本测试的期望集合（有意失败，提醒双边检查）。
+ *
+ * @author jffast
  */
 class GatewayRouteWhitelistTest {
 

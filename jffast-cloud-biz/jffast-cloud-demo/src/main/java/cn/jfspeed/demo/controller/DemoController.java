@@ -27,6 +27,8 @@ import org.springframework.web.bind.annotation.*;
  * **对所有人一律拒绝**，2026-09-23 实测确认（`NotPermissionException: 无此权限：demo:manage:view`）。
  * 所以示例里不加权限注解：需要细粒度权限时，走网关按路径限权，或把 `jffast-system`
  * 加到本服务，或 Feign 回调 system 校验。详见交付文档缺陷 #36 与 `jffast-cloud/AGENTS.md`。
+ *
+ * @author jffast
  */
 @Tag(name = "示例管理")
 @RestController

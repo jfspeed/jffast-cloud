@@ -30,6 +30,8 @@ import lombok.extern.slf4j.Slf4j;
  * <p>
  * 注意：Gateway 作为边缘网关，不依赖 jffast-common 的 R 类（避免引入业务依赖），
  * 直接构造 Map 序列化为 JSON。
+ *
+ * @author jffast
  */
 @Slf4j
 @Component
