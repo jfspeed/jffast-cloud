@@ -23,6 +23,9 @@ import java.util.List;
 // 社交登录端点：authorize / callback 是登录前的匿名跳转，bind / unbind / listBinds 是
 // 个人维度的绑定管理（仅需登录态、不设权限码）—— 故整类不加 {@code @SaCheckPermission}
 // （白名单与理由见 jffast-boot 的 EndpointPermissionAnnotationTest）。
+/**
+ * @author jffast
+ */
 public class SocialLoginController {
 
     private final SocialLoginService socialLoginService;

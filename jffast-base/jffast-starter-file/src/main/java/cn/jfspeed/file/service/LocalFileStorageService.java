@@ -16,6 +16,9 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.time.LocalDateTime;
 
+/**
+ * @author jffast
+ */
 @Slf4j
 public class LocalFileStorageService implements FileStorageService {
 

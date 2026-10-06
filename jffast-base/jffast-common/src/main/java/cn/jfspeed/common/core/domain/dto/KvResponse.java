@@ -5,6 +5,9 @@ import lombok.Data;
 
 import java.io.Serializable;
 
+/**
+ * @author jffast
+ */
 @Data
 @Schema(title = "键值对")
 public class KvResponse<K, V> implements Serializable {

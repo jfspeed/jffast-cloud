@@ -16,6 +16,9 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.time.LocalDateTime;
 
+/**
+ * @author jffast
+ */
 @Slf4j
 public class MinIOFileStorageService implements FileStorageService {
 

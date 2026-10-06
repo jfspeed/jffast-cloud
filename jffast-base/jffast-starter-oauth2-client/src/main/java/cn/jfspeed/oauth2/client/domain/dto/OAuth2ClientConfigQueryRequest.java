@@ -5,6 +5,9 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 
+/**
+ * @author jffast
+ */
 @Data
 @EqualsAndHashCode(callSuper = true)
 @Schema(title = "OAuth2客户端接入配置查询请求")

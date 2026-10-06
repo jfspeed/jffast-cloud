@@ -5,6 +5,9 @@ import org.quartz.CronExpression;
 import java.text.ParseException;
 import java.util.Date;
 
+/**
+ * @author jffast
+ */
 public class CronUtil {
 
     public static boolean isValid(String cronExpression) {

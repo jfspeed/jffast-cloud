@@ -15,6 +15,8 @@ import java.util.List;
  * <p>
  * 注意：配置进白名单的路径即跳过登录校验，必须由业务侧自行保证鉴权
  * （如独立拦截器、注解校验），否则为匿名访问。
+ *
+ * @author jffast
  */
 @Data
 @ConfigurationProperties(prefix = "jffast.security")

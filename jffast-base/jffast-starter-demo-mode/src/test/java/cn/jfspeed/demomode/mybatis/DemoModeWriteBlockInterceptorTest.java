@@ -19,6 +19,8 @@ import cn.jfspeed.demomode.config.DemoModeProperties;
 
 /**
  * 写短路拦截器单测（纯 Mockito，无 Spring 上下文）。
+ *
+ * @author jffast
  */
 class DemoModeWriteBlockInterceptorTest {
 

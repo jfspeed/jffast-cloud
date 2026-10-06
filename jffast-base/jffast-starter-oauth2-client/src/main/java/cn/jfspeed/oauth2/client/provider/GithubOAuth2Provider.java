@@ -3,6 +3,8 @@ package cn.jfspeed.oauth2.client.provider;
 
 /**
  * GitHub 默认实现。接入地址走数据库配置；此处仅提供缺省 URL 模板兜底。
+ *
+ * @author jffast
  */
 public class GithubOAuth2Provider extends AbstractOAuth2Provider {
 

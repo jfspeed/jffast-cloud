@@ -17,6 +17,8 @@ import cn.dev33.satoken.annotation.SaCheckPermission;
  * 控制器权限注解扫描（P2 整改）：所有非登录控制器的 DELETE 端点必须显式 {@code @SaCheckPermission}。
  * <p>
  * 登录控制器（SysLoginController）的 logout 等由 Sa-Token 登录态本身保护，列入白名单。
+ *
+ * @author jffast
  */
 class ControllerPermissionAnnotationTest {
 

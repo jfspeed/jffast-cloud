@@ -13,6 +13,9 @@ import cn.hutool.http.Method;
 import cn.hutool.json.JSONObject;
 import lombok.extern.slf4j.Slf4j;
 
+/**
+ * @author jffast
+ */
 @Slf4j
 public class HttpApiUtil {
 

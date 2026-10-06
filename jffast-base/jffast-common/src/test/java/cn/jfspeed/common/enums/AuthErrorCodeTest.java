@@ -10,6 +10,9 @@ import org.junit.jupiter.api.Test;
 import cn.jfspeed.common.core.enums.AuthErrorCode;
 import cn.jfspeed.common.core.exception.BusinessException;
 
+/**
+ * @author jffast
+ */
 class AuthErrorCodeTest {
 
     @Test

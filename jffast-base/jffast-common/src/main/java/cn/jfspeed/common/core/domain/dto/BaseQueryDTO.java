@@ -5,7 +5,7 @@ import lombok.Data;
 import java.io.Serializable;
 
 /**
- * @author zhaoyahui
+ * @author jffast
  * @date 2024/1/29 15:32
  * @desc
  */

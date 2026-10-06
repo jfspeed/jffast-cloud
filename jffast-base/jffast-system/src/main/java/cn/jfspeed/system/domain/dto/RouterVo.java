@@ -2,6 +2,9 @@ package cn.jfspeed.system.domain.dto;
 
 import java.util.List;
 
+/**
+ * @author jffast
+ */
 public class RouterVo {
     private String name;
     private String path;

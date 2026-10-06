@@ -5,6 +5,9 @@ import java.util.Map;
 
 import lombok.Data;
 
+/**
+ * @author jffast
+ */
 @Data
 public class LoginUser implements Serializable {
 

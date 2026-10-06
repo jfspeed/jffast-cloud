@@ -12,6 +12,8 @@ import java.util.Map;
 
 /**
  * 用户信息 Mapper 接口
+ *
+ * @author jffast
  */
 @Mapper
 public interface SysUserMapper extends BaseMapper<SysUser> {

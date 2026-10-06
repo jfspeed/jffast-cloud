@@ -15,6 +15,8 @@ import java.util.concurrent.ConcurrentHashMap;
 /**
  * WebSocket 服务
  * 管理 WebSocket 连接和消息推送，并回调业务扩展点 {@link WebSocketEventHandler}。
+ *
+ * @author jffast
  */
 @Slf4j
 public class WebSocketService extends TextWebSocketHandler {

@@ -3,6 +3,9 @@ package cn.jfspeed.common.web.domain.dto;
 import cn.jfspeed.common.core.enums.FrameworkErrorCode;
 import io.swagger.v3.oas.annotations.media.Schema;
 
+/**
+ * @author jffast
+ */
 @Schema(title = "通用响应结果")
 public class R<T> {
     @Schema(title = "响应码", description = "200表示成功，非200表示失败", example = "200")

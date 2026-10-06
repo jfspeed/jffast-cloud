@@ -6,6 +6,8 @@ import lombok.Data;
 
 /**
  * 用户角色关联
+ *
+ * @author jffast
  */
 @Data
 @TableName("sys_user_role")

@@ -9,6 +9,8 @@ import lombok.EqualsAndHashCode;
 
 /**
  * 系统参数配置实体
+ *
+ * @author jffast
  */
 @Data
 @EqualsAndHashCode(callSuper = true)

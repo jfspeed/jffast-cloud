@@ -10,6 +10,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.regex.Pattern;
 
+/**
+ * @author jffast
+ */
 public class CheckUtils {
 
     private static final Pattern EMAIL_PATTERN = Pattern.compile(

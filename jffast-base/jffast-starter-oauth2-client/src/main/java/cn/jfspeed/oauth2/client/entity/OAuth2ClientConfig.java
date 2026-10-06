@@ -13,6 +13,8 @@ import com.fasterxml.jackson.annotation.JsonProperty;
  * <p>
  * 与授权服务器侧的 sys_oauth2_client 方向相反：本表描述"我要接入的第三方"。
  * provider 为唯一键，作为服务内定位配置与 token 缓存的关键字。
+ *
+ * @author jffast
  */
 @Data
 @EqualsAndHashCode(callSuper = true)

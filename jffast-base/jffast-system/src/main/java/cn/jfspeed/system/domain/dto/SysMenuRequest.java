@@ -3,6 +3,9 @@ package cn.jfspeed.system.domain.dto;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 
+/**
+ * @author jffast
+ */
 @Data
 @Schema(description = "菜单对")
 public class SysMenuRequest {

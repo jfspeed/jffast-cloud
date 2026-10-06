@@ -24,6 +24,8 @@ import java.util.stream.Collectors;
  * <p>
  * authorization_code 的 state 防 CSRF：发起授权时将 nonce 存入 Redis（一次性、限时），
  * 回调时必须命中且 provider 一致，校验通过即删除，伪造/重放的 state 均被拒绝。
+ *
+ * @author jffast
  */
 public class OAuth2ClientService {
 

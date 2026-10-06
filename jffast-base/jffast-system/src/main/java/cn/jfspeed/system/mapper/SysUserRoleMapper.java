@@ -9,6 +9,8 @@ import java.util.List;
 
 /**
  * 用户角色关联 Mapper 接口
+ *
+ * @author jffast
  */
 @Mapper
 public interface SysUserRoleMapper extends BaseMapper<SysUserRole> {

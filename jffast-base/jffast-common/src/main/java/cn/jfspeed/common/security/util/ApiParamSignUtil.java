@@ -19,6 +19,9 @@ import javax.crypto.spec.SecretKeySpec;
 
 import lombok.extern.slf4j.Slf4j;
 
+/**
+ * @author jffast
+ */
 @Slf4j
 public class ApiParamSignUtil {
 

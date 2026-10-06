@@ -15,6 +15,8 @@ import java.util.Map;
 
 /**
  * 通知模板服务
+ *
+ * @author jffast
  */
 @Service
 public class SysNotificationTemplateService extends BaseService<SysNotificationTemplateMapper, SysNotificationTemplate> {

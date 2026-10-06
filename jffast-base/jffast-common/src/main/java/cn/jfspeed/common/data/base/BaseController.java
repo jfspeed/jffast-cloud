@@ -6,6 +6,9 @@ import cn.jfspeed.common.security.domain.dto.LoginUser;
 import com.baomidou.mybatisplus.extension.service.IService;
 import org.springframework.beans.factory.annotation.Autowired;
 
+/**
+ * @author jffast
+ */
 public abstract class BaseController<S extends IService<E>, E extends BaseEmptyEntity> {
 
     @Autowired

@@ -5,6 +5,8 @@ import lombok.Data;
 
 /**
  * 角色菜单关联
+ *
+ * @author jffast
  */
 @Data
 @TableName("sys_role_menu")

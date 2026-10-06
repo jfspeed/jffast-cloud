@@ -28,6 +28,8 @@ import cn.jfspeed.system.mapper.SysConfigMapper;
 
 /**
  * SysConfigService 单元测试
+ *
+ * @author jffast
  */
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)

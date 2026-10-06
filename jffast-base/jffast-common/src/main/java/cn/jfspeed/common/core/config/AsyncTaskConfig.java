@@ -7,6 +7,9 @@ import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 
 import java.util.concurrent.Executor;
 
+/**
+ * @author jffast
+ */
 @Configuration
 @EnableAsync
 public class AsyncTaskConfig {

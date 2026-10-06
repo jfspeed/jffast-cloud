@@ -18,6 +18,8 @@ import java.util.stream.Collectors;
  * OAuth2 令牌 HTTP 工具：使用 JDK HttpClient 发送表单请求，无额外依赖。
  * <p>
  * 令牌接口调用失败（非 2xx 或异常）统一抛 {@link BusinessException}，便于上层 fail-fast。
+ *
+ * @author jffast
  */
 @Slf4j
 public final class OAuth2HttpUtil {

@@ -15,6 +15,8 @@ import cn.jfspeed.common.core.exception.BusinessException;
  * <br>
  * 代码生成器落盘无需拦截：JAR 运行时 {@code CodeGenerator.isRunningFromJar()}
  * 本就拒绝 {@code /save-local}；短信发送切 log 提供方（见 {@code application-demo.yml}）。
+ *
+ * @author jffast
  */
 @Aspect
 public class DemoModeSideEffectAspect {

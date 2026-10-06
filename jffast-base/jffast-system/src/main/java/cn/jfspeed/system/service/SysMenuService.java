@@ -19,6 +19,9 @@ import org.springframework.stereotype.Service;
 import jakarta.annotation.Resource;
 import java.util.*;
 
+/**
+ * @author jffast
+ */
 @Service
 public class SysMenuService extends BaseService<SysMenuMapper, SysMenu>{
 

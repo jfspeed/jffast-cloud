@@ -10,6 +10,8 @@ import java.util.List;
 
 /**
  * 角色菜单关联 Mapper 接口
+ *
+ * @author jffast
  */
 @Mapper
 public interface SysRoleMenuMapper extends BaseMapper<SysRoleMenu> {

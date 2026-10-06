@@ -15,6 +15,8 @@ import lombok.EqualsAndHashCode;
 
 /**
  * 用户信息
+ *
+ * @author jffast
  */
 @Data
 @EqualsAndHashCode(callSuper = true)

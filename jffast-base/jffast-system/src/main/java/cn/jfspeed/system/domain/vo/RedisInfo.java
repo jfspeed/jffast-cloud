@@ -6,6 +6,8 @@ import java.util.Map;
 
 /**
  * Redis 信息
+ *
+ * @author jffast
  */
 @Data
 public class RedisInfo {

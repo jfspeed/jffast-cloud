@@ -8,6 +8,9 @@ import org.quartz.JobExecutionException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+/**
+ * @author jffast
+ */
 public abstract class AbstractQuartzJob implements Job {
 
     protected static final Logger log = LoggerFactory.getLogger(AbstractQuartzJob.class);

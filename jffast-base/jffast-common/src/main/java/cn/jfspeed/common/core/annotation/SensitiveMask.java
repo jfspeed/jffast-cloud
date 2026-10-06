@@ -10,6 +10,8 @@ import java.lang.annotation.Target;
  * 敏感字段脱敏注解。
  * <p>
  * 可标注在字段上，由 Jackson 序列化器、Excel 导出、日志等统一识别并进行脱敏处理。
+ *
+ * @author jffast
  */
 @Documented
 @Target({ElementType.FIELD})

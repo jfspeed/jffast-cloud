@@ -10,6 +10,9 @@ import cn.jfspeed.common.security.util.LoginUtil;
 
 import java.util.Map;
 
+/**
+ * @author jffast
+ */
 public abstract class BaseService<M extends BaseMapper<E>, E extends BaseEmptyEntity> extends ServiceImpl<M, E> {
 
     public LoginUser getLoginUser() {

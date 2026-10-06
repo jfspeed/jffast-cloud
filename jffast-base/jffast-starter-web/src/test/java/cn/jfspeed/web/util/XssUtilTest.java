@@ -5,6 +5,9 @@ import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+/**
+ * @author jffast
+ */
 @DisplayName("XssUtil XSS 过滤工具测试")
 class XssUtilTest {
 

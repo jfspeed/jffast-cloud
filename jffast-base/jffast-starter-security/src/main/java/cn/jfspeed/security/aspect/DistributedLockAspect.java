@@ -19,6 +19,9 @@ import org.springframework.expression.spel.support.StandardEvaluationContext;
 import java.lang.reflect.Method;
 import java.util.UUID;
 
+/**
+ * @author jffast
+ */
 @Slf4j
 @Aspect
 public class DistributedLockAspect {

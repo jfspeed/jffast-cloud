@@ -10,6 +10,8 @@ import cn.jfspeed.redis.util.RedisUtil;
  * 注意：系统 RedisTemplate 的 value 序列化器为 {@code Jackson2JsonRedisSerializer}，
  * 泛型读回会得到 Map，因此这里显式以 JSON 字符串存取，再用 Hutool 反序列化为
  * {@link OAuth2ClientToken}，保证类型安全。
+ *
+ * @author jffast
  */
 public class RedisOAuth2ClientTokenStore implements OAuth2ClientTokenStore {
 

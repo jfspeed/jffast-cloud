@@ -5,6 +5,8 @@ import cn.jfspeed.common.core.enums.IErrorCode;
 /**
  * 系统模块业务错误码（段位 1000–1099，与 docs/开发规范.md §11 一致）。
  * 新增码请在此登记，禁止在业务代码中再写魔法数字。
+ *
+ * @author jffast
  */
 public enum SystemErrorCode implements IErrorCode {
 

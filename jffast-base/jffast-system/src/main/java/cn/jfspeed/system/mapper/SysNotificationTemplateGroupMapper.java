@@ -6,6 +6,8 @@ import org.apache.ibatis.annotations.Mapper;
 
 /**
  * 通知模板分组 Mapper
+ *
+ * @author jffast
  */
 @Mapper
 public interface SysNotificationTemplateGroupMapper extends BaseMapper<SysNotificationTemplateGroup> {

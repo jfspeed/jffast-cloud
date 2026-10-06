@@ -20,6 +20,9 @@ import cn.jfspeed.common.core.config.JfFastProperties;
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
 
+/**
+ * @author jffast
+ */
 @Slf4j
 @Component
 public class RSAUtil {

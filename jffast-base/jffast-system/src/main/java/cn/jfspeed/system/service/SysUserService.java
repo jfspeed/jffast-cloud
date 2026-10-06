@@ -33,6 +33,9 @@ import cn.jfspeed.system.mapper.SysUserRoleMapper;
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
 
+/**
+ * @author jffast
+ */
 @Slf4j
 @Service
 public class SysUserService extends BaseService<SysUserMapper, SysUser>{

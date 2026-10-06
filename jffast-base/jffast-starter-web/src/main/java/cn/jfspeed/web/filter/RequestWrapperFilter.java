@@ -9,6 +9,9 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 
+/**
+ * @author jffast
+ */
 public class RequestWrapperFilter extends OncePerRequestFilter {
 
     

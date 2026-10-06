@@ -6,6 +6,8 @@ import java.util.List;
 
 /**
  * 缓存信息
+ *
+ * @author jffast
  */
 @Data
 public class CacheInfo {

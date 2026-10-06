@@ -32,6 +32,8 @@ import java.util.List;
  * <p>
  * 使用方式：无需XML中手动加 ${params.dataScope}，标注 @DataPermission 后自动生效。
  * 同时支持 MyBatis-Plus 默认方法（selectList, selectPage 等）。
+ *
+ * @author jffast
  */
 @Slf4j
 public class DataScopeInnerInterceptor extends JsqlParserSupport implements InnerInterceptor {

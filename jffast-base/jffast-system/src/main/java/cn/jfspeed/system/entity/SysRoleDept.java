@@ -7,6 +7,8 @@ import lombok.Data;
 
 /**
  * 角色部门关联（当角色数据范围为自定义数据时使用）
+ *
+ * @author jffast
  */
 @Data
 @TableName("sys_role_dept")

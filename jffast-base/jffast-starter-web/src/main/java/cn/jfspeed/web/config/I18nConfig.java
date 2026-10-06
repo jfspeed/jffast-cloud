@@ -18,9 +18,11 @@ import java.util.Locale;
  * {@code allow-bean-definition-overriding=false}（Boot 2.1+ 的默认值）抛
  * {@code BeanDefinitionOverrideException}，**应用完全无法启动**。
  *
- * <p>2026-09-20 在 Cloud 端到端验收时实测暴露（编译期完全看不出来，静态检查也发现不了）。
+ * <p>此类问题只有端到端启动实测才暴露（编译期完全看不出来，静态检查也发现不了）。
  * 保留 {@code jffast-common} 那份：它所在的模块更底层、恒在 classpath 上，且
  * {@code messages*.properties} 资源本身就放在该模块里。
+ *
+ * @author jffast
  */
 @Configuration
 public class I18nConfig {

@@ -3,6 +3,9 @@ package cn.jfspeed.system.domain.dto;
 import java.util.HashMap;
 import java.util.Map;
 
+/**
+ * @author jffast
+ */
 public class MetaVo {
     private Object title;
     private String icon;

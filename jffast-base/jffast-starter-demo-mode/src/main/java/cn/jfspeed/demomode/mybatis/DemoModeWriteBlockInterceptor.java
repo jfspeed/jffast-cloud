@@ -24,6 +24,9 @@ import cn.jfspeed.demomode.config.DemoModeProperties;
         @Signature(type = Executor.class, method = "update",
                 args = {MappedStatement.class, Object.class})
 })
+/**
+ * @author jffast
+ */
 public class DemoModeWriteBlockInterceptor implements Interceptor {
 
     private static final Logger log = LoggerFactory.getLogger(DemoModeWriteBlockInterceptor.class);

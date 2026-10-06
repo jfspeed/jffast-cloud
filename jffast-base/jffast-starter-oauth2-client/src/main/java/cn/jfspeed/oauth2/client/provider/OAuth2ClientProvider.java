@@ -9,6 +9,8 @@ import cn.jfspeed.oauth2.client.entity.OAuth2ClientConfig;
  * 内置 github / gitee / microsoft，另有一个配置驱动的 {@link GenericOAuth2Provider} 兜底。
  * <p>
  * 存数据库的 {@link OAuth2ClientConfig#provider} 作为 service 定位 provider 的唯一键。
+ *
+ * @author jffast
  */
 public interface OAuth2ClientProvider {
 

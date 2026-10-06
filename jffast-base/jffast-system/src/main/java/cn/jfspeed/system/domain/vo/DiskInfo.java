@@ -4,6 +4,8 @@ import lombok.Data;
 
 /**
  * 磁盘信息
+ *
+ * @author jffast
  */
 @Data
 public class DiskInfo {

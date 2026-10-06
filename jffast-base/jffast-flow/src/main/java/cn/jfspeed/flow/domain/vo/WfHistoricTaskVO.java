@@ -12,7 +12,7 @@ import java.util.Date;
  * <p>与 {@link WfProcessDefinitionVO} 同理：**不要把 Flowable 实体直接返回给前端**。
  * 历史任务的实现类同样带引擎内部结构（{@code revision}、{@code originalPersistentState} 等），
  * 直接序列化会把内部状态整个吐出去（单条就能到几 KB），而前端要的扁平字段反而取不到。
- * 2026-09-22 端到端验收在 {@code /flow/history/instance/page} 上实测到这种"能返回但不合用"的响应。
+ * 端到端实测曾在 {@code /flow/history/instance/page} 上发现这种"能返回但不合用"的响应。
  *
  * <p>字段与前端列一一对应（{@code pages/flow/task/done.vue} 与审批历史抽屉的 columns）：
  * name / assignee / startTime / endTime / durationInMillis / deleteReason / processInstanceId / processDefinitionName。
@@ -27,6 +27,7 @@ import java.util.Date;
  * @param processInstanceId   所属流程实例 ID
  * @param processDefinitionId 所属流程定义 ID
  * @param taskDefinitionKey   节点定义 key
+ * @author jffast
  */
 @Schema(description = "历史任务")
 public record WfHistoricTaskVO(

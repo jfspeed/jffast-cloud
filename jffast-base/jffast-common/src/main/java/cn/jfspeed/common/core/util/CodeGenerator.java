@@ -23,6 +23,9 @@ import org.springframework.stereotype.Component;
 import cn.jfspeed.common.core.util.generator.IdUtils;
 import jakarta.annotation.Resource;
 
+/**
+ * @author jffast
+ */
 @Component
 public class CodeGenerator {
 

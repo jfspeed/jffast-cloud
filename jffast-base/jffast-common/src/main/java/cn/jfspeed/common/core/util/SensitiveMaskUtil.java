@@ -16,6 +16,8 @@ import cn.jfspeed.common.core.annotation.SensitiveMask;
  *     <li>字符串按规则脱敏</li>
  *     <li>文本正则脱敏：手机号、身份证号、邮箱、密码/密钥/token 等</li>
  * </ul>
+ *
+ * @author jffast
  */
 public class SensitiveMaskUtil {
 

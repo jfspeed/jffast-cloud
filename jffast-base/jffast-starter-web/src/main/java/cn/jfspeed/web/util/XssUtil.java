@@ -6,6 +6,8 @@ package cn.jfspeed.web.util;
  * 供 {@link cn.jfspeed.web.filter.XssHttpServletRequestWrapper} 使用，
  * 仅对 form/query/header 等表单参数做轻量级 HTML 实体转义，避免破坏 JSON 请求体中的正常字符。
  * </p>
+ *
+ * @author jffast
  */
 public class XssUtil {
 

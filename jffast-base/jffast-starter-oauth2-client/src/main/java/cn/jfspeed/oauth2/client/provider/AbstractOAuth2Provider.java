@@ -19,6 +19,8 @@ import java.util.function.Function;
  * 通用厂商实现基类：承载 authorize 引导 URL 拼装与令牌换取/解析的公共逻辑。
  * <p>
  * 各厂商子类只需提供默认 URL 模板与默认 scope；具体接入配置始终以数据库为准。
+ *
+ * @author jffast
  */
 public abstract class AbstractOAuth2Provider implements OAuth2ClientProvider {
 

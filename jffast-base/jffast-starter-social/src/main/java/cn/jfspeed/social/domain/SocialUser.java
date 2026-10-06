@@ -3,6 +3,9 @@ package cn.jfspeed.social.domain;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 
+/**
+ * @author jffast
+ */
 @Data
 @Schema(title = "社交用户信息")
 public class SocialUser {

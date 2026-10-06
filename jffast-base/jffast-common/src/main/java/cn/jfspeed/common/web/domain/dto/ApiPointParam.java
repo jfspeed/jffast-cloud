@@ -4,6 +4,9 @@ import lombok.Data;
 
 import jakarta.validation.constraints.NotBlank;
 
+/**
+ * @author jffast
+ */
 @Data
 public class ApiPointParam {
 

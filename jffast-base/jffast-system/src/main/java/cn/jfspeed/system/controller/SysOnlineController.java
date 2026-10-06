@@ -15,6 +15,9 @@ import jakarta.annotation.Resource;
 import java.util.List;
 import java.util.Objects;
 
+/**
+ * @author jffast
+ */
 @RestController
 @RequestMapping("/sys/online")
 @Tag(name = "在线用户")

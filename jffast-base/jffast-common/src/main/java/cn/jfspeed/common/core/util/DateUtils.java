@@ -6,6 +6,9 @@ import java.time.temporal.ChronoUnit;
 import java.util.Calendar;
 import java.util.Date;
 
+/**
+ * @author jffast
+ */
 public class DateUtils {
 
     private static final String DATE_FORMAT = "yyyy-MM-dd";

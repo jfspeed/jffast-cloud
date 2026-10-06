@@ -16,6 +16,8 @@ import cn.jfspeed.file.config.FileStorageProperties;
 
 /**
  * 本地文件路径穿越防护用例（P2 整改）。
+ *
+ * @author jffast
  */
 class LocalFileStorageServicePathTest {
 

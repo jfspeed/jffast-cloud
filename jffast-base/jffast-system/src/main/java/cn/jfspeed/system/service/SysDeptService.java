@@ -18,6 +18,8 @@ import java.util.stream.Collectors;
 
 /**
  * 部门 服务实现*
+ *
+ * @author jffast
  */
 @Service
 public class SysDeptService extends BaseService<SysDeptMapper, SysDept>{

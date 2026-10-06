@@ -26,6 +26,9 @@ import org.springframework.web.bind.annotation.*;
 import jakarta.annotation.Resource;
 import java.util.Map;
 
+/**
+ * @author jffast
+ */
 @RestController
 @RequestMapping("/sys/role")
 @Tag(name = "角色管理")

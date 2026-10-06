@@ -10,6 +10,9 @@ import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+/**
+ * @author jffast
+ */
 class ApiParamSignUtilTest {
 
     @Nested

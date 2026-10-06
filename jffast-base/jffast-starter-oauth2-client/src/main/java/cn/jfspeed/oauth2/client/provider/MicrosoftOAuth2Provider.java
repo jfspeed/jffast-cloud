@@ -3,6 +3,8 @@ package cn.jfspeed.oauth2.client.provider;
 
 /**
  * Microsoft（Azure AD / Entra ID）默认实现。
+ *
+ * @author jffast
  */
 public class MicrosoftOAuth2Provider extends AbstractOAuth2Provider {
 

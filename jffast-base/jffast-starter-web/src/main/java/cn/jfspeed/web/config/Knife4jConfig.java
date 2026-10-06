@@ -13,6 +13,8 @@ import org.springframework.context.annotation.Configuration;
 /**
  * 接口文档（Knife4j / springdoc）。
  * 由 {@code jffast.swagger.enabled} 控制（默认开启；生产 profile 设为 false 时不装配）。
+ *
+ * @author jffast
  */
 @Configuration
 @ConditionalOnProperty(prefix = "jffast.swagger", name = "enabled", havingValue = "true", matchIfMissing = true)

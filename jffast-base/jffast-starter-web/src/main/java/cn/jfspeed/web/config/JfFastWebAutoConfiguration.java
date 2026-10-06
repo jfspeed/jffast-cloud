@@ -15,6 +15,9 @@ import cn.jfspeed.web.filter.RequestWrapperFilter;
 import cn.jfspeed.web.filter.TraceIdFilter;
 import cn.jfspeed.web.filter.XssFilter;
 
+/**
+ * @author jffast
+ */
 @AutoConfiguration
 @ConditionalOnClass(DispatcherServlet.class)
 @EnableConfigurationProperties(WebProperties.class)

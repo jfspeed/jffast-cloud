@@ -5,6 +5,8 @@ package cn.jfspeed.mybatis.config;
  * <p>
  * 由 DataPermissionAspect 设置，由 DataScopeInnerInterceptor 读取。
  * 确保数据权限SQL在同一线程内的多个Mapper调用中自动生效。
+ *
+ * @author jffast
  */
 public class DataScopeContext {
 

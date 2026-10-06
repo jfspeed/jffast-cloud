@@ -9,6 +9,8 @@ import java.util.List;
 /**
  * 用户新增/修改请求体。
  * 与实体分离：不暴露 salt / createBy / dataScope 等敏感或派生字段。
+ *
+ * @author jffast
  */
 @Data
 @Schema(description = "用户保存请求")

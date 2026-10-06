@@ -27,6 +27,7 @@ import java.util.Date;
  * @param startUserId               发起人 ID
  * @param suspended                 是否挂起
  * @param activityId                当前节点 ID
+ * @author jffast
  */
 @Schema(description = "运行中流程实例")
 public record WfProcessInstanceVO(

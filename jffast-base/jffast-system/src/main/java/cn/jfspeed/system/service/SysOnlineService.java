@@ -14,6 +14,8 @@ import java.util.List;
 
 /**
  * 在线用户 服务
+ *
+ * @author jffast
  */
 @Service
 public class SysOnlineService {

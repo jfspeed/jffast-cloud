@@ -6,6 +6,8 @@ import cn.jfspeed.common.core.annotation.SensitiveMask;
  * 敏感字段脱敏处理器。
  * <p>
  * 根据 {@link SensitiveMask} 注解配置对字符串进行脱敏，供 Jackson、Excel、日志等复用。
+ *
+ * @author jffast
  */
 public class SensitiveMaskProcessor {
 

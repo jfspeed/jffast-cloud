@@ -8,6 +8,9 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 
+/**
+ * @author jffast
+ */
 @Data
 @EqualsAndHashCode(callSuper = true)
 @TableName("sys_log")

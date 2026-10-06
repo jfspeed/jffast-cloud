@@ -79,7 +79,7 @@ public class WfProcessController {
                             @RequestParam(defaultValue = "10") Integer pageSize) {
         long total = flowService.countProcessDefinitions(processKey, category);
         // **必须映射为 VO**：Flowable 的 ProcessDefinitionEntityImpl 带惰性属性（identityLinks 等），
-        // 直接交给 Jackson 序列化会在响应体写出时抛 NPE → code=500、页面拿不到数据（缺陷 #28）。
+        // 直接交给 Jackson 序列化会在响应体写出时抛 NPE → code=500、页面拿不到数据。
         List<WfProcessDefinitionVO> list = flowService.listProcessDefinitions(processKey, category, (pageNo - 1) * pageSize, pageSize)
                 .stream().map(WfProcessDefinitionVO::from).toList();
         Map<String, Object> result = new HashMap<>(4);

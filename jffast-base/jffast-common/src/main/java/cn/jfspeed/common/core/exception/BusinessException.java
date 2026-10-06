@@ -3,6 +3,9 @@ package cn.jfspeed.common.core.exception;
 import cn.jfspeed.common.core.enums.IErrorCode;
 import cn.jfspeed.common.core.util.MessageUtil;
 
+/**
+ * @author jffast
+ */
 public class BusinessException extends RuntimeException {
     private Integer code;
     private String message;

@@ -20,6 +20,9 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 import java.io.File;
 import java.nio.file.Paths;
 
+/**
+ * @author jffast
+ */
 @Slf4j
 @Configuration
 public class WebMvcConfig implements WebMvcConfigurer {

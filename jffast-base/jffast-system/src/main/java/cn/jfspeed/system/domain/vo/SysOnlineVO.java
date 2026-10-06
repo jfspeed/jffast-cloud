@@ -5,6 +5,8 @@ import lombok.Data;
 
 /**
  * 在线用户 VO
+ *
+ * @author jffast
  */
 @Data
 @Schema(description = "在线用户")

@@ -10,6 +10,8 @@ import java.util.Map;
 
 /**
  * XSS请求包装类，用于过滤请求参数中的XSS攻击代码
+ *
+ * @author jffast
  */
 public class XssHttpServletRequestWrapper extends HttpServletRequestWrapper {
 

@@ -32,6 +32,9 @@ import cn.jfspeed.system.service.SysMenuService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 
+/**
+ * @author jffast
+ */
 @RestController
 @RequestMapping("/sys/menu")
 @Tag(name = "菜单管理")

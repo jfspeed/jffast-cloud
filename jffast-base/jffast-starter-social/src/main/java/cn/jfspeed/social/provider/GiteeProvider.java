@@ -11,6 +11,9 @@ import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
+/**
+ * @author jffast
+ */
 public class GiteeProvider implements SocialLoginProvider {
 
     private static final String AUTH_URL = "https://gitee.com/oauth/authorize";

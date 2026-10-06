@@ -8,6 +8,8 @@ import java.util.Locale;
 
 /**
  * 国际化工具类
+ *
+ * @author jffast
  */
 @Component
 public class MessageUtil {

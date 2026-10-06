@@ -33,6 +33,9 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 
+/**
+ * @author jffast
+ */
 @Tag(name = "系统通知")
 @RestController
 @RequestMapping("/sys/notification")

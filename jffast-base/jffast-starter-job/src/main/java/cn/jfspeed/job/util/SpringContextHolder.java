@@ -5,6 +5,9 @@ import org.springframework.context.ApplicationContext;
 import org.springframework.context.ApplicationContextAware;
 import org.springframework.lang.NonNull;
 
+/**
+ * @author jffast
+ */
 public class SpringContextHolder implements ApplicationContextAware {
 
     private static ApplicationContext applicationContext;

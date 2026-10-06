@@ -8,6 +8,9 @@ import org.junit.jupiter.api.Test;
 import cn.jfspeed.common.core.annotation.SensitiveMask;
 import cn.jfspeed.common.core.util.SensitiveMaskUtil;
 
+/**
+ * @author jffast
+ */
 @DisplayName("SensitiveMaskUtil 脱敏工具测试")
 class SensitiveMaskUtilTest {
 

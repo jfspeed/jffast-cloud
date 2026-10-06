@@ -21,6 +21,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
+/**
+ * @author jffast
+ */
 @Slf4j
 public class SocialLoginService {
 

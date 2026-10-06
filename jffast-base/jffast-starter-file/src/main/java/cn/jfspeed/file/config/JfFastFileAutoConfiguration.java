@@ -12,6 +12,9 @@ import cn.jfspeed.file.service.LocalFileStorageService;
 import cn.jfspeed.file.service.MinIOFileStorageService;
 import io.minio.MinioClient;
 
+/**
+ * @author jffast
+ */
 @AutoConfiguration
 @ConditionalOnClass(FileStorageService.class)
 @EnableConfigurationProperties(FileStorageProperties.class)

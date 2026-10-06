@@ -6,6 +6,8 @@ import lombok.Data;
 
 /**
  * 修改个人资料请求体（仅当前登录用户允许的字段）。
+ *
+ * @author jffast
  */
 @Data
 @Schema(description = "个人资料修改请求")

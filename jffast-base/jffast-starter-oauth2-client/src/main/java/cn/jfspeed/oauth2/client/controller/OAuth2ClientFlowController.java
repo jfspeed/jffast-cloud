@@ -28,6 +28,9 @@ import org.springframework.web.bind.annotation.*;
 // 匿名端点：授权码流程的 authorize / callback 回调无法携带登录态 —— 已在
 // {@code jffast.security.auth-excludes} 放行，故不加 {@code @SaCheckPermission}
 // （白名单与理由见 jffast-boot 的 EndpointPermissionAnnotationTest）。
+/**
+ * @author jffast
+ */
 public class OAuth2ClientFlowController {
 
     private final OAuth2ClientService clientService;

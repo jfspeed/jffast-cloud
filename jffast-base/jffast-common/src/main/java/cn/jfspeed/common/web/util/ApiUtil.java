@@ -9,6 +9,9 @@ import cn.jfspeed.common.core.exception.BusinessException;
 import java.util.HashMap;
 import java.util.Map;
 
+/**
+ * @author jffast
+ */
 public class ApiUtil {
 
     public static Map<String, String> getRequestMap(ApiPointParam paramDTO, String rsaPrivateKey, String appSecret) {

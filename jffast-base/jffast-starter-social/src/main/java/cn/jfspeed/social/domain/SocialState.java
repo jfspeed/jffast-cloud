@@ -6,6 +6,9 @@ import lombok.Data;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 
+/**
+ * @author jffast
+ */
 @Data
 public class SocialState {
 

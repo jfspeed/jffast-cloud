@@ -2,6 +2,9 @@ package cn.jfspeed.common.core.util;
 
 import com.github.yitter.idgen.YitIdHelper;
 
+/**
+ * @author jffast
+ */
 public class IdUtils {
 
     public static String ulid() {

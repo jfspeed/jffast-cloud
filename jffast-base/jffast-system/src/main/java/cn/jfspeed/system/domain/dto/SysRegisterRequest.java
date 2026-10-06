@@ -5,6 +5,9 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
 import lombok.Data;
 
+/**
+ * @author jffast
+ */
 @Data
 @Schema(description = "用户注册请求")
 public class SysRegisterRequest {

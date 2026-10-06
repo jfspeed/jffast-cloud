@@ -10,6 +10,9 @@ import org.apache.commons.codec.digest.DigestUtils;
 
 import lombok.extern.slf4j.Slf4j;
 
+/**
+ * @author jffast
+ */
 @Slf4j
 public class SignUtils {
 

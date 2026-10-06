@@ -9,6 +9,8 @@ import java.util.Map;
 
 /**
  * 菜单权限表 Mapper 接口
+ *
+ * @author jffast
  */
 @Mapper
 public interface SysMenuMapper extends BaseMapper<SysMenu> {

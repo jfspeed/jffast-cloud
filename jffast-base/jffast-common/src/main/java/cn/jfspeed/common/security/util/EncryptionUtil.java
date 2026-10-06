@@ -15,6 +15,9 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.TreeMap;
 
+/**
+ * @author jffast
+ */
 @Slf4j
 public class EncryptionUtil {
     public static final String PBKDF2_ALGORITHM = "PBKDF2WithHmacSHA1";

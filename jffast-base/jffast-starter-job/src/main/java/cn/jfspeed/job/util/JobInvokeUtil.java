@@ -7,6 +7,9 @@ import org.springframework.util.ReflectionUtils;
 
 import java.lang.reflect.Method;
 
+/**
+ * @author jffast
+ */
 public class JobInvokeUtil {
 
     private static final Logger log = LoggerFactory.getLogger(JobInvokeUtil.class);

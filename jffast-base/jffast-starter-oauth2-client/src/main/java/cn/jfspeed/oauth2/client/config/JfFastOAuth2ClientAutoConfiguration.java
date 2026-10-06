@@ -23,6 +23,8 @@ import org.springframework.context.annotation.Bean;
  * 内置 github/gitee/microsoft 三个默认 provider 与一个配置驱动的通用兜底
  * {@code GenericOAuth2Provider}。业务方也可自行声明 {@link OAuth2ClientProvider} / 自定义
  * {@link OAuth2ClientTokenStore} Bean 覆盖默认实现（见各 @ConditionalOnMissingBean）。
+ *
+ * @author jffast
  */
 @AutoConfiguration
 @ConditionalOnClass(OAuth2ClientService.class)

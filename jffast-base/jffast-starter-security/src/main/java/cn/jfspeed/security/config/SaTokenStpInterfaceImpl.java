@@ -6,6 +6,9 @@ import cn.jfspeed.common.security.util.LoginUtil;
 import java.util.ArrayList;
 import java.util.List;
 
+/**
+ * @author jffast
+ */
 public class SaTokenStpInterfaceImpl implements StpInterface {
 
     public List<String> getPermissionList(Object loginId, String loginType) {

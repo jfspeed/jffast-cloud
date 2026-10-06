@@ -21,6 +21,8 @@ import java.io.IOException;
  *
  * <p>优先复用 Micrometer Tracing 产生的 traceId/spanId；若当前链路未开启，则降级生成 ULID。
  * 将 traceId/spanId 写入 MDC 与响应头，方便日志关联与前端排障。</p>
+ *
+ * @author jffast
  */
 @Order(Ordered.HIGHEST_PRECEDENCE + 100)
 public class TraceIdFilter extends OncePerRequestFilter {

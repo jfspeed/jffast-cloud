@@ -22,6 +22,9 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.*;
 
+/**
+ * @author jffast
+ */
 @RestController
 @RequestMapping("/sys/dict")
 @Tag(name = "字典管理")

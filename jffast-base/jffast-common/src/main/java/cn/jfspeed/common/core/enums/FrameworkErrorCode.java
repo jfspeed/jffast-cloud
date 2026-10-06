@@ -1,5 +1,8 @@
 package cn.jfspeed.common.core.enums;
 
+/**
+ * @author jffast
+ */
 public enum FrameworkErrorCode implements IErrorCode {
 
     SUCCESS(200, "请求成功"),

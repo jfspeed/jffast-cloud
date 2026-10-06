@@ -18,6 +18,8 @@ import java.util.List;
 
 /**
  * 通知模板分组
+ *
+ * @author jffast
  */
 @Tag(name = "通知模板分组")
 @RestController

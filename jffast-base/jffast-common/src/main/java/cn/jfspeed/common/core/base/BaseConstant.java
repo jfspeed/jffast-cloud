@@ -1,6 +1,9 @@
 package cn.jfspeed.common.core.base;
 
 
+/**
+ * @author jffast
+ */
 public interface BaseConstant {
     String ROLE_SUPER_ADMIN = "super_admin";
     String ROLE_ID_SUPER_ADMIN = "1";
@@ -13,8 +16,10 @@ public interface BaseConstant {
     Long PARENT_ID = 0L;
     String PARENT_VIEW = "ParentView";
 
-    @Deprecated
-    String initPassword = "A@123456";
+    /**
+     * 初始密码默认值（仅兜底）。生产/交付务必用环境变量 {@code JFFAST_INIT_PASSWORD}
+     * 或配置 {@code jffast.system.init-password} 覆盖，见 {@code JfFastSystemProperties}。
+     */
     String INIT_PASSWORD = "A@123456";
 
     Integer DELETED_NO = 0;

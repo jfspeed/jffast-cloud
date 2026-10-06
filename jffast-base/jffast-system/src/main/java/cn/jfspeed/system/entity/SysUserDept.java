@@ -6,6 +6,8 @@ import lombok.Data;
 
 /**
  * 用户部门关联
+ *
+ * @author jffast
  */
 @Data
 @TableName("sys_user_dept")

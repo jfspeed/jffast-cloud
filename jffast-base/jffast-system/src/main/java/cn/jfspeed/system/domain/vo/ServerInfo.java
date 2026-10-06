@@ -4,6 +4,8 @@ import lombok.Data;
 
 /**
  * 服务器信息
+ *
+ * @author jffast
  */
 @Data
 public class ServerInfo {

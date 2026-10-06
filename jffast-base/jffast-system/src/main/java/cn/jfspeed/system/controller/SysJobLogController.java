@@ -13,6 +13,9 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.web.bind.annotation.*;
 
+/**
+ * @author jffast
+ */
 @RestController
 @RequestMapping("/sys/job/log")
 @Tag(name = "任务执行日志")

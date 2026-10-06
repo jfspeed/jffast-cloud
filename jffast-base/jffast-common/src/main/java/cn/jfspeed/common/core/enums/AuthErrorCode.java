@@ -5,6 +5,8 @@ package cn.jfspeed.common.core.enums;
  * <p>
  * 放在 common 而非 system：{@code LoginUtil} 位于 common，不能反向依赖 system 模块。
  * system 模块可继续使用 {@code SystemErrorCode}（密码/用户/锁定），码值不得与本枚举冲突。
+ *
+ * @author jffast
  */
 public enum AuthErrorCode implements IErrorCode {
 

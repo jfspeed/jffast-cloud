@@ -7,6 +7,9 @@ import java.io.StringWriter;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 
+/**
+ * @author jffast
+ */
 public class CommonUtil {
     /**
      * 截取固定长度字符*

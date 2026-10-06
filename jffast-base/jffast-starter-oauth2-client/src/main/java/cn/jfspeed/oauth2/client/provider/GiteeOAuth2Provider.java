@@ -3,6 +3,8 @@ package cn.jfspeed.oauth2.client.provider;
 
 /**
  * Gitee 默认实现。
+ *
+ * @author jffast
  */
 public class GiteeOAuth2Provider extends AbstractOAuth2Provider {
 

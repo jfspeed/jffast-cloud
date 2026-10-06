@@ -6,6 +6,8 @@ import java.util.List;
 
 /**
  * 系统监控信息
+ *
+ * @author jffast
  */
 @Data
 public class MonitorInfo {

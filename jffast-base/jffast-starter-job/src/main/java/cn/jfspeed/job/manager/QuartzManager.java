@@ -16,6 +16,9 @@ import org.quartz.TriggerBuilder;
 import org.quartz.TriggerKey;
 import org.quartz.impl.matchers.GroupMatcher;
 
+/**
+ * @author jffast
+ */
 public class QuartzManager {
 
     private final Scheduler scheduler;

@@ -13,6 +13,8 @@ import java.lang.annotation.Target;
  * &#64;IgnoreBaseField(deptId = true)
  * public class LearnSubjects extends BaseEntity { ... }
  * </pre>
+ *
+ * @author jffast
  */
 @Target(ElementType.TYPE)
 @Retention(RetentionPolicy.RUNTIME)

@@ -27,6 +27,9 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 
 import jakarta.annotation.Resource;
 
+/**
+ * @author jffast
+ */
 @Service
 @ConditionalOnProperty(name = "jffast.system.notification.enabled", havingValue = "true")
 public class SysNotificationRecordService extends BaseService<SysNotificationRecordMapper, SysNotificationRecord> {

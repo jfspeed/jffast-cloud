@@ -10,6 +10,9 @@ import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+/**
+ * @author jffast
+ */
 class SignUtilsTest {
 
     private static final String SECRET_KEY = "test_secret_key_2024";

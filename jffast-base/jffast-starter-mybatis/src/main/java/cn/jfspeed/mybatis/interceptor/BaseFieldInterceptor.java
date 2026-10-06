@@ -25,6 +25,9 @@ import com.baomidou.mybatisplus.extension.plugins.inner.InnerInterceptor;
 import cn.jfspeed.common.core.annotation.IgnoreBaseField;
 import lombok.extern.slf4j.Slf4j;
 
+/**
+ * @author jffast
+ */
 @Slf4j
 public class BaseFieldInterceptor implements InnerInterceptor {
 

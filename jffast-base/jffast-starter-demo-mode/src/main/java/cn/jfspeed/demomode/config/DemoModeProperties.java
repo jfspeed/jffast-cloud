@@ -16,6 +16,8 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  *       - SysLogMapper      # 操作日志照写（否则连“谁看过演示”都无记录）
  *       - SysJobLogMapper   # 任务日志照写
  * </pre>
+ *
+ * @author jffast
  */
 @ConfigurationProperties(prefix = "jffast.demo-mode")
 public class DemoModeProperties {

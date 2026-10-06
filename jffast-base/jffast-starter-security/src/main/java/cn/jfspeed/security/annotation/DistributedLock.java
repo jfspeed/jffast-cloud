@@ -5,6 +5,8 @@ import java.lang.annotation.*;
 
 /**
  * 分布式锁注解
+ *
+ * @author jffast
  */
 @Target(ElementType.METHOD)
 @Retention(RetentionPolicy.RUNTIME)

@@ -18,6 +18,9 @@ import java.io.Serializable;
 import java.util.*;
 import java.util.stream.Collectors;
 
+/**
+ * @author jffast
+ */
 @Slf4j
 public class LoginUtil {
 

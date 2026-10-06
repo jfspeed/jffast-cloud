@@ -11,6 +11,9 @@ import cn.jfspeed.system.entity.SysJobLog;
 import cn.jfspeed.system.mapper.SysJobLogMapper;
 import org.springframework.stereotype.Service;
 
+/**
+ * @author jffast
+ */
 @Service
 public class SysJobLogService extends BaseService<SysJobLogMapper, SysJobLog> {
 

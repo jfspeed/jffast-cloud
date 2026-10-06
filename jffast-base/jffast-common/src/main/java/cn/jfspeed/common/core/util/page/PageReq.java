@@ -7,6 +7,9 @@ import lombok.Getter;
 import lombok.Setter;
 import org.springframework.beans.BeanUtils;
 
+/**
+ * @author jffast
+ */
 @Getter
 @Setter
 @Schema(title = "分页查询实体类")

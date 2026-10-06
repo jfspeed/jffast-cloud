@@ -9,6 +9,9 @@ import lombok.Data;
 import lombok.EqualsAndHashCode;
 
 
+/**
+ * @author jffast
+ */
 @Data
 @EqualsAndHashCode(callSuper = true)
 @TableName("sys_safe")

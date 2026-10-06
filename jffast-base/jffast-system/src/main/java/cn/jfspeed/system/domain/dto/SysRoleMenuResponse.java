@@ -4,6 +4,9 @@ import lombok.Data;
 
 import java.io.Serializable;
 
+/**
+ * @author jffast
+ */
 @Data
 public class SysRoleMenuResponse implements Serializable {
     private Long roleId;

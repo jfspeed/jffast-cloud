@@ -6,6 +6,9 @@ import lombok.Data;
 
 import java.io.Serializable;
 
+/**
+ * @author jffast
+ */
 @Data
 @Schema(title = "修改密码请求")
 public class SysPasswordRequest implements Serializable {

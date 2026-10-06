@@ -9,6 +9,8 @@ import lombok.EqualsAndHashCode;
 
 /**
  * 通知模板分组实体
+ *
+ * @author jffast
  */
 @Data
 @EqualsAndHashCode(callSuper = true)

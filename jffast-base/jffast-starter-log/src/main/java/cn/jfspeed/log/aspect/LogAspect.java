@@ -26,6 +26,9 @@ import java.lang.reflect.Constructor;
 import java.lang.reflect.Method;
 import java.sql.SQLException;
 
+/**
+ * @author jffast
+ */
 @Slf4j
 @Aspect
 public class LogAspect {

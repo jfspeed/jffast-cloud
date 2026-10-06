@@ -6,6 +6,9 @@ import cn.jfspeed.common.data.base.BaseEntity;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 
+/**
+ * @author jffast
+ */
 @Data
 @EqualsAndHashCode(callSuper = true)
 @TableName("sys_social_bind")

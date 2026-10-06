@@ -2,6 +2,9 @@ package cn.jfspeed.job.handler;
 
 import org.quartz.JobExecutionContext;
 
+/**
+ * @author jffast
+ */
 public class JobExecutionContextHolder {
 
     private static final ThreadLocal<JobExecutionContext> CONTEXT = new ThreadLocal<>();

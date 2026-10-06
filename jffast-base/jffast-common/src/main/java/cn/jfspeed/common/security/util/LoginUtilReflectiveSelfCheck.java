@@ -26,6 +26,8 @@ import java.util.List;
  * 此前用 {@code Object.class} 解析不到会静默失败；现已修正为 {@code Serializable.class}）。
  * 若要把这些点也升级为启动即失败，把下方 {@code checkClass} 收集到的缺失项改为
  * {@code throw new IllegalStateException(...)} 即可。
+ *
+ * @author jffast
  */
 @Slf4j
 @Component

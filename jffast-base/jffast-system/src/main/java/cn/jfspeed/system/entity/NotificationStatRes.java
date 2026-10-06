@@ -7,6 +7,9 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Getter;
 import lombok.Setter;
 
+/**
+ * @author jffast
+ */
 @Getter
 @Setter
 @Schema(title = "通知发送统计响应")

@@ -28,6 +28,8 @@ import cn.jfspeed.system.domain.dto.SysPasswordRequest;
  * updatePassword 越权与安全边界用例（P2 整改）。
  * <p>
  * 断言：请求体 userId 与登录态不一致时直接拒绝，不触达 RSA / DB。
+ *
+ * @author jffast
  */
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)

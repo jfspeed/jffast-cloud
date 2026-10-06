@@ -8,6 +8,8 @@ import java.io.Serializable;
  * OAuth2 令牌（客户端换发结果），以 JSON 形式存 Redis 缓存。
  * <p>
  * 时间字段用 epoch 毫秒存储，避免 LocalDateTime 序列化兼容问题。
+ *
+ * @author jffast
  */
 @Data
 public class OAuth2ClientToken implements Serializable {

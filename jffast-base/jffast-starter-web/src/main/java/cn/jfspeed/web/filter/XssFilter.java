@@ -7,6 +7,9 @@ import jakarta.servlet.*;
 import jakarta.servlet.http.HttpServletRequest;
 import java.io.IOException;
 
+/**
+ * @author jffast
+ */
 @Slf4j
 @Order(1)
 public class XssFilter implements Filter {

@@ -15,6 +15,8 @@ import java.lang.annotation.Target;
  * public R save(&#064;RequestBody SysUser user) { ... }
  * </pre>
  * 幂等 key 生成规则：userId + URI + 请求参数 hash
+ *
+ * @author jffast
  */
 @Target(ElementType.METHOD)
 @Retention(RetentionPolicy.RUNTIME)

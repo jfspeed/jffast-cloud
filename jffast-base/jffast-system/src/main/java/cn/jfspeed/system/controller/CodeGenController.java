@@ -22,6 +22,9 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.annotation.Resource;
 
+/**
+ * @author jffast
+ */
 @RestController
 @RequestMapping("/sys/codegen")
 @Tag(name = "开发 - 代码生成器")

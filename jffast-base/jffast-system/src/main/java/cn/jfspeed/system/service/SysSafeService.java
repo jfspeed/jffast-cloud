@@ -12,6 +12,9 @@ import java.time.LocalDateTime;
 import java.util.Map;
 
 
+/**
+ * @author jffast
+ */
 @Service
 public class SysSafeService extends BaseService<SysSafeMapper, SysSafe> {
 

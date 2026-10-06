@@ -18,6 +18,9 @@ import com.fasterxml.jackson.databind.JsonSerializer;
 import com.fasterxml.jackson.databind.SerializerProvider;
 import com.fasterxml.jackson.databind.module.SimpleModule;
 
+/**
+ * @author jffast
+ */
 @Configuration
 public class JacksonGlobalConfig {
 

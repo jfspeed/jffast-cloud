@@ -13,6 +13,8 @@ import java.util.Map;
 /**
  * 让 {@code @PropertySource} 能加载 YAML（Spring 默认只认 properties）。
  * 没有它时，starter 自带的 application-web-*.yml 会被当 properties 解析、层级丢失而静默失效。
+ *
+ * @author jffast
  */
 public class YamlPropertySourceFactory implements PropertySourceFactory {
 

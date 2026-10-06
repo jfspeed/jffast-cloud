@@ -9,6 +9,9 @@ import lombok.Data;
 import java.io.Serializable;
 import java.time.LocalDateTime;
 
+/**
+ * @author jffast
+ */
 @Data
 public class BaseEmptyEntity implements Serializable {
 

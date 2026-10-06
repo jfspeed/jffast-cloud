@@ -12,6 +12,9 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 
+/**
+ * @author jffast
+ */
 @AutoConfiguration
 @ConditionalOnClass(cn.dev33.satoken.stp.StpInterface.class)
 @EnableConfigurationProperties(SecurityProperties.class)

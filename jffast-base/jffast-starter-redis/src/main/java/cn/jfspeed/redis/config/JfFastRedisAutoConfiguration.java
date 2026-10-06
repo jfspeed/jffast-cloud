@@ -26,6 +26,9 @@ import com.fasterxml.jackson.databind.jsontype.impl.LaissezFaireSubTypeValidator
 
 import java.time.Duration;
 
+/**
+ * @author jffast
+ */
 @AutoConfiguration
 @ConditionalOnClass(RedisConnectionFactory.class)
 @ConditionalOnProperty(prefix = "spring.data.redis", name = "host")

@@ -17,6 +17,8 @@ import cn.jfspeed.demomode.runner.DemoModeSchedulerPauser;
 /**
  * 演示模式自动装配：仅 {@code jffast.demo-mode.enabled=true} 时生效，
  * 默认关闭，对正常环境零开销（bean 都不建）。
+ *
+ * @author jffast
  */
 @AutoConfiguration
 @ConditionalOnProperty(prefix = "jffast.demo-mode", name = "enabled", havingValue = "true")

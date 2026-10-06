@@ -16,6 +16,8 @@ import static org.assertj.core.api.Assertions.assertThat;
  * <p>根因：{@code serverEndpointExporter} 曾无条件创建，{@code @SpringBootTest(webEnvironment = NONE)}
  * 下因缺 {@code ServerContainer} 导致整个上下文启动失败。本测试锁定修复：
  * NONE（ApplicationContextRunner 本身即非 Web 环境）下 service/interceptor 仍可注入，exporter 不建。
+ *
+ * @author jffast
  */
 @DisplayName("WebSocketAutoConfiguration NONE 环境回归测试")
 class WebSocketAutoConfigurationNoneTest {

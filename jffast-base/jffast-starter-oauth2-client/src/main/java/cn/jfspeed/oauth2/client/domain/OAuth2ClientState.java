@@ -8,6 +8,8 @@ import java.util.Base64;
 
 /**
  * OAuth2 授权码模式 state（base64url JSON），用于回调与 token 换发时校验 provider 一致并防 CSRF。
+ *
+ * @author jffast
  */
 @Data
 public class OAuth2ClientState {

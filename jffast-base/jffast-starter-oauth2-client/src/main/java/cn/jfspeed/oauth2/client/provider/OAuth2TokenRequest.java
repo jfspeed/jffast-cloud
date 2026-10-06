@@ -4,6 +4,8 @@ import lombok.Data;
 
 /**
  * 换取令牌的请求参数（client_credentials 或 authorization_code 用）。
+ *
+ * @author jffast
  */
 @Data
 public class OAuth2TokenRequest {

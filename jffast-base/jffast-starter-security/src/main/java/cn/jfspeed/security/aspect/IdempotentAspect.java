@@ -21,6 +21,8 @@ import jakarta.servlet.http.HttpServletRequest;
  * 幂等性切面
  * <p>
  * 基于 Redis SETNX 实现，key = idempotent:{userId}:{URI}:{paramsHash}
+ *
+ * @author jffast
  */
 @Aspect
 public class IdempotentAspect {

@@ -7,7 +7,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * @author zhaoyahui
+ * @author jffast
  * @date 2024/1/23 16:51
  * @desc  菜单类型枚举
  */

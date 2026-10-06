@@ -14,6 +14,8 @@ import cn.jfspeed.common.core.util.SensitiveMaskProcessor;
 
 /**
  * Excel 导出时识别 {@link SensitiveMask} 注解并进行字段脱敏。
+ *
+ * @author jffast
  */
 public class SensitiveMaskCellWriteHandler implements CellWriteHandler {
 

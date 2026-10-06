@@ -3,6 +3,9 @@ package cn.jfspeed.common.web.domain.dto;
 import cn.hutool.json.JSONObject;
 import lombok.Data;
 
+/**
+ * @author jffast
+ */
 @Data
 public class HttpResult {
     private int httpCode;

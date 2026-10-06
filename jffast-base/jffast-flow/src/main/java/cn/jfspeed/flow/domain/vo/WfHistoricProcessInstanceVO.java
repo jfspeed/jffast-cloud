@@ -27,6 +27,7 @@ import java.util.Date;
  * @param startUserId               发起人
  * @param deleteReason              结束原因（正常结束为 null）
  * @param businessStatus            业务状态
+ * @author jffast
  */
 @Schema(description = "历史流程实例")
 public record WfHistoricProcessInstanceVO(

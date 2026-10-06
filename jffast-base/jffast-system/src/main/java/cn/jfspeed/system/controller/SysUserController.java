@@ -51,6 +51,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
+/**
+ * @author jffast
+ */
 @RestController
 @RequestMapping("/sys/user")
 @Tag(name = "用户管理")

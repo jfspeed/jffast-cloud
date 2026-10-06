@@ -19,6 +19,8 @@ import java.util.Map;
 
 /**
  * 字典 服务实现*
+ *
+ * @author jffast
  */
 @Service
 public class SysDictService extends BaseService<SysDictMapper, SysDict>{

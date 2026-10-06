@@ -1,7 +1,7 @@
 package cn.jfspeed.redis.util;
 
 /**
- * @author zhaoyahui
+ * @author jffast
  * @date 2024/1/15 10:16
  * @desc
  */

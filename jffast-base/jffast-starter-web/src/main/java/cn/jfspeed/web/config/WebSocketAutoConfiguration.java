@@ -18,6 +18,8 @@ import org.springframework.web.socket.server.standard.ServerEndpointExporter;
 
 /**
  * WebSocket 自动配置
+ *
+ * @author jffast
  */
 @Slf4j
 @AutoConfiguration

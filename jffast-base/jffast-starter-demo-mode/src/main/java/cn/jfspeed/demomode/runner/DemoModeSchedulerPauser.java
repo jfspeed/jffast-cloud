@@ -14,6 +14,8 @@ import org.springframework.core.annotation.Order;
  * <p>
  * 任务定义 CRUD 照常（走 DB 写短路，返回成功不入库）；手动触发由
  * {@code DemoModeSideEffectAspect} 拦截并明示。仅演示 profile 装配本类。
+ *
+ * @author jffast
  */
 @Order(Ordered.LOWEST_PRECEDENCE)
 public class DemoModeSchedulerPauser implements ApplicationRunner {

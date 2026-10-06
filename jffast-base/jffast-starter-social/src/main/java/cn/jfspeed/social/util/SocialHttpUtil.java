@@ -11,6 +11,9 @@ import org.springframework.web.reactive.function.client.WebClient;
 import java.net.URI;
 import java.util.Map;
 
+/**
+ * @author jffast
+ */
 @Slf4j
 public class SocialHttpUtil {
 

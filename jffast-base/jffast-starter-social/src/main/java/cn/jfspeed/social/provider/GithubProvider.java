@@ -11,6 +11,9 @@ import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
+/**
+ * @author jffast
+ */
 public class GithubProvider implements SocialLoginProvider {
 
     private static final String AUTH_URL = "https://github.com/login/oauth/authorize";

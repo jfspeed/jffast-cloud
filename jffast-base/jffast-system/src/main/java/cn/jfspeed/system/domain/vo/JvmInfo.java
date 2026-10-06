@@ -4,6 +4,8 @@ import lombok.Data;
 
 /**
  * JVM 信息
+ *
+ * @author jffast
  */
 @Data
 public class JvmInfo {

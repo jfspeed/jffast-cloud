@@ -16,6 +16,8 @@ import java.util.List;
  * OAuth2 客户端接入配置服务。配置存数据库 sys_oauth2_client_config 表，页面可维护。
  * <p>
  * 直接持 Mapper（不继承 ServiceImpl），便于在 gated AutoConfiguration 中构造器注入。
+ *
+ * @author jffast
  */
 public class OAuth2ClientConfigService {
 

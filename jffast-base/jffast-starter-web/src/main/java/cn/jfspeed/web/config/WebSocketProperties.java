@@ -5,6 +5,8 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 
 /**
  * WebSocket 配置属性
+ *
+ * @author jffast
  */
 @Data
 @ConfigurationProperties(prefix = "jffast.websocket")

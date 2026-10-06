@@ -17,6 +17,9 @@ import org.springframework.web.bind.annotation.*;
 import java.util.List;
 
 
+/**
+ * @author jffast
+ */
 @RestController
 @RequestMapping("/sys/log")
 @Tag(name = "日志管理")

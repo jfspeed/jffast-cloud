@@ -17,6 +17,8 @@ import java.util.List;
  * java -cp "jffast-common/target/classes;$(mvn -pl jffast-common dependency:build-classpath -q -Dmdep.outputFile=-)" cn.jfspeed.common.security.util.RsaKeyGenerator
  * </pre>
  * 或在 IDE 中直接运行此类。
+ *
+ * @author jffast
  */
 public class RsaKeyGenerator {
 

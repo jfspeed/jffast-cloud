@@ -56,6 +56,9 @@ import java.util.stream.Collectors;
 @Tag(name = "登录管理")
 // 匿名端点：验证码 / 登录 / 手机号登录 / 登出在登录前必须可达 —— 由 Sa-Token 登录态校验兜底，
 // 故不加 {@code @SaCheckPermission}（白名单与理由见 jffast-boot 的 EndpointPermissionAnnotationTest）。
+/**
+ * @author jffast
+ */
 public class SysLoginController {
 
     @Resource

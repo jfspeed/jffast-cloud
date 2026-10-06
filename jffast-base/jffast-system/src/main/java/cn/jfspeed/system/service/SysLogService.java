@@ -19,6 +19,9 @@ import java.time.LocalDateTime;
 import java.util.List;
 
 
+/**
+ * @author jffast
+ */
 @Service
 public class SysLogService extends BaseService<SysLogMapper, SysLog>{
 

@@ -13,6 +13,8 @@ import cn.jfspeed.system.domain.vo.ServerInfo;
 
 /**
  * SysMonitorService 单元测试
+ *
+ * @author jffast
  */
 class SysMonitorServiceTest {
 

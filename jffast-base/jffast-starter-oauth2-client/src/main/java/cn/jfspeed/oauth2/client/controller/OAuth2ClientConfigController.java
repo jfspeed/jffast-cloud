@@ -22,6 +22,8 @@ import org.springframework.web.bind.annotation.*;
  * <p>
  * 加 @ConditionalOnProperty：Starter 关闭时本类不注册（否则构造器注入的 Service Bean
  * 不存在会导致启动失败），业务方引入依赖但不启用时零影响。
+ *
+ * @author jffast
  */
 @RestController
 @ConditionalOnProperty(name = "jffast.oauth2.client.enabled", havingValue = "true")

@@ -5,6 +5,9 @@ import java.util.List;
 import jakarta.validation.constraints.NotBlank;
 import lombok.Data;
 
+/**
+ * @author jffast
+ */
 @Data
 public class SaveLocalRequest {
     @NotBlank(message = "表名不能为空")

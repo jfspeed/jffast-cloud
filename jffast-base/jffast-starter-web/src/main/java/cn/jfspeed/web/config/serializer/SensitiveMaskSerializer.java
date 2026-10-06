@@ -10,6 +10,9 @@ import cn.jfspeed.common.core.util.SensitiveMaskProcessor;
 
 import java.io.IOException;
 
+/**
+ * @author jffast
+ */
 public class SensitiveMaskSerializer extends JsonSerializer<String> implements ContextualSerializer {
 
     private SensitiveMask.MaskType maskType = SensitiveMask.MaskType.MIDDLE_MASK;

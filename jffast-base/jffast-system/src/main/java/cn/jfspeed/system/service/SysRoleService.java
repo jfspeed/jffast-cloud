@@ -27,6 +27,8 @@ import java.util.Set;
 
 /**
  * 角色信息服务实现类
+ *
+ * @author jffast
  */
 @Service
 public class SysRoleService extends BaseService<SysRoleMapper, SysRole>{

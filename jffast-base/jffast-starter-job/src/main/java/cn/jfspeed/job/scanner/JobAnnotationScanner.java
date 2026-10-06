@@ -15,6 +15,9 @@ import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.stream.Collectors;
 
+/**
+ * @author jffast
+ */
 public class JobAnnotationScanner implements BeanPostProcessor {
 
     private final List<JobTargetInfo> jobTargets = new CopyOnWriteArrayList<>();

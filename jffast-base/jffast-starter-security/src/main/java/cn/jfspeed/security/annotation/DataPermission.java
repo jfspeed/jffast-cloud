@@ -18,6 +18,8 @@ import java.lang.annotation.*;
  * {@code @DataPermission(deptField = "d.id", userField = "u.id")}
  * public PageRes<User> page(Map<String, Object> params) { ... }
  * </pre>
+ *
+ * @author jffast
  */
 @Target(ElementType.METHOD)
 @Retention(RetentionPolicy.RUNTIME)

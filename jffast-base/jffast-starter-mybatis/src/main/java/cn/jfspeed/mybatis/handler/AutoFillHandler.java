@@ -8,6 +8,9 @@ import org.apache.ibatis.reflection.MetaObject;
 
 import java.time.LocalDateTime;
 
+/**
+ * @author jffast
+ */
 @Slf4j
 public class AutoFillHandler implements MetaObjectHandler {
 

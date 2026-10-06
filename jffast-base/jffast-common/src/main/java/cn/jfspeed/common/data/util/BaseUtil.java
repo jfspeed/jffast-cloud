@@ -1,7 +1,7 @@
 package cn.jfspeed.common.data.util;
 
 /**
- * @author zhaoyahui
+ * @author jffast
  * @date 2024/1/15 10:14
  * @desc
  */

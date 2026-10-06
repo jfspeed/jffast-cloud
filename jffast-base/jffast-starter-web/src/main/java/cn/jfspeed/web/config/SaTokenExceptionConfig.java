@@ -39,6 +39,8 @@ import lombok.extern.slf4j.Slf4j;
  * 顺序不确定，一旦通用 advice 排在前面，NotLoginException 就会被它兜成
  * HTTP 200 + code 500，本类的 401 处理器永远轮不到。
  * 因此这里显式声明最高优先级，保证仅在两个类之间改变顺序，不影响其它 advice。
+ *
+ * @author jffast
  */
 @Slf4j
 @RestControllerAdvice

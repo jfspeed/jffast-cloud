@@ -6,7 +6,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
 /**
- * @author zhaoyahui
+ * @author jffast
  * @date 2025/10/4 10:20
  * @desc 自定义ID生成*
  */

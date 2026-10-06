@@ -18,6 +18,8 @@ import java.util.Map;
 
 /**
  * 通知模板
+ *
+ * @author jffast
  */
 @Tag(name = "通知模板")
 @RestController

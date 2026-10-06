@@ -19,7 +19,7 @@ import java.io.Serializable;
  *   ->ProcessDefinitionEntityImpl["identityLinks"]
  * </pre>
  * 表现为 {@code GET /flow/process/definition/page} 返回 {@code code=500}、前端「流程定义」页空白。
- * 2026-09-22 Cloud 端到端验收实测（单元测试用 mock 的 service，所以照不出来）。
+ * 端到端实测才暴露（单元测试用 mock 的 service，照不出来）。
  *
  * <p>同理，**任何把 Flowable 实体直接返回给前端的接口都要先映射**。字段与前端表格列一一对应
  * （{@code pages/flow/definition/index.vue} 的 columns：name/key/version/category/suspended + 操作用的 id/deploymentId）。
@@ -34,6 +34,7 @@ import java.io.Serializable;
  * @param resourceName         BPMN 资源文件名
  * @param diagramResourceName  流程图资源文件名
  * @param description          描述
+ * @author jffast
  */
 @Schema(description = "流程定义")
 public record WfProcessDefinitionVO(

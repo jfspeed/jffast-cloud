@@ -31,6 +31,9 @@ import jakarta.validation.ConstraintViolationException;
 import lombok.extern.slf4j.Slf4j;
 
 
+/**
+ * @author jffast
+ */
 @Slf4j
 @RestControllerAdvice
 public class GlobalExceptionConfig {

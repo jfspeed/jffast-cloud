@@ -10,6 +10,8 @@ import java.util.Map;
 
 /**
  * 部门 Mapper 接口
+ *
+ * @author jffast
  */
 @Mapper
 public interface SysDeptMapper extends BaseMapper<SysDept> {

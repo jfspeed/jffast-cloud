@@ -14,6 +14,8 @@ import java.util.List;
 
 /**
  * 通知模板分组服务
+ *
+ * @author jffast
  */
 @Service
 public class SysNotificationTemplateGroupService extends BaseService<SysNotificationTemplateGroupMapper, SysNotificationTemplateGroup> {

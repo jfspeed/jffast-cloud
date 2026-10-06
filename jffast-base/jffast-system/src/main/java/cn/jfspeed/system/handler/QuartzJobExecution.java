@@ -5,7 +5,7 @@ import cn.jfspeed.job.handler.DefaultQuartzJob;
 /**
  * 任务执行体（**兼容别名**）。
  *
- * <p>2026-09-23 起执行体已下沉到 `jffast-starter-job` 的 {@link DefaultQuartzJob}
+ * <p>执行体已下沉到 `jffast-starter-job` 的 {@link DefaultQuartzJob}
  * （带 Redis 分布式锁 + 自带 `sys_job_log` 落库 + 归属服务语义）。
  *
  * <p><b>为什么这个类不能删</b>（单体实测教训）：单体形态用的是 Quartz **JDBC jobstore**

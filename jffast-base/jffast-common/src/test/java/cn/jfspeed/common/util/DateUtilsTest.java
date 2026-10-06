@@ -11,6 +11,9 @@ import java.util.Date;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+/**
+ * @author jffast
+ */
 class DateUtilsTest {
 
     @Nested

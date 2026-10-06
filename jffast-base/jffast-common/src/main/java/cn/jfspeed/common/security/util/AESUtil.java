@@ -16,6 +16,8 @@ import java.nio.charset.StandardCharsets;
  * 注意：生产环境务必通过环境变量或 {@link #init(String, String)} 设置密钥，
  * 禁止在代码中硬编码密钥。
  * </p>
+ *
+ * @author jffast
  */
 public class AESUtil {
     private static String encodeKey;
