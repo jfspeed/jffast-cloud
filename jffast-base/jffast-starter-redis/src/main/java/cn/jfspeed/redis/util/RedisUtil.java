@@ -14,7 +14,9 @@ import org.springframework.data.redis.core.ZSetOperations;
 import org.springframework.data.redis.core.script.DefaultRedisScript;
 import org.springframework.util.CollectionUtils;
 
-import java.text.SimpleDateFormat;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.util.Calendar;
 import java.util.Collections;
 import java.util.Date;
@@ -27,11 +29,11 @@ import java.util.concurrent.TimeUnit;
 public class RedisUtil {
     private static RedisTemplate redisTemplate;
 
-    // 锁的过期时间（毫秒），避免死*
+    // 锁的过期时间（毫秒），避免死锁
     private static final long LOCK_EXPIRE_TIME = 3000L;
     // 锁的重试间隔（毫秒）
     private static final long LOCK_RETRY_INTERVAL = 100L;
-    // 最大重试次*
+    // 最大重试次数
     private static final int MAX_RETRY_COUNT = 0;
     private RedisUtil() {
     }
@@ -42,9 +44,9 @@ public class RedisUtil {
 
 
     /**
-     * 获取分布式锁（带重试*
+     * 获取分布式锁（带重试）
      * @param lockKey 锁Key
-     * @param requestId 请求ID（防误删*
+     * @param requestId 请求ID（防误删）
      * @return 是否获取成功
      */
     public static boolean tryLock(String lockKey, String requestId) {
@@ -57,9 +59,9 @@ public class RedisUtil {
     /**
      * 带参数的分布式锁获取
      * @param lockKey 锁Key
-     * @param requestId 请求ID（UUID，防误删*
-     * @param expireTime 锁过期时间（毫秒*
-     * @param retryCount 重试次数*表示不重试，只尝*次）
+     * @param requestId 请求ID（UUID，防误删）
+     * @param expireTime 锁过期时间（毫秒）
+     * @param retryCount 重试次数（0 表示不重试，只尝试一次）
      * @return 是否获取成功
      */
     public static boolean tryLock(String lockKey, String requestId, long expireTime, int retryCount) {
@@ -117,11 +119,11 @@ public class RedisUtil {
     }
 
     /**
-     * 累加次数并校验是否超过限制（核心限制方法*
+     * 累加次数并校验是否超过限制（核心限制方法）
      * 时间窗口内原子累加，超过最大次数则返回false，否则返回true
-     * @param key 唯一标识（如登录场景：limit:login:用户账号/IP*
-     * @param timeWindow 时间窗口，单位：秒（*分钟=300秒）
-     * @param maxCount 时间窗口内最大允许次数（如连续失*次则限制*
+     * @param key 唯一标识（如登录场景：limit:login:用户账号/IP）
+     * @param timeWindow 时间窗口，单位：秒（5分钟=300秒）
+     * @param maxCount 时间窗口内最大允许次数（如连续失败5次则限制）
      * @return true-未超过限制（可继续操作），false-超过限制（拒绝操作）
      */
     public static boolean limitCountAndCheck(String key, long timeWindow, int maxCount) {
@@ -249,7 +251,11 @@ public class RedisUtil {
     }
 
     public static long strLen(String key) {
-        return (long)redisTemplate.opsForValue().get(key).toString().length();
+        Object value = redisTemplate.opsForValue().get(key);
+        if (value == null) {
+            return 0;
+        }
+        return (long) value.toString().length();
     }
 
     public static boolean append(String key, String str) {
@@ -552,16 +558,16 @@ public class RedisUtil {
         }
     }
 
-    private static final SimpleDateFormat DATE_FORMAT_DAY = new SimpleDateFormat("yyyyMMdd");
-    private static final SimpleDateFormat DATE_FORMAT_MONTH = new SimpleDateFormat("yyyyMM");
-    private static final SimpleDateFormat DATE_FORMAT_YEAR = new SimpleDateFormat("yyyy");
+    private static final DateTimeFormatter DATE_FORMAT_DAY = DateTimeFormatter.ofPattern("yyyyMMdd").withZone(ZoneId.systemDefault());
+    private static final DateTimeFormatter DATE_FORMAT_MONTH = DateTimeFormatter.ofPattern("yyyyMM").withZone(ZoneId.systemDefault());
+    private static final DateTimeFormatter DATE_FORMAT_YEAR = DateTimeFormatter.ofPattern("yyyy").withZone(ZoneId.systemDefault());
 
     public static long incrByDay(String businessKey) {
         return incrByDay(businessKey, new Date());
     }
 
     public static long incrByDay(String businessKey, Date date) {
-        String key = businessKey + ":incr:daily:" + DATE_FORMAT_DAY.format(date);
+        String key = businessKey + ":incr:daily:" + DATE_FORMAT_DAY.format(date.toInstant());
         long count = incr(key, 1);
         if (count == 1) {
             expire(key, 2 * 24 * 60 * 60);
@@ -574,7 +580,7 @@ public class RedisUtil {
     }
 
     public static long incrByMonth(String businessKey, Date date) {
-        String key = businessKey + ":incr:monthly:" + DATE_FORMAT_MONTH.format(date);
+        String key = businessKey + ":incr:monthly:" + DATE_FORMAT_MONTH.format(date.toInstant());
         long count = incr(key, 1);
         if (count == 1) {
             expire(key, 60 * 24 * 60 * 60);
@@ -605,7 +611,7 @@ public class RedisUtil {
     }
 
     public static long incrByYear(String businessKey, Date date) {
-        String key = businessKey + ":incr:yearly:" + DATE_FORMAT_YEAR.format(date);
+        String key = businessKey + ":incr:yearly:" + DATE_FORMAT_YEAR.format(date.toInstant());
         long count = incr(key, 1);
         if (count == 1) {
             expire(key, 730 * 24 * 60 * 60);

@@ -24,7 +24,7 @@ public class ResponseUtil {
             IoUtil.write(out, StandardCharsets.UTF_8, false, content);
             out.flush();
         } catch (Exception e) {
-            throw new RuntimeException("响应字符串写入失败", e);
+            log.error("响应字符串写入失败", e);
         } finally {
             IoUtil.close(out);
         }
@@ -41,7 +41,7 @@ public class ResponseUtil {
             IoUtil.write(out, StandardCharsets.UTF_8, false, jsonContent);
             out.flush();
         } catch (Exception e) {
-            throw new RuntimeException("JSON字符串返回失败", e);
+            log.error("JSON字符串返回失败", e);
         } finally {
             IoUtil.close(out);
         }

@@ -229,7 +229,8 @@ public class LoginUtil {
                                 String perms = (String) menu.getClass().getMethod("getPerms").invoke(menu);
                                 permList.add(perms);
                             }
-                        } catch (Exception ignored) {
+                        } catch (Exception e) {
+                            log.debug("Failed to extract perm from menu", e);
                         }
                     }
                 } catch (ClassNotFoundException e) {
@@ -366,7 +367,10 @@ public class LoginUtil {
     }
 
     public static HttpServletRequest getRequest() {
-        HttpServletRequest request = ((ServletRequestAttributes) RequestContextHolder.getRequestAttributes()).getRequest();
-        return request;
+        ServletRequestAttributes attrs = (ServletRequestAttributes) RequestContextHolder.getRequestAttributes();
+        if (attrs == null) {
+            return null;
+        }
+        return attrs.getRequest();
     }
 }

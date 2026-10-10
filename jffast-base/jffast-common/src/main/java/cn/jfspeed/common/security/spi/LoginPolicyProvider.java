@@ -6,7 +6,7 @@ import jakarta.servlet.http.HttpServletRequest;
  * 登录安全策略扩展点。
  * <p>
  * Base 版只提供最基础的能力（固定阈值的失败计数、固定强度的密码校验）；
- * 商业版（Pro）实现本接口以提供「可配置的密码策略 + IP 白名单 + 登录限制」，
+ * 扩展实现本接口以提供「可配置的密码策略 + IP 白名单 + 登录限制」，
  * 无需改动 Base 登录代码。
  * <p>
  * <b>调用约定</b>：Base 侧通过 {@code ObjectProvider#getIfAvailable()} 可选获取实现，

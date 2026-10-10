@@ -11,8 +11,8 @@ import io.minio.RemoveObjectArgs;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
-import java.io.IOException;
 import java.io.InputStream;
 import java.time.LocalDateTime;
 
@@ -91,11 +91,12 @@ public class MinIOFileStorageService implements FileStorageService {
     public String uploadHtmlFile(String prefix, String filename, InputStream inputStream) {
         String filePath = builderFilePath(prefix, filename);
         try {
+            byte[] bytes = inputStream.readAllBytes();
             PutObjectArgs putObjectArgs = PutObjectArgs.builder()
                     .object(filePath)
                     .contentType("text/html")
                     .bucket(minioProperties.getBucketName())
-                    .stream(inputStream, inputStream.available(), -1)
+                    .stream(new ByteArrayInputStream(bytes), bytes.length, -1)
                     .build();
             minioClient.putObject(putObjectArgs);
             StringBuilder urlPath = new StringBuilder();
@@ -114,6 +115,9 @@ public class MinIOFileStorageService implements FileStorageService {
         String endpoint = minioProperties.getEndpoint();
         String key = pathUrl.replace(endpoint + SEPARATOR, "");
         int index = key.indexOf(SEPARATOR);
+        if (index < 0) {
+            throw new BusinessException("无效的文件路径：" + pathUrl);
+        }
         String bucket = key.substring(0, index);
         String filePath = key.substring(index + 1);
         RemoveObjectArgs removeObjectArgs = RemoveObjectArgs.builder().bucket(bucket).object(filePath).build();
@@ -130,28 +134,22 @@ public class MinIOFileStorageService implements FileStorageService {
         String endpoint = minioProperties.getEndpoint();
         String key = pathUrl.replace(endpoint + SEPARATOR, "");
         int index = key.indexOf(SEPARATOR);
+        if (index < 0) {
+            throw new BusinessException("无效的文件路径：" + pathUrl);
+        }
         String bucket = key.substring(0, index);
         String filePath = key.substring(index + 1);
-        InputStream inputStream;
-        try {
-            inputStream = minioClient.getObject(GetObjectArgs.builder().bucket(bucket).object(filePath).build());
+        try (InputStream inputStream = minioClient.getObject(GetObjectArgs.builder().bucket(bucket).object(filePath).build());
+             ByteArrayOutputStream byteArrayOutputStream = new ByteArrayOutputStream()) {
+            byte[] buff = new byte[4096];
+            int rc;
+            while ((rc = inputStream.read(buff)) > 0) {
+                byteArrayOutputStream.write(buff, 0, rc);
+            }
+            return byteArrayOutputStream.toByteArray();
         } catch (Exception e) {
             log.error("下载文件失败", e);
             throw new BusinessException("下载文件失败");
         }
-
-        ByteArrayOutputStream byteArrayOutputStream = new ByteArrayOutputStream();
-        byte[] buff = new byte[100];
-        int rc;
-        while (true) {
-            try {
-                if (!((rc = inputStream.read(buff, 0, 100)) > 0)) break;
-            } catch (IOException e) {
-                log.error("读取文件流失败", e);
-                throw new BusinessException("下载文件失败");
-            }
-            byteArrayOutputStream.write(buff, 0, rc);
-        }
-        return byteArrayOutputStream.toByteArray();
     }
 }
