@@ -6,7 +6,7 @@
 
     <groupId>cn.jfspeed</groupId>
     <artifactId>jffast-bom</artifactId>
-    <version>1.1.0</version>
+    <version>1.0.0-SNAPSHOT</version>
     <packaging>pom</packaging>
     <name>jffast-bom</name>
     <description>jffast BOM - Bill of Materials for version management</description>
