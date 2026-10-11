@@ -6,7 +6,7 @@ import cn.hutool.captcha.generator.RandomGenerator;
 import cn.hutool.core.date.LocalDateTimeUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.jfspeed.common.web.domain.dto.R;
-import cn.jfspeed.common.core.util.generator.IdUtils;
+import cn.jfspeed.common.core.util.IdUtils;
 import cn.jfspeed.system.domain.dto.SysLoginRequest;
 import cn.jfspeed.common.core.base.BaseConstant;
 import cn.jfspeed.common.security.spi.LoginPolicyProvider;
@@ -191,7 +191,7 @@ public class SysLoginController {
             Map<String,Object> map = userLogin(user,sysLog,safe,userName);
             return R.success(map);
         } catch (BusinessException e) {
-            SysUser user = sysUserService.getUser(null,userName,null);
+            SysUser user = findUserQuietly(userName);
             SysLog sysLog = new SysLog(IPUtil.getIpAddress(request),"用户登录",request.getRequestURI());
             sysLog.setId(IdUtils.snowflakeShort());
             sysLog.setCreateBy(user != null ? user.getId() : null);
@@ -200,7 +200,7 @@ public class SysLoginController {
             sysLogService.save(sysLog);
             return R.error(e.getCode(),e.getMessage());
         }catch (Exception e) {
-            SysUser user = sysUserService.getUser(null,userName,null);
+            SysUser user = findUserQuietly(userName);
             SysLog sysLog = new SysLog(IPUtil.getIpAddress(request),"用户登录",request.getRequestURI());
             sysLog.setId(IdUtils.snowflakeShort());
             sysLog.setCreateBy(user != null ? user.getId() : null);
@@ -283,11 +283,27 @@ public class SysLoginController {
         return flag;
     }
 
+    /**
+     * 静默查用户：登录失败记录日志时用，用户不存在返回 null 而不抛异常。
+     */
+    private SysUser findUserQuietly(String userName) {
+        try {
+            return sysUserService.getUser(null, userName, null);
+        } catch (BusinessException e) {
+            return null;
+        }
+    }
+
     private SysUser passwordErrorNum(String userName,String password,SysSafe sysSafe,HttpServletRequest request) throws InvalidKeySpecException, NoSuchAlgorithmException {
-        SysUser user = sysUserService.getUser(null,userName,null);
-        boolean authenticate = EncryptionUtil.verifyPassword(password, user.getPassword());
+        // 用户不存在与密码错误走同一失败计数/锁定/文案路径，避免账号枚举
+        SysUser user = findUserQuietly(userName);
+        boolean authenticate = user != null && EncryptionUtil.verifyPassword(password, user.getPassword());
         LoginPolicyProvider policy = loginPolicyProvider.getIfAvailable();
         if (authenticate) {
+            // 密码校验通过后再拦停用账号（state=2），避免暴露账号是否存在
+            if (user.getState() != null && user.getState() == 2) {
+                throw new BusinessException(SystemErrorCode.ACCOUNT_DISABLED.getCode(), "账号已停用，请联系管理员");
+            }
             RedisUtil.del(BaseConstant.CACHE_ERROR_COUNT+userName);
             // 策略回调：清零失败计数、记录成功登录等
             if (policy != null) {
@@ -329,7 +345,7 @@ public class SysLoginController {
             if (i==maxErrorCount){
                 throw new BusinessException(SystemErrorCode.ACCOUNT_LOCKED.getCode(),"您的密码已错误"+maxErrorCount+"次，现已被锁定，"+str+"分钟后再尝试");
             }
-            throw new BusinessException(SystemErrorCode.PASSWORD_ERROR.getCode(),"密码错误，总登录次数"+maxErrorCount+"次，剩余次数: " + (maxErrorCount-i));
+            throw new BusinessException(SystemErrorCode.PASSWORD_ERROR.getCode(),"用户名或密码错误，总登录次数"+maxErrorCount+"次，剩余次数: " + (maxErrorCount-i));
         }
         return user;
     }

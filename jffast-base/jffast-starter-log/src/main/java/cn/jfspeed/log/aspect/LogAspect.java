@@ -3,7 +3,7 @@ package cn.jfspeed.log.aspect;
 import cn.hutool.core.util.StrUtil;
 import cn.hutool.extra.spring.SpringUtil;
 import cn.hutool.json.JSONUtil;
-import cn.jfspeed.common.core.util.generator.IdUtils;
+import cn.jfspeed.common.core.util.IdUtils;
 import cn.jfspeed.common.web.domain.dto.R;
 import cn.jfspeed.log.annotation.SLog;
 import cn.jfspeed.common.security.domain.dto.LoginUser;

@@ -3,7 +3,7 @@ package cn.jfspeed.oauth2.client.controller;
 import cn.dev33.satoken.annotation.SaCheckPermission;
 import cn.jfspeed.common.core.base.BaseConstant;
 import cn.jfspeed.common.core.exception.BusinessException;
-import cn.jfspeed.common.core.util.generator.IdUtils;
+import cn.jfspeed.common.core.util.IdUtils;
 import cn.jfspeed.common.web.domain.dto.R;
 import cn.jfspeed.log.annotation.SLog;
 import cn.jfspeed.oauth2.client.domain.OAuth2ClientToken;

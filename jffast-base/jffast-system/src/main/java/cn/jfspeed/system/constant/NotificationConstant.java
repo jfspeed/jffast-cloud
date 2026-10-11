@@ -49,6 +49,17 @@ public final class NotificationConstant {
     /** 按用户（定向推送） */
     public static final String RECIPIENT_USER = "user";
 
+    // ─── 发送通道 channels ──────────────────────────
+
+    /** 站内信（固定发送，落库 + WebSocket，不需显式指定） */
+    public static final String CHANNEL_IN_APP = "in_app";
+
+    /** 邮件（需启用 jffast.system.notification.channel.email 并配置 spring.mail.*） */
+    public static final String CHANNEL_EMAIL = "email";
+
+    /** 短信（需启用 jffast.system.notification.channel.sms 并配置网关地址） */
+    public static final String CHANNEL_SMS = "sms";
+
     // ─── 其它 ──────────────────────────────────────
 
     /** 状态：未发送 */

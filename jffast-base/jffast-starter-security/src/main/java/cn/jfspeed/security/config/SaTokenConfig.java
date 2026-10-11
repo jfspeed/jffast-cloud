@@ -45,10 +45,11 @@ public class SaTokenConfig implements WebMvcConfigurer {
             "/sys/logout"
     );
 
+    // 仅保留本框架真实对外提供的基础设施路径；业务向匿名路径由应用按需声明（见类注释）。
+    // /upload/**：本地文件存储访问映射（jffast.file.storage.local.access-path）；
+    // /ws/**：WebSocket 握手路径（jffast.web.websocket.path）；/error：Spring 错误页分发。
     private static final List<String> AUTH_WHITELIST = Arrays.asList(
-            "/wxback", "/sendMsg", "/getFriendList",
-            "/api/favicon.ico", "/upload/**", "/static/**", "/error",
-            "/index.html", "/ws/**"
+            "/upload/**", "/error", "/ws/**"
     );
 
     /** 接口文档路径：仅在 {@code jffast.swagger.enabled=true}（默认）时加入免登录白名单 */

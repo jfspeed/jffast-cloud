@@ -13,7 +13,7 @@
 
     <artifactId>jffast-starter-file</artifactId>
     <name>jffast-starter-file</name>
-    <description>jffast Starter File - MinIO and local file storage</description>
+    <description>jffast Starter File - multi-cloud file storage (local / MinIO / Aliyun OSS / Tencent COS)</description>
 
     <dependencies>
         <dependency>
@@ -34,6 +34,17 @@
             <groupId>io.minio</groupId>
             <artifactId>minio</artifactId>
         </dependency>
+        <!-- 对象存储多云 SDK：optional，仅在 jffast.file.storage.type=aliyun-oss / tencent-cos 时由使用方引入 -->
+        <dependency>
+            <groupId>com.aliyun.oss</groupId>
+            <artifactId>aliyun-sdk-oss</artifactId>
+            <optional>true</optional>
+        </dependency>
+        <dependency>
+            <groupId>com.qcloud</groupId>
+            <artifactId>cos_api</artifactId>
+            <optional>true</optional>
+        </dependency>
         <dependency>
             <groupId>com.squareup.okhttp3</groupId>
             <artifactId>okhttp</artifactId>
@@ -41,6 +52,13 @@
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-autoconfigure</artifactId>
+        </dependency>
+        <!-- 上传登记 sys_file 用 JdbcTemplate 直连；声明为 optional：
+             没有数据库的服务也能引入本 Starter，登记自动降级为跳过。 -->
+        <dependency>
+            <groupId>org.springframework</groupId>
+            <artifactId>spring-jdbc</artifactId>
+            <optional>true</optional>
         </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>

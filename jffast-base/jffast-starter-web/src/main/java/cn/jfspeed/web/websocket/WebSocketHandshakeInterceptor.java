@@ -5,6 +5,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.server.ServerHttpRequest;
 import org.springframework.http.server.ServerHttpResponse;
 import org.springframework.http.server.ServletServerHttpRequest;
+import org.springframework.http.server.ServletServerHttpResponse;
 import org.springframework.web.socket.WebSocketHandler;
 import org.springframework.web.socket.server.HandshakeInterceptor;
 
@@ -20,8 +21,9 @@ import java.util.Map;
  *   <li><b>URL 参数</b> {@code ?token=xxx}（兼容旧前端 / 其它客户端）。</li>
  * </ol>
  *
- * <p>注意：服务端**不需要回选该子协议**（回选反而要求客户端已声明同名协议）；Spring 在
- * 未配置 supportedProtocols 时不会写响应头，浏览器允许"未协商子协议"的握手。
+ * <p>注意：客户端声明了子协议时，服务端**必须在响应头回显其中一个子协议**，否则浏览器按
+ * WHATWG WebSocket 规范直接判定握手失败（前端会降级为 {@code ?token=} 把 token 塞进 URL）。
+ * 因此这里把客户端的 {@code jffast-token.<...>} 原样回显（它由客户端生成、内容已知安全）。
  *
  * @author jffast
  */
@@ -36,12 +38,18 @@ public class WebSocketHandshakeInterceptor implements HandshakeInterceptor {
                                    WebSocketHandler wsHandler, Map<String, Object> attributes) {
         try {
             if (request instanceof ServletServerHttpRequest servletRequest) {
-                String token = resolveToken(servletRequest);
-                if (token != null && !token.isEmpty()) {
-                    Object loginId = StpUtil.getLoginIdByToken(token);
+                ResolvedAuth auth = resolveAuth(servletRequest);
+                if (auth.token() != null && !auth.token().isEmpty()) {
+                    Object loginId = StpUtil.getLoginIdByToken(auth.token());
                     if (loginId != null) {
                         attributes.put("userId", Long.parseLong(loginId.toString()));
-                        attributes.put("token", token);
+                        attributes.put("token", auth.token());
+                        if (auth.subprotocol() != null && response instanceof ServletServerHttpResponse servletResponse) {
+                            // 回显客户端请求的 token 子协议，浏览器才会完成子协议握手（token 不落 URL）。
+                            // 必须直写 HttpServletResponse：ServletServerHttpResponse.getHeaders() 是缓冲写，
+                            // 握手阶段不会刷新到真实响应，升级时就丢掉了。
+                            servletResponse.getServletResponse().setHeader("Sec-WebSocket-Protocol", auth.subprotocol());
+                        }
                         log.debug("WebSocket 握手认证成功，userId: {}", loginId);
                         return true;
                     }
@@ -61,7 +69,7 @@ public class WebSocketHandshakeInterceptor implements HandshakeInterceptor {
      * <p>子协议形如 `jffast-token.&lt;urlencode(token)&gt;` —— 前端做了 urlencode，因为子协议值里
      * 不允许出现逗号、空格等分隔符，而 Sa-Token 的 token 字符集不保证安全。
      */
-    private String resolveToken(ServletServerHttpRequest request) {
+    private ResolvedAuth resolveAuth(ServletServerHttpRequest request) {
         String header = request.getServletRequest().getHeader("Sec-WebSocket-Protocol");
         if (header != null && !header.isEmpty()) {
             for (String part : header.split(",")) {
@@ -70,11 +78,15 @@ public class WebSocketHandshakeInterceptor implements HandshakeInterceptor {
                         && candidate.regionMatches(true, 0, TOKEN_SUBPROTOCOL_PREFIX, 0,
                                 TOKEN_SUBPROTOCOL_PREFIX.length())) {
                     String raw = candidate.substring(TOKEN_SUBPROTOCOL_PREFIX.length());
-                    return URLDecoder.decode(raw, StandardCharsets.UTF_8);
+                    return new ResolvedAuth(URLDecoder.decode(raw, StandardCharsets.UTF_8), candidate);
                 }
             }
         }
-        return request.getServletRequest().getParameter("token");
+        return new ResolvedAuth(request.getServletRequest().getParameter("token"), null);
+    }
+
+    /** 握手认证结果：token 及需要回显的子协议（query 兜底方式无子协议可回显） */
+    private record ResolvedAuth(String token, String subprotocol) {
     }
 
     @Override

@@ -34,6 +34,7 @@ import cn.jfspeed.system.entity.SysUser;
 import cn.jfspeed.system.entity.SysUserDept;
 import cn.jfspeed.system.entity.SysUserRole;
 import cn.jfspeed.system.mapper.SysNotificationMapper;
+import cn.jfspeed.system.notify.NotificationChannelDispatcher;
 import cn.jfspeed.system.mapper.SysUserDeptMapper;
 import cn.jfspeed.system.mapper.SysUserMapper;
 import cn.jfspeed.system.mapper.SysUserRoleMapper;
@@ -63,6 +64,12 @@ public class SysNotificationService extends BaseService<SysNotificationMapper, S
 
     @Resource
     private SysNotificationRecordService sysNotificationRecordService;
+
+    /**
+     * 额外通道（邮件/短信）分发器：站内信固定发送，请求里带 channels 时追加投递。
+     */
+    @Resource
+    private NotificationChannelDispatcher notificationChannelDispatcher;
 
     @Resource
     private SysUserMapper sysUserMapper;
@@ -118,6 +125,8 @@ public class SysNotificationService extends BaseService<SysNotificationMapper, S
             existing.setSender(sender);
             existing.setRecipientType(notification.getRecipientType());
             existing.setRecipientIds(notification.getRecipientIds());
+            // 发送通道为瞬态字段，从本次请求带回（existing 只含表字段）
+            existing.setChannels(notification.getChannels());
             existing.setStatus(NotificationConstant.STATUS_SENT);
             existing.setSendTime(LocalDateTime.now());
             baseMapper.updateById(existing);
@@ -137,6 +146,8 @@ public class SysNotificationService extends BaseService<SysNotificationMapper, S
 
         createRecords(notification.getId(), recipientUserIds);
         pushToUsers(recipientUserIds, notification);
+        notificationChannelDispatcher.dispatch(recipientUserIds, notification.getTitle(),
+                notification.getContent(), notification.getChannels());
     }
 
     // ────────────────────────────────────────────────────────────────

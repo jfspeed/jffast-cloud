@@ -18,11 +18,12 @@ import org.springframework.web.bind.annotation.RestController;
 import cn.dev33.satoken.annotation.SaCheckPermission;
 import cn.jfspeed.common.core.base.BaseConstant;
 import cn.jfspeed.common.core.util.TreeUtil;
-import cn.jfspeed.common.core.util.generator.IdUtils;
+import cn.jfspeed.common.core.util.IdUtils;
 import cn.jfspeed.common.data.base.BaseController;
 import cn.jfspeed.common.web.domain.dto.R;
 import cn.jfspeed.log.annotation.SLog;
 import cn.jfspeed.security.annotation.DistributedLock;
+import cn.jfspeed.security.annotation.Idempotent;
 import cn.jfspeed.security.annotation.RateLimit;
 import cn.jfspeed.system.entity.SysDept;
 import cn.jfspeed.system.entity.SysUser;
@@ -100,6 +101,7 @@ public class SysDeptController extends BaseController<SysDeptService,SysDept> {
     @PostMapping("/create")
     @SaCheckPermission(orRole = BaseConstant.ROLE_SUPER_ADMIN, value = "system:dept:add")
     @RateLimit(value = "default")
+    @Idempotent(expire = 5)
     @Operation(summary = "新增部门")
     public R insert(@RequestBody SysDept dept) {
         if (service.checkDeptName(dept)) {
@@ -129,6 +131,7 @@ public class SysDeptController extends BaseController<SysDeptService,SysDept> {
     @PutMapping("/update")
     @SaCheckPermission(orRole = BaseConstant.ROLE_SUPER_ADMIN, value = "system:dept:update")
     @DistributedLock(key = "'dept:' + #dept.id", expireTime = 10000)
+    @Idempotent(expire = 5)
     @Operation(summary = "修改部门")
     public R update(@RequestBody SysDept dept) {
         if (service.checkDeptName(dept)) {

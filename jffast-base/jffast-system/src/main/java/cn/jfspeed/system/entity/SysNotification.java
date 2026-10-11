@@ -44,4 +44,12 @@ public class SysNotification extends BaseEntity {
 
     @Schema(title = "发送时间")
     private LocalDateTime sendTime;
+
+    /**
+     * 发送通道（逗号分隔，如 email,sms；站内信始终发送）。
+     * 仅在发送请求中携带，不落库。
+     */
+    @Schema(title = "发送通道(逗号分隔,如 email,sms;站内信始终发送)")
+    @TableField(exist = false)
+    private String channels;
 }

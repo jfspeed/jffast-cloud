@@ -7,7 +7,7 @@ import cn.jfspeed.common.security.domain.dto.LoginUser;
 import cn.jfspeed.common.core.exception.BusinessException;
 import cn.jfspeed.common.web.util.IPUtil;
 import cn.jfspeed.common.security.util.LoginUtil;
-import cn.jfspeed.common.core.util.generator.IdUtils;
+import cn.jfspeed.common.core.util.IdUtils;
 import lombok.extern.slf4j.Slf4j;
 import org.aspectj.lang.ProceedingJoinPoint;
 import org.aspectj.lang.annotation.Around;

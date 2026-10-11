@@ -45,9 +45,9 @@ public class RedisInfo {
     /** Key 数量 */
     private long dbKeys;
 
-    /** 网络输入 */
-    private long instantaneousInputKbps;
+    /** 网络输入（Redis INFO 返回浮点值，如 3.79） */
+    private double instantaneousInputKbps;
 
-    /** 网络输出 */
-    private long instantaneousOutputKbps;
+    /** 网络输出（Redis INFO 返回浮点值，如 3.79） */
+    private double instantaneousOutputKbps;
 }

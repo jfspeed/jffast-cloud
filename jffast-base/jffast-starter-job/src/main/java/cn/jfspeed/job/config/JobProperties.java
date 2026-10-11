@@ -3,6 +3,9 @@ package cn.jfspeed.job.config;
 import lombok.Data;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
+import java.util.ArrayList;
+import java.util.List;
+
 /**
  * 定时任务 Starter 配置属性。
  *
@@ -16,6 +19,9 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  *       refresh-interval-seconds: 30  # 每 N 秒同步一次 sys_job（启停/cron 改动无需重启）；0=关闭
  *     lock:
  *       ttl-seconds: 300            # 执行锁 TTL：防止实例崩溃后锁残留过久（正常执行完会立即释放）
+ *     invoke:
+ *       allowed-packages:           # 调用目标白名单包前缀（默认 cn.jfspeed；业务 Bean 在其它包时在此追加）
+ *         - cn.jfspeed
  * </pre>
  *
  * <p><b>归属规则</b>：任务的执行者是 `sys_job.service_name`。注解登记的任务，
@@ -35,6 +41,8 @@ public class JobProperties {
     private Scheduler scheduler = new Scheduler();
 
     private Lock lock = new Lock();
+
+    private Invoke invoke = new Invoke();
 
     @Data
     public static class Scheduler {
@@ -58,5 +66,16 @@ public class JobProperties {
 
         /** 执行锁 TTL（秒）。任务执行完会主动释放；TTL 只用于兜底"实例崩溃"场景 */
         private long ttlSeconds = 300;
+    }
+
+    @Data
+    public static class Invoke {
+
+        /**
+         * 调用目标（`invoke_target`）白名单包前缀。
+         * <p>安全约束：只允许调用标注 {@code @JfFastJob} 的方法，或声明在这些包前缀内的方法，
+         * 防止拿到任务管理权限后通过任意 Bean 方法提权。业务 Bean 不在默认包下时在此追加自己的包前缀。
+         */
+        private List<String> allowedPackages = new ArrayList<>(List.of("cn.jfspeed"));
     }
 }

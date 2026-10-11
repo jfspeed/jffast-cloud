@@ -12,6 +12,7 @@ public enum SystemErrorCode implements IErrorCode {
 
     PASSWORD_ERROR(1000, "密码错误"),
     USER_NOT_FOUND(1001, "用户不存在"),
+    ACCOUNT_DISABLED(1002, "账号已停用"),
     /** 1003 登录失效见 common 的 {@code AuthErrorCode.LOGIN_EXPIRED}（LoginUtil 所在模块） */
     ACCOUNT_LOCKED(1004, "账号锁定中");
 

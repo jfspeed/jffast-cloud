@@ -1,18 +1,21 @@
 package cn.jfspeed.job.util;
 
 import cn.hutool.core.util.StrUtil;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import cn.jfspeed.job.annotation.JfFastJob;
+import cn.jfspeed.job.config.JobProperties;
+import org.springframework.aop.framework.AopProxyUtils;
 import org.springframework.util.ReflectionUtils;
 
 import java.lang.reflect.Method;
+import java.util.List;
 
 /**
  * @author jffast
  */
 public class JobInvokeUtil {
 
-    private static final Logger log = LoggerFactory.getLogger(JobInvokeUtil.class);
+    /** 未配置 {@code jffast.job.invoke.allowed-packages} 时的兜底允许包前缀 */
+    static final String DEFAULT_ALLOWED_PACKAGE = "cn.jfspeed";
 
     public static void invokeMethod(String invokeTarget) throws Exception {
         if (StrUtil.isBlank(invokeTarget)) {
@@ -59,6 +62,45 @@ public class JobInvokeUtil {
         }
 
         ReflectionUtils.makeAccessible(method);
+        checkInvokeAllowed(bean, method, invokeTarget);
         method.invoke(bean, args);
+    }
+
+    /**
+     * 调用目标白名单（收敛 RCE 面：拿到任务管理权限不能借此调任意 Bean 的任意方法）。
+     * <p>只允许：① 标注 {@code @JfFastJob} 的任务方法（任意包）；
+     * ② 声明在允许包前缀内的方法（默认 {@code cn.jfspeed}，
+     * 业务 Bean 在其它包时用 {@code jffast.job.invoke.allowed-packages} 追加）。
+     * Object / 框架类上声明的 {@code toString}、{@code close}、{@code destroy} 等一律拒绝。
+     */
+    static void checkInvokeAllowed(Object bean, Method method, String invokeTarget) {
+        if (method.isAnnotationPresent(JfFastJob.class) || targetMethodHasJobAnnotation(bean, method)) {
+            return;
+        }
+        String pkg = method.getDeclaringClass().getPackageName();
+        for (String allowed : allowedPackages()) {
+            if (pkg.equals(allowed) || pkg.startsWith(allowed + ".")) {
+                return;
+            }
+        }
+        throw new IllegalArgumentException("调用目标不在白名单内，禁止执行: " + invokeTarget
+                + "（仅允许 @JfFastJob 声明的方法或允许包内的方法，"
+                + "可通过 jffast.job.invoke.allowed-packages 配置允许包）");
+    }
+
+    /** 被 CGLIB / JDK 代理时方法注解要到目标类上找（代理类覆盖方法不带注解） */
+    private static boolean targetMethodHasJobAnnotation(Object bean, Method method) {
+        Class<?> targetClass = AopProxyUtils.ultimateTargetClass(bean);
+        if (targetClass == null || targetClass == bean.getClass()) {
+            return false;
+        }
+        Method targetMethod = ReflectionUtils.findMethod(targetClass, method.getName(), method.getParameterTypes());
+        return targetMethod != null && targetMethod.isAnnotationPresent(JfFastJob.class);
+    }
+
+    private static List<String> allowedPackages() {
+        JobProperties properties = SpringContextHolder.tryGetBean(JobProperties.class);
+        List<String> packages = properties == null ? null : properties.getInvoke().getAllowedPackages();
+        return (packages == null || packages.isEmpty()) ? List.of(DEFAULT_ALLOWED_PACKAGE) : packages;
     }
 }

@@ -46,8 +46,8 @@ public class SysCacheController {
             info.setUsedMemoryHuman(props.getProperty("used_memory_human", ""));
             info.setAofEnabled(props.getProperty("aof_enabled", "0"));
             info.setRdbLastBgsaveStatus(props.getProperty("rdb_last_bgsave_status", ""));
-            info.setInstantaneousInputKbps(Long.parseLong(props.getProperty("instantaneous_input_kbps", "0")));
-            info.setInstantaneousOutputKbps(Long.parseLong(props.getProperty("instantaneous_output_kbps", "0")));
+            info.setInstantaneousInputKbps(Double.parseDouble(props.getProperty("instantaneous_input_kbps", "0")));
+            info.setInstantaneousOutputKbps(Double.parseDouble(props.getProperty("instantaneous_output_kbps", "0")));
 
             long uptime = info.getUptimeInSeconds();
             long days = uptime / 86400;

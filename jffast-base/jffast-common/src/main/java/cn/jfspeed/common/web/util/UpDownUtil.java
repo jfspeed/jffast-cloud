@@ -29,16 +29,16 @@ public class UpDownUtil {
             file.mkdirs();
         }
 
-        BufferedOutputStream bos = new BufferedOutputStream(new FileOutputStream(path + File.separator + fileName));
-        byte[] bs = new byte[1024];
+        try (BufferedOutputStream bos = new BufferedOutputStream(new FileOutputStream(path + File.separator + fileName))) {
+            byte[] bs = new byte[1024];
 
-        int len;
-        while((len = inputStream.read(bs)) != -1) {
-            bos.write(bs, 0, len);
+            int len;
+            while ((len = inputStream.read(bs)) != -1) {
+                bos.write(bs, 0, len);
+            }
+
+            bos.flush();
         }
-
-        bos.flush();
-        bos.close();
         return fileName;
     }
 
@@ -55,25 +55,21 @@ public class UpDownUtil {
 
     public static String download(InputStream inStream, String fileName, HttpServletResponse response) throws IOException {
         String msg = "";
-        response.setContentType("text/html; charset=UTF-8");
         response.setContentType("application/octet-stream");
         response.setHeader("Content-Length", String.valueOf(inStream.available()));
         response.setHeader("Content-Disposition", "attachment;filename=" + URLEncoder.encode(fileName, "UTF-8"));
         response.setHeader("Access-Control-Expose-Headers", "Content-Disposition");
 
-        try {
-            OutputStream os = response.getOutputStream();
+        try (InputStream in = inStream; OutputStream os = response.getOutputStream()) {
             byte[] buff = new byte[1024];
 
             int len;
-            while((len = inStream.read(buff)) > 0) {
+            while ((len = in.read(buff)) != -1) {
                 os.write(buff, 0, len);
             }
 
             msg = "下载成功";
             os.flush();
-            os.close();
-            inStream.close();
         } catch (IOException var7) {
             msg = "下载失败，系统找不到指定路径";
         }
@@ -83,32 +79,31 @@ public class UpDownUtil {
 
     public static Map<String, String> getImageBase64String(String path) {
         Map<String, String> map = new HashMap();
-        if (null == path && path.length() == 0) {
+        if (path == null || path.isEmpty()) {
             return null;
         } else {
             File file = new File(path);
             if (!file.exists()) {
                 return null;
             } else {
-                InputStream is = null;
-                InputStream is1 = null;
                 byte[] data = null;
 
-                try {
-                    is = new FileInputStream(file);
-                    is1 = new FileInputStream(file);
+                try (InputStream is = new FileInputStream(file);
+                     InputStream is1 = new FileInputStream(file)) {
                     data = new byte[is.available()];
                     is.read(data);
                     BufferedImage image = ImageIO.read(is1);
-                    map.put("height", Integer.toString(image.getHeight()));
-                    map.put("width", Integer.toString(image.getWidth()));
-                    is.close();
-                    is1.close();
+                    if (image != null) {
+                        map.put("height", Integer.toString(image.getHeight()));
+                        map.put("width", Integer.toString(image.getWidth()));
+                    }
                 } catch (IOException var7) {
-            log.error("Operation failed", var7);
+                    log.error("Operation failed", var7);
                 }
 
-                map.put("encode", Base64.encode(data));
+                if (data != null) {
+                    map.put("encode", Base64.encode(data));
+                }
                 return map;
             }
         }
@@ -116,25 +111,22 @@ public class UpDownUtil {
 
     public static Map<String, String> getImageBase64String(String path, boolean flag) {
         Map<String, String> map = new HashMap();
-        if (null == path && path.length() == 0) {
+        if (path == null || path.isEmpty()) {
             return null;
         } else {
             File file = new File(path);
             if (!file.exists()) {
                 return null;
             } else {
-                InputStream is = null;
-                InputStream is1 = null;
                 byte[] data = null;
 
-                try {
-                    is = new FileInputStream(file);
-                    is1 = new FileInputStream(file);
+                try (InputStream is = new FileInputStream(file);
+                     InputStream is1 = new FileInputStream(file)) {
                     data = new byte[is.available()];
                     is.read(data);
                     BufferedImage image = ImageIO.read(is1);
-                    int height = image.getHeight();
-                    int width = image.getWidth();
+                    int height = image == null ? 0 : image.getHeight();
+                    int width = image == null ? 0 : image.getWidth();
                     int showWidth;
                     int showHeight;
                     if (flag) {
@@ -173,13 +165,13 @@ public class UpDownUtil {
                         map.put("width", Integer.toString(showWidth));
                     }
 
-                    is.close();
-                    is1.close();
                 } catch (IOException var14) {
-            log.error("Operation failed", var14);
+                    log.error("Operation failed", var14);
                 }
 
-                map.put("encode", Base64.encode(data));
+                if (data != null) {
+                    map.put("encode", Base64.encode(data));
+                }
                 return map;
             }
         }

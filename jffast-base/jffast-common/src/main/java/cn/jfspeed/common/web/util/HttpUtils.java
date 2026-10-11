@@ -229,11 +229,6 @@ public class HttpUtils {
         return toParams(paramMap, CharsetUtil.CHARSET_UTF_8);
     }
 
-    @Deprecated
-    public static String toParams(Map<String, Object> paramMap, String charsetName) {
-        return toParams(paramMap, CharsetUtil.charset(charsetName));
-    }
-
     public static String toParams(Map<String, ?> paramMap, Charset charset) {
         return toParams(paramMap, charset, false);
     }

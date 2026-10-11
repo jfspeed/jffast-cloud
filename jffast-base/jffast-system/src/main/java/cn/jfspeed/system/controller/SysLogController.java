@@ -3,15 +3,18 @@ package cn.jfspeed.system.controller;
 
 import cn.dev33.satoken.annotation.SaCheckPermission;
 import cn.jfspeed.system.domain.dto.SysLogQueryRequest;
+import cn.jfspeed.excel.util.ExcelUtil;
 import cn.jfspeed.common.core.base.BaseConstant;
 import cn.jfspeed.common.data.base.BaseController;
 import cn.jfspeed.common.core.util.page.PageReq;
+import cn.jfspeed.system.domain.dto.SysLogExcel;
 import cn.jfspeed.system.entity.SysLog;
 import cn.jfspeed.system.service.SysLogService;
 import cn.jfspeed.common.web.domain.dto.R;
 import cn.jfspeed.log.annotation.SLog;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -25,11 +28,22 @@ import java.util.List;
 @Tag(name = "日志管理")
 public class SysLogController extends BaseController<SysLogService, SysLog> {
 
+    /** 单次导出最大行数（超出部分截断，防止一次导出拖垮内存） */
+    private static final int EXPORT_MAX_ROWS = 10000;
+
     @GetMapping("/page")
     @SaCheckPermission(orRole = BaseConstant.ROLE_SUPER_ADMIN, value = "system:log:view")
     @Operation(summary = "日志列表")
     public R list(SysLogQueryRequest sysLog, PageReq pageQuery) {
         return R.success(service.page(sysLog,pageQuery));
+    }
+
+    @GetMapping("/export")
+    @SaCheckPermission(orRole = BaseConstant.ROLE_SUPER_ADMIN, value = "system:log:view")
+    @Operation(summary = "导出日志Excel（操作/登录日志，按查询条件过滤）")
+    public void export(HttpServletResponse response, SysLogQueryRequest sysLog) {
+        List<SysLogExcel> list = service.listForExport(sysLog, EXPORT_MAX_ROWS);
+        ExcelUtil.export(response, "系统日志.xlsx", list, SysLogExcel.class);
     }
 
     @GetMapping("/titleList")

@@ -13,7 +13,6 @@ import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 import org.springframework.web.filter.CorsFilter;
 import org.springframework.web.servlet.config.annotation.ContentNegotiationConfigurer;
-import org.springframework.web.servlet.config.annotation.CorsRegistry;
 import org.springframework.web.servlet.config.annotation.ResourceHandlerRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
@@ -93,15 +92,10 @@ public class WebMvcConfig implements WebMvcConfigurer {
         return new CorsFilter(source);
     }
 
-
-    public void addCorsMappings(CorsRegistry registry) {
-        registry.addMapping("/**")
-                .allowedOriginPatterns("http://localhost:*", "https://localhost:*")
-                .allowCredentials(true)
-                .allowedMethods("GET", "POST", "DELETE", "PUT")
-                .maxAge(3600)
-                .exposedHeaders();
-    }
+    // 说明：此处原先还有一个 `addCorsMappings(CorsRegistry)`，已删除。
+    // 它与上面的 corsFilter 是**两套并存**的 CORS 配置，且允许来源硬编码为 localhost——
+    // 即使按文档把 jffast.web.cors.allowed-origin-patterns 改成生产域名，那条硬编码规则
+    // 仍会把来源限制在 localhost，导致「配置改了却不生效」。统一由 corsFilter + 配置项处理。
 
     // 说明：此处原先有一个 `@Bean public LoginUtil loginUtil()`，已删除。
     // LoginUtil 是**纯静态工具类**（全仓没有任何地方注入或实例调用它，全是 LoginUtil.xxx()），
@@ -143,7 +137,9 @@ public class WebMvcConfig implements WebMvcConfigurer {
             if (lastDash >= 0) {
                 return Integer.parseInt(hostname.substring(lastDash + 1));
             }
-        } catch (Exception ignored) {
+        } catch (Exception e) {
+            // hostname 非 StatefulSet 命名（无「-序号」后缀）或解析失败：降级为 IP 哈希，属预期分支
+            log.debug("从 hostname 解析 StatefulSet 序号失败，降级为 IP 哈希：{}", e.getMessage());
         }
 
         // 3. 降级：IP CRC32 哈希

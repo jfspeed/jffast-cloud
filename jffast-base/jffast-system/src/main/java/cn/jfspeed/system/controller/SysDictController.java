@@ -2,12 +2,13 @@ package cn.jfspeed.system.controller;
 
 
 import cn.dev33.satoken.annotation.SaCheckPermission;
-import cn.jfspeed.common.core.util.generator.IdUtils;
+import cn.jfspeed.common.core.util.IdUtils;
 import cn.hutool.extra.pinyin.PinyinUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import cn.jfspeed.system.domain.dto.SysDictQueryRequest;
 import cn.jfspeed.log.annotation.SLog;
 import cn.jfspeed.security.annotation.DistributedLock;
+import cn.jfspeed.security.annotation.Idempotent;
 import cn.jfspeed.security.annotation.RateLimit;
 import cn.jfspeed.common.core.base.BaseConstant;
 import cn.jfspeed.common.data.base.BaseController;
@@ -94,6 +95,7 @@ public class SysDictController extends BaseController<SysDictService,SysDict> {
     @PostMapping("/create")
     @SaCheckPermission(orRole = BaseConstant.ROLE_SUPER_ADMIN, value = "system:dict:add")
     @RateLimit(value = "default")
+    @Idempotent(expire = 5)
     @Operation(summary = "新增字典")
     public R insert(@RequestBody SysDict dict) {
         if (service.hasDictByNameAndCode(dict.getName(), null, dict.getId())){
@@ -112,6 +114,7 @@ public class SysDictController extends BaseController<SysDictService,SysDict> {
     @PutMapping("/update")
     @SaCheckPermission(orRole = BaseConstant.ROLE_SUPER_ADMIN, value = "system:dict:update")
     @DistributedLock(key = "'dict:' + #dict.id", expireTime = 10000)
+    @Idempotent(expire = 5)
     @Operation(summary = "修改")
     public R update(@RequestBody SysDict dict) {
         if (service.hasDictByNameAndCode(dict.getName(), null, dict.getId())){

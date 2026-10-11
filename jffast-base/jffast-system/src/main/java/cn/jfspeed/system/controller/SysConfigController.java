@@ -6,6 +6,7 @@ import cn.jfspeed.common.data.base.BaseController;
 import cn.jfspeed.common.web.domain.dto.R;
 import cn.jfspeed.log.annotation.SLog;
 import cn.jfspeed.security.annotation.DistributedLock;
+import cn.jfspeed.security.annotation.Idempotent;
 import cn.jfspeed.security.annotation.RateLimit;
 import cn.jfspeed.system.entity.SysConfig;
 import cn.jfspeed.system.service.SysConfigService;
@@ -42,6 +43,7 @@ public class SysConfigController extends BaseController<SysConfigService, SysCon
     @PostMapping("/create")
     @RateLimit(value = "default")
     @SaCheckPermission(orRole = BaseConstant.ROLE_SUPER_ADMIN, value = "system:config:add")
+    @Idempotent(expire = 5)
     @Operation(summary = "新增")
     public R create(@RequestBody SysConfig entity) {
         if (service.hasConfigKey(entity.getConfigKey(), null)) {
@@ -55,6 +57,7 @@ public class SysConfigController extends BaseController<SysConfigService, SysCon
     @PutMapping("/update")
     @DistributedLock(key = "'config:' + #entity.id", expireTime = 10000)
     @SaCheckPermission(orRole = BaseConstant.ROLE_SUPER_ADMIN, value = "system:config:update")
+    @Idempotent(expire = 5)
     @Operation(summary = "修改")
     public R update(@RequestBody SysConfig entity) {
         if (service.hasConfigKey(entity.getConfigKey(), entity.getId())) {

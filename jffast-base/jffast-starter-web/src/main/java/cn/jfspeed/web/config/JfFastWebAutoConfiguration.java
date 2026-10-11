@@ -59,8 +59,8 @@ public class JfFastWebAutoConfiguration {
 
     @Bean
     @ConditionalOnProperty(prefix = "jffast.web.xss", name = "enabled", havingValue = "true", matchIfMissing = true)
-    public XssFilter xssFilter() {
-        return new XssFilter();
+    public XssFilter xssFilter(WebProperties properties) {
+        return new XssFilter(properties.getXss());
     }
 
     @Bean

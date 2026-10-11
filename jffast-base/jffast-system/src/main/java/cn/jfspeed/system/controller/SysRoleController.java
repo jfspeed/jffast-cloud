@@ -2,7 +2,7 @@ package cn.jfspeed.system.controller;
 
 
 import cn.dev33.satoken.annotation.SaCheckPermission;
-import cn.jfspeed.common.core.util.generator.IdUtils;
+import cn.jfspeed.common.core.util.IdUtils;
 import cn.hutool.extra.pinyin.PinyinUtil;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import cn.jfspeed.common.core.base.BaseConstant;
@@ -16,6 +16,7 @@ import cn.jfspeed.system.service.SysRoleService;
 import cn.jfspeed.system.service.SysUserService;
 import cn.jfspeed.log.annotation.SLog;
 import cn.jfspeed.security.annotation.DistributedLock;
+import cn.jfspeed.security.annotation.Idempotent;
 import cn.jfspeed.security.annotation.RateLimit;
 import cn.jfspeed.common.web.domain.dto.R;
 import io.swagger.v3.oas.annotations.Operation;
@@ -66,6 +67,7 @@ public class SysRoleController extends BaseController<SysRoleService,SysRole> {
     @PostMapping("/create")
     @SaCheckPermission(orRole = BaseConstant.ROLE_SUPER_ADMIN, value = "system:role:add")
     @RateLimit(value = "default")
+    @Idempotent(expire = 5)
     @Operation(summary = "新增角色")
     public R insert(@RequestBody SysRole role) {
         String conflict = service.checkRoleNameAndKey(role.getRoleName(), role.getRoleKey(), role.getId());
@@ -81,6 +83,7 @@ public class SysRoleController extends BaseController<SysRoleService,SysRole> {
     @PutMapping("/update")
     @SaCheckPermission(orRole = BaseConstant.ROLE_SUPER_ADMIN, value = "system:role:update")
     @DistributedLock(key = "'role:' + #role.id", expireTime = 10000)
+    @Idempotent(expire = 5)
     @Operation(summary = "修改角色")
     public R update(@RequestBody SysRole role) {
         String conflict = service.checkRoleNameAndKey(role.getRoleName(), role.getRoleKey(), role.getId());

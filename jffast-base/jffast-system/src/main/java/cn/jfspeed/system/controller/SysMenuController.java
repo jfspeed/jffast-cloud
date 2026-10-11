@@ -19,12 +19,13 @@ import cn.dev33.satoken.annotation.SaCheckPermission;
 import cn.hutool.core.util.StrUtil;
 import cn.jfspeed.common.core.base.BaseConstant;
 import cn.jfspeed.common.core.util.TreeUtil;
-import cn.jfspeed.common.core.util.generator.IdUtils;
+import cn.jfspeed.common.core.util.IdUtils;
 import cn.jfspeed.common.data.base.BaseController;
 import cn.jfspeed.common.security.util.LoginUtil;
 import cn.jfspeed.common.web.domain.dto.R;
 import cn.jfspeed.log.annotation.SLog;
 import cn.jfspeed.security.annotation.DistributedLock;
+import cn.jfspeed.security.annotation.Idempotent;
 import cn.jfspeed.security.annotation.RateLimit;
 import cn.jfspeed.system.domain.dto.RouterVo;
 import cn.jfspeed.system.entity.SysMenu;
@@ -93,6 +94,7 @@ public class SysMenuController extends BaseController<SysMenuService,SysMenu> {
     @PostMapping("/create")
     @SaCheckPermission(orRole = BaseConstant.ROLE_SUPER_ADMIN, value = "system:menu:add")
     @RateLimit(value = "default")
+    @Idempotent(expire = 5)
     @Operation(summary = "新增菜单")
     public R insert(@RequestBody SysMenu menu) {
         if (service.checkMenuName(menu)) {
@@ -113,6 +115,7 @@ public class SysMenuController extends BaseController<SysMenuService,SysMenu> {
     @PutMapping("/update")
     @SaCheckPermission(orRole = BaseConstant.ROLE_SUPER_ADMIN, value = "system:menu:update")
     @DistributedLock(key = "'menu:' + #menu.id", expireTime = 10000)
+    @Idempotent(expire = 5)
     @Operation(summary = "修改菜单")
     public R update(@RequestBody SysMenu menu) {
         if (service.checkMenuName(menu)) {

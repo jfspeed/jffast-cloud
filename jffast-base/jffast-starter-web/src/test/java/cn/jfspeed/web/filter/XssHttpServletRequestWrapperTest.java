@@ -4,6 +4,10 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockHttpServletRequest;
 
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.util.Set;
+
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
@@ -62,5 +66,89 @@ class XssHttpServletRequestWrapperTest {
     void shouldCleanHeader() {
         XssHttpServletRequestWrapper w = wrapper();
         assertEquals("&lt;i&gt;hdr&lt;/i&gt;", w.getHeader("h"));
+    }
+
+    private MockHttpServletRequest jsonRequest(String body) {
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        request.setContentType("application/json");
+        request.setContent(body.getBytes(StandardCharsets.UTF_8));
+        return request;
+    }
+
+    private String readBody(XssHttpServletRequestWrapper w) throws IOException {
+        return new String(w.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+    }
+
+    @Test
+    @DisplayName("JSON 请求体字符串值应被清洗")
+    void shouldCleanJsonBody() throws IOException {
+        XssHttpServletRequestWrapper w = new XssHttpServletRequestWrapper(
+                jsonRequest("{\"name\":\"<script>alert('xss')</script>\",\"age\":18}"));
+        String body = readBody(w);
+        assertTrue(body.contains("&lt;script&gt;alert('xss')&lt;/script&gt;"));
+        assertFalse(body.contains("<script>"));
+        assertTrue(body.contains("\"age\":18"));
+    }
+
+    @Test
+    @DisplayName("JSON 里 \\uXXXX 转义绕过写法同样被清洗")
+    void shouldCleanUnicodeEscapedJson() throws IOException {
+        XssHttpServletRequestWrapper w = new XssHttpServletRequestWrapper(
+                jsonRequest("{\"name\":\"\\u003cscript\\u003e\"}"));
+        assertFalse(readBody(w).contains("<script>"));
+    }
+
+    @Test
+    @DisplayName("豁免字段应跳过清洗（保护 BPMN XML / 模板内容）")
+    void shouldSkipConfiguredFields() throws IOException {
+        String body = "{\"bpmnXml\":\"<definitions></definitions>\",\"name\":\"<b>x</b>\"}";
+        XssHttpServletRequestWrapper w = new XssHttpServletRequestWrapper(
+                jsonRequest(body), true, Set.of("bpmnXml"));
+        String cleaned = readBody(w);
+        assertTrue(cleaned.contains("<definitions></definitions>"));
+        assertTrue(cleaned.contains("&lt;b&gt;x&lt;/b&gt;"));
+    }
+
+    @Test
+    @DisplayName("嵌套数组/对象中的字符串值应被清洗")
+    void shouldCleanNestedJson() throws IOException {
+        XssHttpServletRequestWrapper w = new XssHttpServletRequestWrapper(
+                jsonRequest("{\"list\":[{\"tag\":\"<img>\"}]}"));
+        assertTrue(readBody(w).contains("&lt;img&gt;"));
+    }
+
+    @Test
+    @DisplayName("非 JSON 请求体应原样放行")
+    void shouldPassThroughNonJsonBody() throws IOException {
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        request.setContentType("text/plain");
+        request.setContent("<html></html>".getBytes(StandardCharsets.UTF_8));
+        XssHttpServletRequestWrapper w = new XssHttpServletRequestWrapper(request);
+        assertEquals("<html></html>", readBody(w));
+    }
+
+    @Test
+    @DisplayName("非法 JSON 原样放行，交由消息转换器报 400")
+    void shouldPassThroughMalformedJson() throws IOException {
+        XssHttpServletRequestWrapper w = new XssHttpServletRequestWrapper(jsonRequest("{bad json <x>}"));
+        assertEquals("{bad json <x>}", readBody(w));
+    }
+
+    @Test
+    @DisplayName("关闭 JSON 清洗开关时 body 不动")
+    void shouldNotCleanJsonWhenDisabled() throws IOException {
+        XssHttpServletRequestWrapper w = new XssHttpServletRequestWrapper(
+                jsonRequest("{\"name\":\"<b>x</b>\"}"), false, Set.of());
+        assertEquals("{\"name\":\"<b>x</b>\"}", readBody(w));
+    }
+
+    @Test
+    @DisplayName("getReader 应读到清洗后的 JSON")
+    void shouldReadCleanedJsonViaReader() throws IOException {
+        XssHttpServletRequestWrapper w = new XssHttpServletRequestWrapper(
+                jsonRequest("{\"name\":\"<b>x</b>\"}"));
+        try (var reader = w.getReader()) {
+            assertTrue(reader.readLine().contains("&lt;b&gt;x&lt;/b&gt;"));
+        }
     }
 }

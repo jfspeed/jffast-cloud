@@ -8,6 +8,7 @@ import cn.jfspeed.common.web.domain.dto.R;
 import cn.jfspeed.log.annotation.SLog;
 import cn.jfspeed.system.entity.SysNotificationTemplateGroup;
 import cn.jfspeed.system.service.SysNotificationTemplateGroupService;
+import cn.jfspeed.security.annotation.Idempotent;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.annotation.Resource;
@@ -46,6 +47,7 @@ public class SysNotificationTemplateGroupController {
 
     @SaCheckPermission(orRole = BaseConstant.ROLE_SUPER_ADMIN, value = "system:notification:template:add")
     @SLog(title = "新增通知模板分组")
+    @Idempotent(expire = 5)
     @Operation(summary = "新增分组")
     @PostMapping("/create")
     public R<Void> create(@RequestBody SysNotificationTemplateGroup entity) {
@@ -55,6 +57,7 @@ public class SysNotificationTemplateGroupController {
 
     @SaCheckPermission(orRole = BaseConstant.ROLE_SUPER_ADMIN, value = "system:notification:template:edit")
     @SLog(title = "修改通知模板分组")
+    @Idempotent(expire = 5)
     @Operation(summary = "修改分组")
     @PutMapping("/update")
     public R<Void> update(@RequestBody SysNotificationTemplateGroup entity) {

@@ -28,6 +28,16 @@ import java.util.List;
  *         access-key: minioadmin
  *         secret-key: minioadmin
  *         bucket-name: jffast  # 桶名称
+ *       aliyun-oss:            # type=aliyun-oss 时生效
+ *         endpoint: https://oss-cn-hangzhou.aliyuncs.com
+ *         access-key-id: ...
+ *         access-key-secret: ...
+ *         bucket-name: jffast
+ *       tencent-cos:           # type=tencent-cos 时生效
+ *         region: ap-guangzhou
+ *         secret-id: ...
+ *         secret-key: ...
+ *         bucket-name: jffast-1250000000  # 含 APPID 后缀
  * </pre>
  *
  * @author jffast
@@ -36,7 +46,7 @@ import java.util.List;
 @ConfigurationProperties(prefix = "jffast.file.storage")
 public class FileStorageProperties {
 
-    /** 存储类型：local（本地）/ minio（MinIO），默认 local */
+    /** 存储类型：local（本地）/ minio（MinIO）/ aliyun-oss（阿里云 OSS）/ tencent-cos（腾讯云 COS），默认 local */
     private String type = "local";
 
     /** 最大上传大小（字节），默认 10MB */
@@ -62,6 +72,12 @@ public class FileStorageProperties {
     /** MinIO 存储配置 */
     private Minio minio = new Minio();
 
+    /** 阿里云 OSS 存储配置 */
+    private AliyunOss aliyunOss = new AliyunOss();
+
+    /** 腾讯云 COS 存储配置 */
+    private TencentCos tencentCos = new TencentCos();
+
     /**
      * 本地存储配置
      */
@@ -85,6 +101,36 @@ public class FileStorageProperties {
         /** MinIO Secret Key */
         private String secretKey;
         /** 桶名称，默认 jffast */
+        private String bucketName = "jffast";
+    }
+
+    /**
+     * 阿里云 OSS 存储配置
+     */
+    @Data
+    public static class AliyunOss {
+        /** Endpoint，如 https://oss-cn-hangzhou.aliyuncs.com */
+        private String endpoint;
+        /** AccessKey ID */
+        private String accessKeyId;
+        /** AccessKey Secret */
+        private String accessKeySecret;
+        /** 桶名称，默认 jffast */
+        private String bucketName = "jffast";
+    }
+
+    /**
+     * 腾讯云 COS 存储配置
+     */
+    @Data
+    public static class TencentCos {
+        /** 地域，如 ap-guangzhou */
+        private String region;
+        /** SecretId */
+        private String secretId;
+        /** SecretKey */
+        private String secretKey;
+        /** 桶名称（含 APPID 后缀），如 jffast-1250000000 */
         private String bucketName = "jffast";
     }
 }

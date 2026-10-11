@@ -22,6 +22,7 @@ import cn.jfspeed.job.domain.JobTargetInfo;
 import cn.jfspeed.job.scanner.JobAnnotationScanner;
 import cn.jfspeed.log.annotation.SLog;
 import cn.jfspeed.security.annotation.DistributedLock;
+import cn.jfspeed.security.annotation.Idempotent;
 import cn.jfspeed.security.annotation.RateLimit;
 import cn.jfspeed.system.domain.dto.SysJobQueryRequest;
 import cn.jfspeed.system.entity.SysJob;
@@ -65,6 +66,7 @@ public class SysJobController extends BaseController<SysJobService, SysJob> {
     @PostMapping("/create")
     @SaCheckPermission(orRole = BaseConstant.ROLE_SUPER_ADMIN, value = "system:job:add")
     @RateLimit(value = "default")
+    @Idempotent(expire = 5)
     @Operation(summary = "新增定时任务")
     public R create(@RequestBody SysJob job) {
         service.createJob(job);
@@ -75,6 +77,7 @@ public class SysJobController extends BaseController<SysJobService, SysJob> {
     @PutMapping("/update")
     @SaCheckPermission(orRole = BaseConstant.ROLE_SUPER_ADMIN, value = "system:job:update")
     @DistributedLock(key = "'job:' + #job.id", expireTime = 10000)
+    @Idempotent(expire = 5)
     @Operation(summary = "修改定时任务")
     public R update(@RequestBody SysJob job) {
         service.updateJob(job);

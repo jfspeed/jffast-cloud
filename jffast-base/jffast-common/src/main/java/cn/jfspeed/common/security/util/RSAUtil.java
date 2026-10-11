@@ -95,8 +95,8 @@ public class RSAUtil {
         String publicKeyStr = Base64.encode(publicKey.getEncoded());
         String privateKeyStr = Base64.encode(privateKey.getEncoded());
 
-        log.debug("公钥字符串：\n{}", publicKeyStr);
-        log.debug("私钥字符串：\n{}", privateKeyStr);
+        // 密钥内容（尤其私钥）不落日志：debug 级别也不行，日志被收集即泄露
+        log.debug("RSA 密钥对已生成");
 
         try {
             PublicKey restoredPubKey = SecureUtil.generatePublicKey(

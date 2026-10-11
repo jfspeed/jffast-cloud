@@ -11,10 +11,13 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import cn.jfspeed.system.entity.SysLog;
 import cn.jfspeed.system.service.SysLogService;
 import cn.jfspeed.system.domain.dto.SysPasswordRequest;
+import cn.jfspeed.system.domain.dto.SysUserExcel;
+import cn.jfspeed.system.domain.dto.SysUserImportResult;
 import cn.jfspeed.system.domain.dto.SysUserProfileRequest;
 import cn.jfspeed.system.domain.dto.SysUserSaveRequest;
 import cn.jfspeed.system.entity.SysDept;
 import cn.jfspeed.system.entity.SysRole;
+import cn.jfspeed.system.entity.SysTask;
 import cn.jfspeed.common.core.base.BaseConstant;
 import cn.jfspeed.common.core.config.JfFastSystemProperties;
 import cn.jfspeed.redis.util.RedisUtil;
@@ -24,7 +27,10 @@ import cn.jfspeed.common.core.util.page.PageReq;
 import cn.jfspeed.system.entity.SysUser;
 import cn.jfspeed.file.service.FileStorageService;
 import cn.jfspeed.system.service.SysSafeService;
+import cn.jfspeed.system.service.SysTaskRunner;
+import cn.jfspeed.system.service.SysTaskService;
 import cn.jfspeed.system.service.SysUserService;
+import cn.jfspeed.excel.util.ExcelUtil;
 import cn.jfspeed.log.annotation.SLog;
 import cn.jfspeed.security.annotation.DistributedLock;
 import cn.jfspeed.security.annotation.Idempotent;
@@ -33,6 +39,7 @@ import cn.jfspeed.common.security.util.EncryptionUtil;
 import cn.jfspeed.common.web.domain.dto.R;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import lombok.extern.slf4j.Slf4j;
 import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
@@ -41,7 +48,12 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
 import jakarta.annotation.Resource;
+import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.security.NoSuchAlgorithmException;
 import java.security.spec.InvalidKeySpecException;
 import java.time.LocalDateTime;
@@ -54,10 +66,20 @@ import java.util.stream.Collectors;
 /**
  * @author jffast
  */
+@Slf4j
 @RestController
 @RequestMapping("/sys/user")
 @Tag(name = "用户管理")
 public class SysUserController extends BaseController<SysUserService,SysUser> {
+
+    /** 导出行数上限：防止一次导出拖垮内存 */
+    private static final int EXPORT_MAX_ROWS = 10000;
+
+    /** 异步导出行数上限 */
+    private static final int ASYNC_EXPORT_MAX_ROWS = 100000;
+
+    /** 异步处理批大小（分批转 Excel / 分批入库并回报进度） */
+    private static final int ASYNC_BATCH_SIZE = 500;
 
     @Resource
     private SysSafeService sysSafeService;
@@ -65,6 +87,10 @@ public class SysUserController extends BaseController<SysUserService,SysUser> {
     private FileStorageService fileStorageService;
     @Resource
     private SysLogService sysLogService;
+    @Resource
+    private SysTaskService sysTaskService;
+    @Resource
+    private SysTaskRunner sysTaskRunner;
     /** 初始密码（jffast.system.init-password）：重置密码写入值 + 新密码禁用值的比对基准 */
     @Resource
     private JfFastSystemProperties jfFastSystemProperties;
@@ -121,6 +147,129 @@ public class SysUserController extends BaseController<SysUserService,SysUser> {
         return R.success(users);
     }
 
+    @GetMapping("/export")
+    @SaCheckPermission(orRole = BaseConstant.ROLE_SUPER_ADMIN, value = "system:user:view")
+    @Operation(summary = "导出用户Excel")
+    public void export(HttpServletResponse response, @RequestParam Map<String, Object> map) {
+        List<SysUser> list = service.listForExport(map, EXPORT_MAX_ROWS);
+        List<SysUserExcel> excelList = list.stream().map(user -> {
+            SysUserExcel excel = new SysUserExcel();
+            excel.setUserName(user.getUserName());
+            excel.setRealName(user.getRealName());
+            excel.setPhone(user.getPhone());
+            excel.setEmail(user.getEmail());
+            excel.setStateText(user.getState() != null && user.getState() == 2 ? "停用" : "正常");
+            return excel;
+        }).collect(Collectors.toList());
+        ExcelUtil.export(response, "用户数据.xlsx", excelList, SysUserExcel.class);
+    }
+
+    @GetMapping("/import-template")
+    @SaCheckPermission(orRole = BaseConstant.ROLE_SUPER_ADMIN, value = "system:user:add")
+    @Operation(summary = "导入模板下载")
+    public void importTemplate(HttpServletResponse response) {
+        ExcelUtil.export(response, "用户导入模板.xlsx", List.of(), SysUserExcel.class);
+    }
+
+    @SLog(title = "导入用户")
+    @PostMapping("/import")
+    @RateLimit(value = "default")
+    @SaCheckPermission(orRole = BaseConstant.ROLE_SUPER_ADMIN, value = "system:user:add")
+    @Operation(summary = "导入用户Excel（密码为初始密码）")
+    public R<SysUserImportResult> importExcel(@RequestParam("file") MultipartFile file) throws IOException {
+        List<SysUserExcel> rows = ExcelUtil.read(file.getInputStream(), SysUserExcel.class);
+        return R.success(service.importUsers(rows));
+    }
+
+    @PostMapping("/export-async")
+    @SaCheckPermission(orRole = BaseConstant.ROLE_SUPER_ADMIN, value = "system:user:view")
+    @RateLimit(value = "default")
+    @Idempotent(expire = 5)
+    @Operation(summary = "异步导出用户Excel")
+    public R exportAsync(@RequestParam Map<String, Object> map) {
+        SysTask task = sysTaskService.createTask("export", "user", "用户异步导出");
+        sysTaskRunner.submit(() -> {
+            sysTaskService.markRunning(task.getId());
+            try {
+                List<SysUser> list = service.listForExport(map, ASYNC_EXPORT_MAX_ROWS);
+                sysTaskService.markTotal(task.getId(), list.size());
+                List<SysUserExcel> excelList = new ArrayList<>(list.size());
+                for (int i = 0; i < list.size(); i++) {
+                    SysUser user = list.get(i);
+                    SysUserExcel excel = new SysUserExcel();
+                    excel.setUserName(user.getUserName());
+                    excel.setRealName(user.getRealName());
+                    excel.setPhone(user.getPhone());
+                    excel.setEmail(user.getEmail());
+                    excel.setStateText(user.getState() != null && user.getState() == 2 ? "停用" : "正常");
+                    excelList.add(excel);
+                    if ((i + 1) % ASYNC_BATCH_SIZE == 0) {
+                        sysTaskService.markProgress(task.getId(), (i + 1) * 100 / list.size());
+                    }
+                }
+                Path file = sysTaskRunner.taskDir().resolve("export-" + task.getId() + ".xlsx");
+                try (OutputStream out = Files.newOutputStream(file)) {
+                    ExcelUtil.export(out, excelList, SysUserExcel.class);
+                }
+                sysTaskService.markSuccess(task.getId(), file.toString(), "用户数据.xlsx", list.size(), list.size(), 0, null);
+            } catch (Exception e) {
+                log.error("异步导出用户失败", e);
+                sysTaskService.markFail(task.getId(), e.getMessage());
+            }
+        });
+        return R.success(task);
+    }
+
+    @SLog(title = "异步导入用户")
+    @PostMapping("/import-async")
+    @SaCheckPermission(orRole = BaseConstant.ROLE_SUPER_ADMIN, value = "system:user:add")
+    @RateLimit(value = "default")
+    @Idempotent(expire = 5)
+    @Operation(summary = "异步导入用户Excel（密码为初始密码）")
+    public R importAsync(@RequestParam("file") MultipartFile file) throws IOException {
+        SysTask task = sysTaskService.createTask("import", "user", "用户异步导入");
+        Path temp = sysTaskRunner.taskDir().resolve("import-" + task.getId() + ".xlsx");
+        file.transferTo(temp.toFile());
+        sysTaskRunner.submit(() -> {
+            sysTaskService.markRunning(task.getId());
+            try {
+                List<SysUserExcel> rows;
+                try (InputStream in = Files.newInputStream(temp)) {
+                    rows = ExcelUtil.read(in, SysUserExcel.class);
+                }
+                sysTaskService.markTotal(task.getId(), rows.size());
+                int success = 0;
+                int fail = 0;
+                StringBuilder failDetail = new StringBuilder();
+                for (int start = 0; start < rows.size(); start += ASYNC_BATCH_SIZE) {
+                    int end = Math.min(start + ASYNC_BATCH_SIZE, rows.size());
+                    SysUserImportResult result = service.importUsers(rows.subList(start, end), start);
+                    success += result.getSuccessCount();
+                    fail += result.getFailureCount();
+                    for (String failure : result.getFailures()) {
+                        if (failDetail.length() > 0) {
+                            failDetail.append('\n');
+                        }
+                        failDetail.append(failure);
+                    }
+                    sysTaskService.markProgress(task.getId(), end * 100 / rows.size());
+                }
+                sysTaskService.markSuccess(task.getId(), null, null, rows.size(), success, fail,
+                        failDetail.length() == 0 ? null : failDetail.toString());
+            } catch (Exception e) {
+                log.error("异步导入用户失败", e);
+                sysTaskService.markFail(task.getId(), e.getMessage());
+            } finally {
+                try {
+                    Files.deleteIfExists(temp);
+                } catch (IOException e) {
+                    log.warn("删除导入临时文件失败：{}", temp, e);
+                }
+            }
+        });
+        return R.success(task);
+    }
+
     @GetMapping("/detail/{id}")
     @SaCheckPermission(orRole = BaseConstant.ROLE_SUPER_ADMIN, value = "system:user:view")
     @Operation(summary = "根据id获取用户")
@@ -155,6 +304,7 @@ public class SysUserController extends BaseController<SysUserService,SysUser> {
     @PutMapping("/update")
     @SaCheckPermission(orRole = BaseConstant.ROLE_SUPER_ADMIN, value = "system:user:update")
     @DistributedLock(key = "'user:' + #req.id", expireTime = 10000)
+    @Idempotent(expire = 5)
     @Operation(summary = "修改用户")
     public R update(@RequestBody @Validated SysUserSaveRequest req) {
         SysUser user = toUser(req);
@@ -187,6 +337,7 @@ public class SysUserController extends BaseController<SysUserService,SysUser> {
     @SLog(title = "修改密码")
     @PostMapping("/updatePassword")
     @RateLimit(value = "default")
+    @Idempotent(expire = 5)
     @Operation(summary = "修改密码")
     public R updatePassword(@RequestBody @Validated SysPasswordRequest passwordDto) throws InvalidKeySpecException, NoSuchAlgorithmException {
         // 仅允许修改当前登录用户本人的密码（目标始终为 loginId，请求体 userId 可选且必须一致）
@@ -230,6 +381,7 @@ public class SysUserController extends BaseController<SysUserService,SysUser> {
     @SLog(title = "重置密码")
     @SaCheckPermission(orRole = BaseConstant.ROLE_SUPER_ADMIN, value = "system:user:resetPassword")
     @PostMapping("/resetPassword")
+    @Idempotent(expire = 5)
     @Operation(summary = "重置密码")
     public R resetPassword(@RequestBody @Validated SysPasswordRequest passwordDto) throws InvalidKeySpecException, NoSuchAlgorithmException {
         if (passwordDto.getUserId() == null) {
@@ -320,7 +472,7 @@ public class SysUserController extends BaseController<SysUserService,SysUser> {
     @Operation(summary = "上传文件")
     public R upload(@RequestParam MultipartFile file) throws IOException {
         String fileName = file.getOriginalFilename();
-        String imgUrl = fileStorageService.uploadFile("bi-single", fileName, file);
+        String imgUrl = fileStorageService.uploadFile("user-file", fileName, file);
         return R.success(imgUrl);
     }
 
@@ -331,7 +483,7 @@ public class SysUserController extends BaseController<SysUserService,SysUser> {
     @Operation(summary = "上传头像")
     public R uploadHead(@RequestParam MultipartFile file) throws IOException {
         String fileName = file.getOriginalFilename();
-        String imgUrl = fileStorageService.uploadImgFile("insurance-validation", fileName, file);
+        String imgUrl = fileStorageService.uploadImgFile("user-avatar", fileName, file);
         UpdateWrapper<SysUser> updateWrapper = new UpdateWrapper<>();
         updateWrapper.set("avatar",imgUrl);
         updateWrapper.eq("id", loginId());
@@ -345,6 +497,7 @@ public class SysUserController extends BaseController<SysUserService,SysUser> {
      */
     @SLog(title = "修改个人资料")
     @PostMapping("/updateProfile")
+    @Idempotent(expire = 5)
     @Operation(summary = "修改个人资料")
     public R updateProfile(@RequestBody @Validated SysUserProfileRequest req) {
         Long currentId = loginId();

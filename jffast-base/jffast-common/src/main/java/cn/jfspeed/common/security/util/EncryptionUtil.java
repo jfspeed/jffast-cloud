@@ -30,11 +30,6 @@ public class EncryptionUtil {
     private EncryptionUtil() {
     }
 
-    @Deprecated
-    public static final String apiParamSignKey = API_PARAM_SIGN_KEY;
-    @Deprecated
-    public static final String apiParamTimeKey = API_PARAM_TIME_KEY;
-
     public static String getEncryptPassword(String rawPassword) {
         String sha256Pwd = DigestUtil.sha256Hex(rawPassword);
         String newPassword = BCrypt.hashpw(sha256Pwd);

@@ -2,8 +2,10 @@ package cn.jfspeed.system.service;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Service;
@@ -15,13 +17,17 @@ import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.jfspeed.common.core.base.BaseConstant;
+import cn.jfspeed.common.core.config.JfFastSystemProperties;
 import cn.jfspeed.common.core.exception.BusinessException;
 import cn.jfspeed.common.core.util.page.PageReq;
 import cn.jfspeed.common.core.util.page.PageRes;
 import cn.jfspeed.common.data.base.BaseService;
 import cn.jfspeed.common.data.util.page.PageUtil;
+import cn.jfspeed.common.security.util.EncryptionUtil;
 import cn.jfspeed.security.annotation.DataPermission;
 import cn.jfspeed.system.constant.SystemErrorCode;
+import cn.jfspeed.system.domain.dto.SysUserExcel;
+import cn.jfspeed.system.domain.dto.SysUserImportResult;
 import cn.jfspeed.system.entity.SysDept;
 import cn.jfspeed.system.entity.SysRole;
 import cn.jfspeed.system.entity.SysUser;
@@ -48,6 +54,9 @@ public class SysUserService extends BaseService<SysUserMapper, SysUser>{
     private SysUserDeptMapper sysUserDeptMapper;
     @Resource
     private SysUserRoleMapper sysUserRoleMapper;
+    /** 初始密码（jffast.system.init-password）：导入用户写入的默认密码 */
+    @Resource
+    private JfFastSystemProperties jfFastSystemProperties;
 
     @Transactional(rollbackFor = Exception.class)
     public void saveUser(SysUser user){
@@ -164,6 +173,136 @@ public class SysUserService extends BaseService<SysUserMapper, SysUser>{
         }
         long count = baseMapper.selectCount(queryWrapper);
         return count > 0;
+    }
+
+    /**
+     * 导出用列表：过滤条件与用户列表一致（用户名/姓名/手机号模糊、状态、创建时间范围），
+     * 行数上限 maxRows 防止一次导出拖垮内存
+     */
+    public List<SysUser> listForExport(Map<String, Object> map, int maxRows) {
+        LambdaQueryWrapper<SysUser> wrapper = new LambdaQueryWrapper<>();
+
+        Object userName = map.get("userName");
+        if (userName != null && StrUtil.isNotBlank(userName.toString())) {
+            wrapper.like(SysUser::getUserName, userName.toString());
+        }
+        Object realName = map.get("realName");
+        if (realName != null && StrUtil.isNotBlank(realName.toString())) {
+            wrapper.like(SysUser::getRealName, realName.toString());
+        }
+        Object phone = map.get("phone");
+        if (phone != null && StrUtil.isNotBlank(phone.toString())) {
+            wrapper.like(SysUser::getPhone, phone.toString());
+        }
+        Object state = map.get("state");
+        if (state != null && StrUtil.isNotBlank(state.toString())) {
+            wrapper.eq(SysUser::getState, state.toString());
+        }
+
+        // 创建时间范围：优先取 beginTime/endTime，其次兼容 createTime 数组（范围选择器原值）
+        Object beginObj = map.get("beginTime");
+        Object endObj = map.get("endTime");
+        String beginTime = beginObj == null ? null : beginObj.toString();
+        String endTime = endObj == null ? null : endObj.toString();
+        Object createTimeObj = map.get("createTime");
+        if (createTimeObj instanceof List<?> timeList && timeList.size() >= 2) {
+            if (StrUtil.isBlank(beginTime) && timeList.get(0) != null) {
+                beginTime = timeList.get(0).toString();
+            }
+            if (StrUtil.isBlank(endTime) && timeList.get(1) != null) {
+                endTime = timeList.get(1).toString();
+            }
+        }
+        if (StrUtil.isNotBlank(beginTime)) {
+            wrapper.ge(SysUser::getCreateTime, beginTime);
+        }
+        if (StrUtil.isNotBlank(endTime)) {
+            wrapper.le(SysUser::getCreateTime, endTime);
+        }
+
+        wrapper.orderByDesc(SysUser::getCreateTime);
+        wrapper.last("limit " + maxRows);
+        return baseMapper.selectList(wrapper);
+    }
+
+    /**
+     * 导入用户：逐行校验（用户名必填、文件内不重复、不与库内冲突），坏行跳过并记录原因；
+     * 新用户密码统一写入初始密码（jffast.system.init-password）
+     */
+    @Transactional(rollbackFor = Exception.class)
+    public SysUserImportResult importUsers(List<SysUserExcel> rows) {
+        return importUsers(rows, 0);
+    }
+
+    /**
+     * 导入用户（带行号偏移）：分批导入时 rowOffset 为前面已处理的行数，
+     * 行号 = rowOffset + i + 2（含表头行）；校验与写库逻辑同单批导入
+     */
+    @Transactional(rollbackFor = Exception.class)
+    public SysUserImportResult importUsers(List<SysUserExcel> rows, int rowOffset) {
+        SysUserImportResult result = new SysUserImportResult();
+        result.setTotal(rows.size());
+
+        String encryptedInitPassword = EncryptionUtil.getEncryptPassword(jfFastSystemProperties.getInitPassword());
+        List<String> failures = new ArrayList<>();
+        // 文件内去重：user:用户名 / phone:手机号
+        Set<String> seen = new HashSet<>();
+        int successCount = 0;
+
+        for (int i = 0; i < rows.size(); i++) {
+            SysUserExcel row = rows.get(i);
+            int rowNo = rowOffset + i + 2; // 表头占第 1 行
+            String userName = StrUtil.trimToNull(row.getUserName());
+            if (userName == null) {
+                failures.add("第" + rowNo + "行：用户名不能为空");
+                continue;
+            }
+            if (!seen.add("user:" + userName)) {
+                failures.add("第" + rowNo + "行：用户名重复 " + userName);
+                continue;
+            }
+            String phone = StrUtil.trimToNull(row.getPhone());
+            if (phone != null && !seen.add("phone:" + phone)) {
+                failures.add("第" + rowNo + "行：手机号重复 " + phone);
+                continue;
+            }
+
+            LambdaQueryWrapper<SysUser> existQuery = new LambdaQueryWrapper<>();
+            existQuery.eq(SysUser::getUserName, userName);
+            if (phone != null) {
+                existQuery.or(q -> q.eq(SysUser::getPhone, phone));
+            }
+            if (baseMapper.selectCount(existQuery) > 0) {
+                failures.add("第" + rowNo + "行：用户名或手机号已存在");
+                continue;
+            }
+
+            SysUser user = new SysUser();
+            user.setUserName(userName);
+            user.setRealName(StrUtil.trimToNull(row.getRealName()));
+            user.setPhone(phone);
+            user.setEmail(StrUtil.trimToNull(row.getEmail()));
+            user.setState(parseStateText(row.getStateText()));
+            user.setPassword(encryptedInitPassword);
+            saveUser(user);
+            successCount++;
+        }
+
+        result.setSuccessCount(successCount);
+        result.setFailureCount(failures.size());
+        result.setFailures(failures);
+        return result;
+    }
+
+    /**
+     * 状态文本解析：「停用 / 禁用 / 2」按停用处理，其余（含空）按正常
+     */
+    static int parseStateText(String stateText) {
+        String value = StrUtil.trimToNull(stateText);
+        if (value == null) {
+            return 1;
+        }
+        return "停用".equals(value) || "禁用".equals(value) || "2".equals(value) ? 2 : 1;
     }
 
     public void setDataScope(SysUser user){

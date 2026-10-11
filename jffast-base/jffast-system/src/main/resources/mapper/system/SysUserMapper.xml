@@ -26,7 +26,7 @@
                 and u.phone=#{phone}
             </if>
             <if test="userName != null ">
-                AND u.user_name like concat('%', #{userName}, '%')
+                AND u.user_name = #{userName}
             </if>
         </where>
         group by u.id

@@ -2,6 +2,7 @@ package cn.jfspeed.excel.util;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.OutputStream;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -41,14 +42,21 @@ public class ExcelUtil {
             response.setContentType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
             response.setCharacterEncoding("utf-8");
             response.setHeader("Content-disposition", "attachment;filename=" + URLEncoder.encode(fileName, StandardCharsets.UTF_8).replace("\\+", "%20"));
-            FastExcel.write(response.getOutputStream(), clazz)
-                    .registerWriteHandler(new LongestMatchColumnWidthStyleStrategy())
-                    .registerWriteHandler(new SensitiveMaskCellWriteHandler())
-                    .sheet("Sheet1")
-                    .doWrite(data);
+            export(response.getOutputStream(), data, clazz);
         } catch (IOException e) {
             log.error("导出Excel失败", e);
             throw new RuntimeException("导出Excel失败", e);
         }
+    }
+
+    /**
+     * 导出到任意输出流（异步导出落盘等场景）
+     */
+    public static <T> void export(OutputStream outputStream, List<T> data, Class<T> clazz) {
+        FastExcel.write(outputStream, clazz)
+                .registerWriteHandler(new LongestMatchColumnWidthStyleStrategy())
+                .registerWriteHandler(new SensitiveMaskCellWriteHandler())
+                .sheet("Sheet1")
+                .doWrite(data);
     }
 }

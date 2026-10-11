@@ -15,6 +15,7 @@ import cn.jfspeed.common.core.util.TreeUtil;
 import cn.jfspeed.system.domain.dto.MetaVo;
 import cn.jfspeed.system.domain.dto.RouterVo;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import jakarta.annotation.Resource;
 import java.util.*;
@@ -203,6 +204,7 @@ public class SysMenuService extends BaseService<SysMenuMapper, SysMenu>{
         RedisUtil.hdel(BaseConstant.CACHE_ROLE_PERM_LIST,roleId);
     }
 
+    @Transactional(rollbackFor = Exception.class)
     public R changeMenuSort(SysMenuRequest menu){
         SysMenu menuA = this.getById(menu.getMenuIdA());
         SysMenu menuB = this.getById(menu.getMenuIdB());

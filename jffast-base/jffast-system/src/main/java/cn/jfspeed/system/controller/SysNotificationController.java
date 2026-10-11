@@ -29,6 +29,7 @@ import cn.jfspeed.system.entity.SysNotification;
 import cn.jfspeed.system.entity.UserNotificationVO;
 import cn.jfspeed.system.service.SysNotificationRecordService;
 import cn.jfspeed.system.service.SysNotificationService;
+import cn.jfspeed.security.annotation.Idempotent;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -64,6 +65,7 @@ public class SysNotificationController extends BaseController<SysNotificationSer
 
     @PostMapping("/create")
     @SaCheckPermission(orRole = BaseConstant.ROLE_SUPER_ADMIN, value = "system:notification:add")
+    @Idempotent(expire = 5)
     @Operation(summary = "新增")
     @SLog(title = "新增系统通知")
     @RateLimit(value = "default")
@@ -74,6 +76,7 @@ public class SysNotificationController extends BaseController<SysNotificationSer
 
     @PutMapping("/update")
     @SaCheckPermission(orRole = BaseConstant.ROLE_SUPER_ADMIN, value = "system:notification:update")
+    @Idempotent(expire = 5)
     @Operation(summary = "修改")
     @SLog(title = "修改系统通知")
     @DistributedLock(key = "'notification:' + #entity.id", expireTime = 10000)
@@ -101,6 +104,7 @@ public class SysNotificationController extends BaseController<SysNotificationSer
 
     @PostMapping("/send")
     @SaCheckPermission(orRole = BaseConstant.ROLE_SUPER_ADMIN, value = "system:notification:send")
+    @Idempotent(expire = 5)
     @Operation(summary = "发送通知")
     @SLog(title = "发送系统通知")
     @RateLimit(value = "default")
@@ -111,6 +115,7 @@ public class SysNotificationController extends BaseController<SysNotificationSer
 
     @PostMapping("/copy/{id}")
     @SaCheckPermission(orRole = BaseConstant.ROLE_SUPER_ADMIN, value = "system:notification:add")
+    @Idempotent(expire = 5)
     @Operation(summary = "复制通知")
     @SLog(title = "复制系统通知")
     public R<SysNotification> copy(@PathVariable("id") Long id) {
