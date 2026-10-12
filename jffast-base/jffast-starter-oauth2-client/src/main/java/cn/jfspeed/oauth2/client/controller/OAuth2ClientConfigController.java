@@ -1,6 +1,24 @@
+/*
+ * Copyright 2024-2026 jffast
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
 package cn.jfspeed.oauth2.client.controller;
 
 import cn.dev33.satoken.annotation.SaCheckPermission;
+import cn.hutool.core.bean.BeanUtil;
+import cn.jfspeed.oauth2.client.domain.dto.OAuth2ClientConfigRequest;
+import jakarta.validation.Valid;
 import cn.jfspeed.common.core.base.BaseConstant;
 import cn.jfspeed.common.core.exception.BusinessException;
 import cn.jfspeed.common.core.util.IdUtils;
@@ -68,7 +86,8 @@ public class OAuth2ClientConfigController {
     @PostMapping("/create")
     @SaCheckPermission(orRole = BaseConstant.ROLE_SUPER_ADMIN, value = "system:oauth2client:add")
     @Operation(summary = "新增接入配置")
-    public R create(@RequestBody OAuth2ClientConfig cfg) {
+    public R create(@RequestBody @Valid OAuth2ClientConfigRequest req) {
+        OAuth2ClientConfig cfg = BeanUtil.copyProperties(req, OAuth2ClientConfig.class);
         cfg.setId(IdUtils.snowflakeShort());
         configService.saveOrUpdate(cfg);
         return R.success();
@@ -78,7 +97,8 @@ public class OAuth2ClientConfigController {
     @PutMapping("/update")
     @SaCheckPermission(orRole = BaseConstant.ROLE_SUPER_ADMIN, value = "system:oauth2client:update")
     @Operation(summary = "修改接入配置")
-    public R update(@RequestBody OAuth2ClientConfig cfg) {
+    public R update(@RequestBody @Valid OAuth2ClientConfigRequest req) {
+        OAuth2ClientConfig cfg = BeanUtil.copyProperties(req, OAuth2ClientConfig.class);
         // 记录旧 provider：改名场景下旧标识的令牌缓存也要清掉
         OAuth2ClientConfig old = cfg.getId() != null ? configService.getById(cfg.getId()) : null;
         configService.saveOrUpdate(cfg);

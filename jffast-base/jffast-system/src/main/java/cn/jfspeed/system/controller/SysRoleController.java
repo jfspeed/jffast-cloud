@@ -1,14 +1,31 @@
+/*
+ * Copyright 2024-2026 jffast
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
 package cn.jfspeed.system.controller;
 
 
 import cn.dev33.satoken.annotation.SaCheckPermission;
 import cn.jfspeed.common.core.util.IdUtils;
+import cn.hutool.core.bean.BeanUtil;
 import cn.hutool.extra.pinyin.PinyinUtil;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import cn.jfspeed.common.core.base.BaseConstant;
 import cn.jfspeed.common.data.base.BaseController;
 import cn.jfspeed.common.core.util.page.PageReq;
 import cn.jfspeed.common.core.util.page.PageRes;
+import cn.jfspeed.system.domain.dto.SysRoleRequest;
 import cn.jfspeed.system.entity.SysRole;
 import cn.jfspeed.system.entity.SysUser;
 import cn.jfspeed.system.service.SysMenuService;
@@ -25,6 +42,7 @@ import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.web.bind.annotation.*;
 
 import jakarta.annotation.Resource;
+import jakarta.validation.Valid;
 import java.util.Map;
 
 /**
@@ -69,7 +87,8 @@ public class SysRoleController extends BaseController<SysRoleService,SysRole> {
     @RateLimit(value = "default")
     @Idempotent(expire = 5)
     @Operation(summary = "新增角色")
-    public R insert(@RequestBody SysRole role) {
+    public R insert(@RequestBody @Valid SysRoleRequest req) {
+        SysRole role = BeanUtil.copyProperties(req, SysRole.class);
         String conflict = service.checkRoleNameAndKey(role.getRoleName(), role.getRoleKey(), role.getId());
         if (conflict != null) {
             return R.error(conflict);
@@ -82,10 +101,11 @@ public class SysRoleController extends BaseController<SysRoleService,SysRole> {
     @SLog(title = "修改角色")
     @PutMapping("/update")
     @SaCheckPermission(orRole = BaseConstant.ROLE_SUPER_ADMIN, value = "system:role:update")
-    @DistributedLock(key = "'role:' + #role.id", expireTime = 10000)
+    @DistributedLock(key = "'role:' + #req.id", expireTime = 10000)
     @Idempotent(expire = 5)
     @Operation(summary = "修改角色")
-    public R update(@RequestBody SysRole role) {
+    public R update(@RequestBody @Valid SysRoleRequest req) {
+        SysRole role = BeanUtil.copyProperties(req, SysRole.class);
         String conflict = service.checkRoleNameAndKey(role.getRoleName(), role.getRoleKey(), role.getId());
         if (conflict != null) {
             return R.error(conflict);

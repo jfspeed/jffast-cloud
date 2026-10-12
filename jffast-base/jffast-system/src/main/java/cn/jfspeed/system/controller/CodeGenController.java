@@ -1,5 +1,24 @@
+/*
+ * Copyright 2024-2026 jffast
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
 package cn.jfspeed.system.controller;
 
+import java.io.IOException;
+import java.io.OutputStream;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -11,6 +30,8 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+
+import jakarta.servlet.http.HttpServletResponse;
 
 import cn.dev33.satoken.annotation.SaCheckPermission;
 import cn.jfspeed.common.core.base.BaseConstant;
@@ -100,7 +121,7 @@ public class CodeGenController {
         String moduleName = request.getModuleName();
 
         if (CodeGenerator.isRunningFromJar()) {
-            return R.error("JAR运行时不支持保存到本地，请使用预览后手动下载");
+            return R.error("JAR运行时不支持保存到本地，请改用「打包下载」获取 zip");
         }
 
         Map<String, String> savedPaths = codeGenerator.saveToLocal(tableName, packageName, author, types,
@@ -114,6 +135,45 @@ public class CodeGenController {
         result.put("message", "代码已保存到本地");
         result.put("paths", savedPaths);
         return R.success(result);
+    }
+
+    /**
+     * 打包下载生成的代码（zip）。
+     * <p>
+     * 与 {@code /save-local} 的区别：不写本地磁盘，直接在内存中打包后返回，
+     * 因此 JAR / Docker / K8s 部署同样可用——这类环境下没有可写的工程目录，
+     * `save-local` 只能拒绝，而生成器的价值恰恰在这类环境里最容易丢失。
+     */
+    @Operation(summary = "打包下载生成代码（zip，JAR/容器部署下使用）")
+    @SaCheckPermission(orRole = BaseConstant.ROLE_SUPER_ADMIN, value = PERM_GEN)
+    @RateLimit(value = "default")
+    @PostMapping("/download-zip")
+    public void downloadZip(@RequestBody @Validated SaveLocalRequest request, HttpServletResponse response)
+            throws IOException {
+        byte[] zip = codeGenerator.buildZip(
+                request.getTableName(),
+                request.getPackageName() != null ? request.getPackageName() : "",
+                request.getAuthor() != null ? request.getAuthor() : "jffast",
+                request.getTypes(),
+                Boolean.TRUE.equals(request.getIncludeDto()),
+                request.getGenType() != null ? request.getGenType() : "crud",
+                request.getParentField(),
+                request.getNameField(),
+                request.getChildTableName(),
+                request.getChildForeignKey(),
+                request.getChildPackageName(),
+                request.getModuleName());
+
+        // RFC 5987：filename* 用 UTF-8 百分号编码，避免中文表名在部分浏览器乱码
+        String encoded = URLEncoder.encode(request.getTableName() + "-code.zip", StandardCharsets.UTF_8);
+        response.reset();
+        response.setContentType("application/zip");
+        response.setHeader("Content-Disposition",
+                "attachment; filename=\"code.zip\"; filename*=UTF-8''" + encoded);
+        response.setContentLength(zip.length);
+        try (OutputStream out = response.getOutputStream()) {
+            out.write(zip);
+        }
     }
 
     @Operation(summary = "获取代码生成环境信息")

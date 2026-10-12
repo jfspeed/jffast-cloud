@@ -1,9 +1,25 @@
+/*
+ * Copyright 2024-2026 jffast
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
 package cn.jfspeed.flowable.config;
 
 import cn.jfspeed.flowable.listener.AssigneeTaskListener;
 import cn.jfspeed.flowable.resolver.AssigneeResolver;
 import cn.jfspeed.flowable.service.FlowService;
 import org.flowable.engine.HistoryService;
+import org.flowable.engine.IdentityService;
 import org.flowable.engine.RepositoryService;
 import org.flowable.engine.RuntimeService;
 import org.flowable.engine.TaskService;
@@ -49,16 +65,17 @@ public class FlowableAutoConfiguration {
     }
 
     /**
-     * 工作流服务门面：封装 Flowable 的 Repository/Runtime/Task/History 服务，
-     * 业务模块注入此 Bean 即可完成部署/发起/审批/历史查询，无需直接接触 4 个 Flowable 服务。
+     * 工作流服务门面：封装 Flowable 的 Repository/Runtime/Task/History/Identity 服务，
+     * 业务模块注入此 Bean 即可完成部署/发起/审批/历史查询，无需直接接触各 Flowable 服务。
      */
     @Bean
     @ConditionalOnMissingBean
     public FlowService flowService(RepositoryService repositoryService,
                                    RuntimeService runtimeService,
                                    TaskService taskService,
-                                   HistoryService historyService) {
-        return new FlowService(repositoryService, runtimeService, taskService, historyService);
+                                   HistoryService historyService,
+                                   IdentityService identityService) {
+        return new FlowService(repositoryService, runtimeService, taskService, historyService, identityService);
     }
 }
 

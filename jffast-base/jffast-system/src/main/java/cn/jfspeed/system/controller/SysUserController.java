@@ -1,3 +1,18 @@
+/*
+ * Copyright 2024-2026 jffast
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
 package cn.jfspeed.system.controller;
 
 
@@ -5,6 +20,7 @@ import cn.dev33.satoken.annotation.SaCheckPermission;
 import cn.hutool.core.convert.Convert;
 import cn.hutool.core.util.StrUtil;
 import cn.jfspeed.common.security.spi.LoginPolicyProvider;
+import cn.jfspeed.common.security.util.PasswordGenerator;
 import cn.jfspeed.common.security.util.RSAUtil;
 import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
@@ -293,7 +309,7 @@ public class SysUserController extends BaseController<SysUserService,SysUser> {
         if (service.checkUserNameAndPhone(user.getUserName(), user.getPhone(), user.getId())) {
             return R.error("用户名或手机号码已存在");
         }
-        String password = RSAUtil.decryptPwd(req.getPassword());
+        String password = RSAUtil.decryptPwdWithTimestamp(req.getPassword());
         password = EncryptionUtil.getEncryptPassword(password);
         user.setPassword(password);
         service.saveUser(user);
@@ -345,12 +361,14 @@ public class SysUserController extends BaseController<SysUserService,SysUser> {
         if (passwordDto.getUserId() != null && !passwordDto.getUserId().equals(currentId)) {
             return R.error("只能修改本人密码");
         }
-        String oldPassword = RSAUtil.decryptPwd(passwordDto.getOldPassword());
-        String newPassword = RSAUtil.decryptPwd(passwordDto.getNewPassword());
+        String oldPassword = RSAUtil.decryptPwdWithTimestamp(passwordDto.getOldPassword());
+        String newPassword = RSAUtil.decryptPwdWithTimestamp(passwordDto.getNewPassword());
         if (StrUtil.isEmpty(oldPassword) || StrUtil.isEmpty(newPassword)){
             return R.error("数据解密失败");
         }
-        if (jfFastSystemProperties.getInitPassword().equals(newPassword)){
+        // 初始密码未配置时（initPassword 为空）跳过该比对——不要对一个可能为 null 的值直接 equals
+        String initPassword = jfFastSystemProperties.getInitPassword();
+        if (StrUtil.isNotBlank(initPassword) && initPassword.equals(newPassword)){
             return R.error("新密码不可与初始密码相同");
         }
         if (!validatePasswordStrength(newPassword)) {
@@ -382,8 +400,8 @@ public class SysUserController extends BaseController<SysUserService,SysUser> {
     @SaCheckPermission(orRole = BaseConstant.ROLE_SUPER_ADMIN, value = "system:user:resetPassword")
     @PostMapping("/resetPassword")
     @Idempotent(expire = 5)
-    @Operation(summary = "重置密码")
-    public R resetPassword(@RequestBody @Validated SysPasswordRequest passwordDto) throws InvalidKeySpecException, NoSuchAlgorithmException {
+    @Operation(summary = "重置密码（生成随机强口令并在响应中一次性返回）")
+    public R resetPassword(@RequestBody @Validated SysPasswordRequest passwordDto) {
         if (passwordDto.getUserId() == null) {
             return R.error("用户ID不能为空");
         }
@@ -391,13 +409,18 @@ public class SysUserController extends BaseController<SysUserService,SysUser> {
         if (user == null){
             return R.error("用户不存在");
         }
-        String password = EncryptionUtil.getEncryptPassword(jfFastSystemProperties.getInitPassword());
+        // 重置一律生成随机强口令，不再写入 init-password：
+        // 否则所有被重置的账号会共用同一个（可能已随仓库公开的）口令，
+        // 且重置操作者未必知道该口令已在别处暴露。明文仅在本次响应中返回一次。
+        String rawPassword = PasswordGenerator.generate();
+        String password = EncryptionUtil.getEncryptPassword(rawPassword);
         UpdateWrapper<SysUser> updateWrapper = new UpdateWrapper<>();
         updateWrapper.set("password", password);
         updateWrapper.set("update_pwd_time", LocalDateTime.now());
         updateWrapper.eq("id",user.getId());
         service.update(updateWrapper);
-        return R.success();
+        // 一次性返回明文，供操作者转告用户；DB 只存加密值
+        return R.success(rawPassword);
     }
 
     @SLog(title = "解锁账号")

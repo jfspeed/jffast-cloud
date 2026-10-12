@@ -1,3 +1,18 @@
+/*
+ * Copyright 2024-2026 jffast
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
 package cn.jfspeed.system.controller;
 
 import cn.hutool.captcha.CaptchaUtil;
@@ -6,6 +21,7 @@ import cn.hutool.captcha.generator.RandomGenerator;
 import cn.hutool.core.date.LocalDateTimeUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.jfspeed.common.web.domain.dto.R;
+import cn.jfspeed.common.core.config.JfFastProperties;
 import cn.jfspeed.common.core.util.IdUtils;
 import cn.jfspeed.system.domain.dto.SysLoginRequest;
 import cn.jfspeed.common.core.base.BaseConstant;
@@ -28,6 +44,7 @@ import cn.jfspeed.system.service.SysMenuService;
 import cn.jfspeed.system.service.SysSafeService;
 import cn.jfspeed.system.service.SysUserService;
 import cn.jfspeed.log.annotation.SLog;
+import cn.jfspeed.security.annotation.RateLimit;
 import com.github.xiaoymin.knife4j.annotations.ApiOperationSupport;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -69,6 +86,8 @@ public class SysLoginController {
     private SysLogService sysLogService;
     @Resource
     private SysMenuService sysMenuService;
+    @Resource
+    private JfFastProperties rsaProperties;
 
     /**
      * 登录安全策略扩展点（可选）：可插拔安全策略 Starter 提供实现后生效，
@@ -150,6 +169,9 @@ public class SysLoginController {
     @ApiOperationSupport(order = 1)
     @Operation(summary = "用户名密码登录")
     @Parameter(name = "loginDTO", description = "登录用户对象")
+    // 登录是全站最该限流的接口，此前恰好是唯一没有限流的敏感接口。
+    // 失败锁定本身已有防护，但缺少频率限制时仍可被低成本暴破并放大 Redis 写入。
+    @RateLimit(value = "strictApi")
     public R login(@RequestBody @Validated SysLoginRequest loginDTO, HttpServletRequest request){
         String userName = loginDTO.getUserName();
         String password = loginDTO.getPassword();
@@ -181,8 +203,12 @@ public class SysLoginController {
                 }
             }
 
-            password = RSAUtil.decryptPwd(password);
-            SysSafe safe = sysSafeService.list().get(0);
+            // 用带时间戳校验的解密：拒绝过期的登录报文（防重放）
+            password = RSAUtil.decryptPwdWithTimestamp(password);
+            // sys_safe 是单行策略表；只导入了 schema 基线而未导入 init-data 时表为空，
+            // 直接 list().get(0) 会抛 IndexOutOfBoundsException，表现为登录接口 500。
+            // 取不到策略时退回"零策略"实例：不限制、不锁定，优先保证可用。
+            SysSafe safe = sysSafeService.list().stream().findFirst().orElseGet(SysSafe::new);
             SysUser user = passwordErrorNum(userName, password, safe, request);
             SysLog sysLog = new SysLog(IPUtil.getIpAddress(request),"用户登录",request.getRequestURI());
             sysLog.setId(IdUtils.snowflakeShort());
@@ -268,6 +294,23 @@ public class SysLoginController {
         return R.success("退出登录成功");
     }
 
+    /**
+     * 下发 RSA 公钥，供前端加密登录 / 改密请求中的密码明文。
+     * <p>
+     * 公钥本身不是机密，但必须保证「前端用于加密的公钥」与「后端用于解密的私钥」是同一对。
+     * dev / test 下密钥由 RsaKeyInitializer 在启动时生成（每次启动都不同），前端无法预先内置，
+     * 只能动态获取；因此本端点必须匿名可达，已登记在 {@code jffast.security.auth-excludes}。
+     */
+    @GetMapping("/rsaPublicKey")
+    @Operation(summary = "获取 RSA 公钥（登录前可用，用于加密密码）")
+    public R rsaPublicKey() {
+        String publicKey = rsaProperties.getPublicKey();
+        if (StrUtil.isBlank(publicKey)) {
+            return R.error(SystemErrorCode.RSA_PUBLIC_KEY_MISSING.getCode(), "RSA公钥未配置");
+        }
+        return R.success(publicKey);
+    }
+
     private boolean lockedUser(long currentTime, String userName, int maxErrorCount){
         boolean flag = false;
         if (RedisUtil.hasKey(BaseConstant.CACHE_ERROR_COUNT+userName)){
@@ -319,7 +362,9 @@ public class SysLoginController {
             int maxErrorCount = DEFAULT_ERROR_COUNT;
             String str = "15";
             long timeStamp = System.currentTimeMillis()+900000;
-            if (sysSafe.getPwdLoginLimit()==1){
+            // pwdLoginLimit 类型为 Integer 且该列可空：用 == 与字面量比较会自动拆箱，
+            // 列值为 NULL 时抛 NPE 直接打断登录流程。改用 equals 判等。
+            if (Integer.valueOf(1).equals(sysSafe.getPwdLoginLimit())){
                 maxErrorCount = 5;
                 str = "30";
                 timeStamp = System.currentTimeMillis()+1800000;

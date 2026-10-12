@@ -1,7 +1,23 @@
+/*
+ * Copyright 2024-2026 jffast
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
 package cn.jfspeed.flowable.service;
 
 import cn.jfspeed.flowable.constant.FlowConstant;
 import org.flowable.engine.HistoryService;
+import org.flowable.engine.IdentityService;
 import org.flowable.engine.RepositoryService;
 import org.flowable.engine.RuntimeService;
 import org.flowable.engine.TaskService;
@@ -18,6 +34,7 @@ import org.flowable.variable.api.history.HistoricVariableInstance;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -39,37 +56,66 @@ public class FlowService {
     private final RuntimeService runtimeService;
     private final TaskService taskService;
     private final HistoryService historyService;
+    private final IdentityService identityService;
 
     public FlowService(RepositoryService repositoryService,
                        RuntimeService runtimeService,
                        TaskService taskService,
-                       HistoryService historyService) {
+                       HistoryService historyService,
+                       IdentityService identityService) {
         this.repositoryService = repositoryService;
         this.runtimeService = runtimeService;
         this.taskService = taskService;
         this.historyService = historyService;
+        this.identityService = identityService;
     }
 
     // ─── 流程部署 ──────────────────────────────────────
 
     /**
      * 部署 BPMN XML 字符串。
+     *
+     * @param name         部署名称
+     * @param category     流程分类（对应 {@code wf_category.category_code}，可为 null）
+     * @param resourceName 资源文件名
+     * @param bpmnXml      BPMN XML 内容
      */
-    public Deployment deploy(String name, String resourceName, String bpmnXml) {
-        return repositoryService.createDeployment()
+    public Deployment deploy(String name, String category, String resourceName, String bpmnXml) {
+        Deployment deployment = repositoryService.createDeployment()
                 .name(name)
                 .addString(resourceName, bpmnXml)
                 .deploy();
+        applyCategory(deployment, category);
+        return deployment;
     }
 
     /**
      * 部署 BPMN 输入流。
      */
-    public Deployment deploy(String name, String resourceName, InputStream bpmnStream) {
-        return repositoryService.createDeployment()
+    public Deployment deploy(String name, String category, String resourceName, InputStream bpmnStream) {
+        Deployment deployment = repositoryService.createDeployment()
                 .name(name)
                 .addInputStream(resourceName, bpmnStream)
                 .deploy();
+        applyCategory(deployment, category);
+        return deployment;
+    }
+
+    /**
+     * 把业务分类（{@code wf_category.category_code}）写到部署产生的流程定义上。
+     * <p>
+     * Flowable 的流程定义 {@code category} 默认取自 BPMN 的 {@code targetNamespace}（见
+     * {@code ProcessParseHandler}），并非部署的 category；而前端「流程定义」页的分类列/筛选
+     * 用的是 {@code wf_category.category_code}，因此必须显式覆盖才能对应上。
+     */
+    private void applyCategory(Deployment deployment, String category) {
+        if (category == null || category.isEmpty()) {
+            return;
+        }
+        repositoryService.createProcessDefinitionQuery()
+                .deploymentId(deployment.getId())
+                .list()
+                .forEach(def -> repositoryService.setProcessDefinitionCategory(def.getId(), category));
     }
 
     /**
@@ -156,6 +202,22 @@ public class FlowService {
     }
 
     /**
+     * 查询流程定义名称。
+     * <p>
+     * Flowable 的任务实体（{@code Task}/{@code HistoricTaskInstance}）只带
+     * {@code processDefinitionId} 而不含名称，任务列表要展示"流程名称"时用此方法补上。
+     *
+     * @return 流程定义名称；查不到返回 {@code null}
+     */
+    public String getProcessDefinitionName(String processDefinitionId) {
+        if (processDefinitionId == null || processDefinitionId.isEmpty()) {
+            return null;
+        }
+        ProcessDefinition definition = repositoryService.getProcessDefinition(processDefinitionId);
+        return definition == null ? null : definition.getName();
+    }
+
+    /**
      * 挂起流程定义（暂停所有实例）。
      */
     public void suspendProcessDefinition(String processDefinitionId) {
@@ -176,15 +238,21 @@ public class FlowService {
      *
      * @param processKey      流程定义 key
      * @param businessKey     业务主键（如请假单 ID）
-     * @param initiatorUserId 发起人用户 ID（写入流程变量供审批人解析）
-     * @param variables       流程变量（含 assigneeType/assigneeValue 等）
+     * @param initiatorUserId 发起人用户 ID（写入流程变量 + Flowable 认证用户）
+     * @param variables       流程变量（含 assigneeType/assigneeValue 等），可为 null
      */
     public ProcessInstance startProcess(String processKey, String businessKey, String initiatorUserId, Map<String, Object> variables) {
-        if (variables != null) {
-            variables.put(FlowConstant.VAR_INITIATOR_USER_ID, initiatorUserId);
+        Map<String, Object> vars = variables == null ? new HashMap<>() : variables;
+        vars.put(FlowConstant.VAR_INITIATOR_USER_ID, initiatorUserId);
+        // 设置 Flowable 认证用户：引擎在 startProcessInstanceByKey 时会把发起人写入流程实例
+        // 的 startUserId（及 START_USER_ID_ 变量），否则 ProcessInstance.startUserId 为 null、
+        // startedBy 过滤失效（前端"发起人"列空白、按发起人搜索无效）。ThreadLocal，用完必须清理。
+        identityService.setAuthenticatedUserId(initiatorUserId);
+        try {
+            return runtimeService.startProcessInstanceByKey(processKey, businessKey, vars);
+        } finally {
+            identityService.setAuthenticatedUserId(null);
         }
-        // 设置发起人（Flowable IdentityService 的 setAuthenticatedUserId 会在 startProcessInstanceByKey 时写入 starter 变量）
-        return runtimeService.startProcessInstanceByKey(processKey, businessKey, variables);
     }
 
     /**

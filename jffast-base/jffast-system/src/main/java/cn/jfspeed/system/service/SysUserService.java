@@ -1,3 +1,18 @@
+/*
+ * Copyright 2024-2026 jffast
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
 package cn.jfspeed.system.service;
 
 import java.util.ArrayList;
@@ -243,7 +258,14 @@ public class SysUserService extends BaseService<SysUserMapper, SysUser>{
         SysUserImportResult result = new SysUserImportResult();
         result.setTotal(rows.size());
 
-        String encryptedInitPassword = EncryptionUtil.getEncryptPassword(jfFastSystemProperties.getInitPassword());
+        // 初始密码未配置时拒绝导入：不为新用户写入一个可能已随仓库公开的固定口令，
+        // 也不静默写入空口令。请先配置 jffast.system.init-password 后重试。
+        String initPassword = jfFastSystemProperties.getInitPassword();
+        if (StrUtil.isBlank(initPassword)) {
+            throw new BusinessException(SystemErrorCode.INIT_PASSWORD_NOT_CONFIGURED.getCode(),
+                    "未配置 jffast.system.init-password，无法为导入用户设置初始密码");
+        }
+        String encryptedInitPassword = EncryptionUtil.getEncryptPassword(initPassword);
         List<String> failures = new ArrayList<>();
         // 文件内去重：user:用户名 / phone:手机号
         Set<String> seen = new HashSet<>();

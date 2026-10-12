@@ -1,7 +1,23 @@
+/*
+ * Copyright 2024-2026 jffast
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
 package cn.jfspeed.flowable.service;
 
 import cn.jfspeed.flowable.constant.FlowConstant;
 import org.flowable.engine.HistoryService;
+import org.flowable.engine.IdentityService;
 import org.flowable.engine.RepositoryService;
 import org.flowable.engine.RuntimeService;
 import org.flowable.engine.TaskService;
@@ -57,6 +73,8 @@ class FlowServiceTest {
     private TaskService taskService;
     @Mock
     private HistoryService historyService;
+    @Mock
+    private IdentityService identityService;
 
     @InjectMocks
     private FlowService flowService;
@@ -77,13 +95,37 @@ class FlowServiceTest {
             when(builder.addString(anyString(), anyString())).thenReturn(builder);
             when(builder.deploy()).thenReturn(deployment);
 
-            Deployment result = flowService.deploy("请假流程", "leave.bpmn20.xml", "<xml/>");
+            Deployment result = flowService.deploy("请假流程", null, "leave.bpmn20.xml", "<xml/>");
 
             assertSame(deployment, result);
             verify(repositoryService).createDeployment();
             verify(builder).name("请假流程");
             verify(builder).addString("leave.bpmn20.xml", "<xml/>");
             verify(builder).deploy();
+            // category 为空时不应触碰流程定义分类
+            verify(repositoryService, never()).setProcessDefinitionCategory(anyString(), anyString());
+        }
+
+        @Test
+        @DisplayName("deploy 带 category 时应把分类写到流程定义上")
+        void shouldApplyCategoryToProcessDefinitions() {
+            DeploymentBuilder builder = mock(DeploymentBuilder.class);
+            Deployment deployment = mock(Deployment.class);
+            when(deployment.getId()).thenReturn("dep-1");
+            ProcessDefinitionQuery pdQuery = mock(ProcessDefinitionQuery.class);
+            ProcessDefinition definition = mock(ProcessDefinition.class);
+            when(definition.getId()).thenReturn("pd-1");
+            when(repositoryService.createDeployment()).thenReturn(builder);
+            when(builder.name(anyString())).thenReturn(builder);
+            when(builder.addString(anyString(), anyString())).thenReturn(builder);
+            when(builder.deploy()).thenReturn(deployment);
+            when(repositoryService.createProcessDefinitionQuery()).thenReturn(pdQuery);
+            when(pdQuery.deploymentId("dep-1")).thenReturn(pdQuery);
+            when(pdQuery.list()).thenReturn(List.of(definition));
+
+            flowService.deploy("请假流程", "leave", "leave.bpmn20.xml", "<xml/>");
+
+            verify(repositoryService).setProcessDefinitionCategory("pd-1", "leave");
         }
 
         @Test
@@ -97,7 +139,7 @@ class FlowServiceTest {
             when(builder.addInputStream(anyString(), any())).thenReturn(builder);
             when(builder.deploy()).thenReturn(deployment);
 
-            Deployment result = flowService.deploy("请假流程", "leave.bpmn20.xml", in);
+            Deployment result = flowService.deploy("请假流程", null, "leave.bpmn20.xml", in);
 
             assertSame(deployment, result);
             verify(builder).addInputStream(eq("leave.bpmn20.xml"), any(InputStream.class));
@@ -229,6 +271,19 @@ class FlowServiceTest {
             flowService.activateProcessDefinition("pd-1");
             verify(repositoryService).activateProcessDefinitionById("pd-1", true, null);
         }
+
+        @Test
+        @DisplayName("getProcessDefinitionName 应返回定义名称，查不到返回 null")
+        void shouldGetProcessDefinitionName() {
+            ProcessDefinition definition = mock(ProcessDefinition.class);
+            when(definition.getName()).thenReturn("请假流程");
+            when(repositoryService.getProcessDefinition("pd-1")).thenReturn(definition);
+
+            assertEquals("请假流程", flowService.getProcessDefinitionName("pd-1"));
+            assertNull(flowService.getProcessDefinitionName(null));
+            when(repositoryService.getProcessDefinition("pd-x")).thenReturn(null);
+            assertNull(flowService.getProcessDefinitionName("pd-x"));
+        }
     }
 
     // ─── 流程实例 ───────────────────────────────────────
@@ -238,7 +293,7 @@ class FlowServiceTest {
     class ProcessInstanceOps {
 
         @Test
-        @DisplayName("startProcess 应自动写入 initiatorUserId 变量")
+        @DisplayName("startProcess 应自动写入 initiatorUserId 变量并设置 Flowable 认证用户")
         void shouldStartProcessWithInitiatorVar() {
             ProcessInstance instance = mock(ProcessInstance.class);
             when(runtimeService.startProcessInstanceByKey(eq("leave"), eq("BIZ-1"), anyMap()))
@@ -251,16 +306,35 @@ class FlowServiceTest {
             // 验证 variables 中写入了 initiatorUserId
             verify(runtimeService).startProcessInstanceByKey(eq("leave"), eq("BIZ-1"),
                     argThat(vars -> "u-100".equals(vars.get(FlowConstant.VAR_INITIATOR_USER_ID))));
+            // 验证设置了认证用户（引擎据此写入 startUserId），且用后清理
+            verify(identityService).setAuthenticatedUserId("u-100");
+            verify(identityService).setAuthenticatedUserId(null);
         }
 
         @Test
-        @DisplayName("startProcess variables 为 null 时不应抛 NPE")
+        @DisplayName("startProcess variables 为 null 时不应抛 NPE，且仍写入 initiatorUserId")
         void shouldHandleNullVariables() {
             ProcessInstance instance = mock(ProcessInstance.class);
-            when(runtimeService.startProcessInstanceByKey(anyString(), any(), any()))
+            when(runtimeService.startProcessInstanceByKey(anyString(), any(), anyMap()))
                     .thenReturn(instance);
 
             assertDoesNotThrow(() -> flowService.startProcess("leave", null, "u-100", null));
+
+            verify(runtimeService).startProcessInstanceByKey(eq("leave"), isNull(),
+                    argThat(vars -> "u-100".equals(vars.get(FlowConstant.VAR_INITIATOR_USER_ID))));
+        }
+
+        @Test
+        @DisplayName("startProcess 引擎抛异常时应清理认证用户（finally）")
+        void shouldClearAuthenticatedUserOnFailure() {
+            when(runtimeService.startProcessInstanceByKey(anyString(), any(), anyMap()))
+                    .thenThrow(new RuntimeException("engine down"));
+
+            assertThrows(RuntimeException.class,
+                    () -> flowService.startProcess("leave", null, "u-100", null));
+
+            verify(identityService).setAuthenticatedUserId("u-100");
+            verify(identityService).setAuthenticatedUserId(null);
         }
 
         @Test

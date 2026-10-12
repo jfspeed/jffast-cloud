@@ -1,3 +1,18 @@
+/*
+ * Copyright 2024-2026 jffast
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
 package cn.jfspeed.system.controller;
 
 
@@ -16,6 +31,9 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import cn.dev33.satoken.annotation.SaCheckPermission;
+import cn.hutool.core.bean.BeanUtil;
+import jakarta.validation.Valid;
+import cn.jfspeed.system.domain.dto.SysMenuSaveRequest;
 import cn.hutool.core.util.StrUtil;
 import cn.jfspeed.common.core.base.BaseConstant;
 import cn.jfspeed.common.core.util.TreeUtil;
@@ -96,7 +114,8 @@ public class SysMenuController extends BaseController<SysMenuService,SysMenu> {
     @RateLimit(value = "default")
     @Idempotent(expire = 5)
     @Operation(summary = "新增菜单")
-    public R insert(@RequestBody SysMenu menu) {
+    public R insert(@RequestBody @Valid SysMenuSaveRequest req) {
+        SysMenu menu = BeanUtil.copyProperties(req, SysMenu.class);
         if (service.checkMenuName(menu)) {
             return R.error("名称已存在");
         }
@@ -114,10 +133,11 @@ public class SysMenuController extends BaseController<SysMenuService,SysMenu> {
     @SLog(title = "修改菜单")
     @PutMapping("/update")
     @SaCheckPermission(orRole = BaseConstant.ROLE_SUPER_ADMIN, value = "system:menu:update")
-    @DistributedLock(key = "'menu:' + #menu.id", expireTime = 10000)
+    @DistributedLock(key = "'menu:' + #req.id", expireTime = 10000)
     @Idempotent(expire = 5)
     @Operation(summary = "修改菜单")
-    public R update(@RequestBody SysMenu menu) {
+    public R update(@RequestBody @Valid SysMenuSaveRequest req) {
+        SysMenu menu = BeanUtil.copyProperties(req, SysMenu.class);
         if (service.checkMenuName(menu)) {
             return R.error("名称已存在");
         }

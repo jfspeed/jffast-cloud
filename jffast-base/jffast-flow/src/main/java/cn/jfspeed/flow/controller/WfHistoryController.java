@@ -1,3 +1,18 @@
+/*
+ * Copyright 2024-2026 jffast
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
 package cn.jfspeed.flow.controller;
 
 import cn.dev33.satoken.annotation.SaCheckPermission;
@@ -43,9 +58,16 @@ public class WfHistoryController {
         String userId = String.valueOf(LoginUtil.getLoginUserId());
         long total = flowService.countDoneTasks(userId);
         // 必须映射为 VO：Flowable 历史实体带着 revision / originalPersistentState 等内部结构，
-        // 直接序列化会让前端拿不到扁平字段（见 WfHistoricTaskVO 的 javadoc）
+        // 直接序列化会让前端拿不到扁平字段（见 WfHistoricTaskVO 的 javadoc）；
+        // 历史任务实体不含流程名称，按流程定义 ID 去重补查。
+        Map<String, String> nameCache = new HashMap<>(4);
         List<WfHistoricTaskVO> list = flowService.listDoneTasks(userId, (pageNo - 1) * pageSize, pageSize)
-                .stream().map(WfHistoricTaskVO::from).toList();
+                .stream().map(task -> {
+                    String processDefinitionId = task.getProcessDefinitionId();
+                    String processDefinitionName = processDefinitionId == null ? null
+                            : nameCache.computeIfAbsent(processDefinitionId, flowService::getProcessDefinitionName);
+                    return WfHistoricTaskVO.from(task, processDefinitionName);
+                }).toList();
         Map<String, Object> result = new HashMap<>(4);
         result.put("total", total);
         result.put("list", list);

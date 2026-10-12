@@ -1,3 +1,18 @@
+/*
+ * Copyright 2024-2026 jffast
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
 package cn.jfspeed.flow.controller;
 
 import com.fasterxml.jackson.core.JsonGenerator;
@@ -92,15 +107,16 @@ class WfProcessControllerTest {
     class DeployEndpoint {
 
         @Test
-        @DisplayName("POST /deploy 应返回部署 ID")
+        @DisplayName("POST /deploy 应透传分类并返回部署 ID")
         void shouldDeployAndReturnId() throws Exception {
             Deployment deployment = mock(Deployment.class);
             when(deployment.getId()).thenReturn("dep-123");
-            when(flowService.deploy(eq("请假流程"), eq("leave.bpmn20.xml"), anyString()))
+            when(flowService.deploy(any(), any(), anyString(), anyString()))
                     .thenReturn(deployment);
 
             WfDeployRequest req = new WfDeployRequest();
             req.setName("请假流程");
+            req.setCategory("leave");
             req.setResourceName("leave.bpmn20.xml");
             req.setBpmnXml("<xml/>");
 
@@ -110,6 +126,9 @@ class WfProcessControllerTest {
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.code").value(200))
                     .andExpect(jsonPath("$.data").value("dep-123"));
+
+            // 分类必须透传给服务层（否则流程定义 category 落不到 wf_category.category_code）
+            verify(flowService).deploy("请假流程", "leave", "leave.bpmn20.xml", "<xml/>");
         }
 
         @Test
@@ -117,7 +136,7 @@ class WfProcessControllerTest {
         void shouldUseDefaultResourceNameWhenNull() throws Exception {
             Deployment deployment = mock(Deployment.class);
             when(deployment.getId()).thenReturn("dep-1");
-            when(flowService.deploy(any(), eq("process.bpmn20.xml"), anyString())).thenReturn(deployment);
+            when(flowService.deploy(any(), any(), eq("process.bpmn20.xml"), anyString())).thenReturn(deployment);
 
             WfDeployRequest req = new WfDeployRequest();
             req.setName("test");

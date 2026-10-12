@@ -1,11 +1,29 @@
+/*
+ * Copyright 2024-2026 jffast
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
 package cn.jfspeed.common.core.util;
 
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileWriter;
 import java.io.IOException;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipOutputStream;
 import java.sql.Connection;
 import java.sql.DatabaseMetaData;
 import java.sql.ResultSet;
@@ -15,10 +33,13 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Pattern;
 
 import javax.sql.DataSource;
 
 import org.springframework.stereotype.Component;
+
+import cn.hutool.core.util.StrUtil;
 
 import cn.jfspeed.common.core.util.generator.IdUtils;
 import jakarta.annotation.Resource;
@@ -31,6 +52,14 @@ public class CodeGenerator {
 
     @Resource
     private DataSource dataSource;
+
+    /**
+     * 仅供 {@link CodeGeneratorCLI} 在脱离 Spring 容器时注入数据源；
+     * 应用内一律走 {@code @Resource} 自动装配，不要手动调用。
+     */
+    void setDataSource(DataSource dataSource) {
+        this.dataSource = dataSource;
+    }
 
     public List<TableInfo> listTables() {
         List<TableInfo> tables = new ArrayList<>();
@@ -164,7 +193,9 @@ public class CodeGenerator {
                 frontendIndexCode,
                 frontendSaveCode,
                 generateFrontendRouter(className, pageName, frontendModule, tableComment),
-                includeDto ? generateDtoRequest(className, columns, basePkg, packageName, author, tableComment) : null,
+                // dtoRequest 无条件生成：Controller 模板的 create/update 已依赖它，
+                // 若随 includeDto 关闭会生成无法编译的 Controller。
+                generateDtoRequest(className, columns, basePkg, packageName, author, tableComment),
                 includeDto ? generateDtoQueryRequest(className, columns, basePkg, packageName, author, tableComment) : null,
                 generateMenuSql(tableName, pageName, frontendModule, tableComment),
                 childEntityCode, childMapperCode, childServiceCode,
@@ -345,6 +376,7 @@ public class CodeGenerator {
         String frontendModule = getFrontendModule(packageName);
         String pageName = uncapitalize(className);
         String url = "/" + frontendModule + "/" + pageName;
+        String perm = frontendModule + ":" + pageName + ":";
 
         return "/**\n" +
                 " * " + tableComment + "控制器\n" +
@@ -356,10 +388,15 @@ public class CodeGenerator {
                 "import " + basePkg + ".log.annotation.SLog;\n" +
                 "import " + basePkg + ".security.annotation.RateLimit;\n" +
                 "import " + basePkg + ".security.annotation.DistributedLock;\n" +
+                "import " + basePkg + ".common.core.base.BaseConstant;\n" +
                 "import " + basePkg + ".common.data.base.BaseController;\n" +
                 "import " + basePkg + ".common.web.domain.dto.R;\n" +
                 "import " + basePkg + ".common.core.util.page.PageReq;\n" +
                 "import " + basePkg + ".common.core.util.page.PageRes;\n" +
+                "import cn.dev33.satoken.annotation.SaCheckPermission;\n" +
+                "import cn.hutool.core.bean.BeanUtil;\n" +
+                "import jakarta.validation.Valid;\n" +
+                "import " + basePkg + "." + packageName + ".domain.dto." + className + "Request;\n" +
                 "import " + basePkg + "." + packageName + ".entity." + className + ";\n" +
                 "import " + basePkg + "." + packageName + ".service." + className + "Service;\n" +
                 "import io.swagger.v3.oas.annotations.Operation;\n" +
@@ -372,11 +409,13 @@ public class CodeGenerator {
                 "@RequestMapping(\"" + url + "\")\n" +
                 "public class " + className + "Controller extends BaseController<" + className + "Service, " + className + "> {\n\n" +
                 "    @GetMapping(\"/page\")\n" +
+                "    @SaCheckPermission(orRole = BaseConstant.ROLE_SUPER_ADMIN, value = \"" + perm + "view\")\n" +
                 "    @Operation(summary = \"分页查询\")\n" +
                 "    public R<PageRes<" + className + ">> page(@ModelAttribute " + className + " param, @ParameterObject PageReq pageReq) {\n" +
                 "        return R.success(service.page(param, pageReq));\n" +
                 "    }\n\n" +
                 "    @GetMapping(\"/detail/{id}\")\n" +
+                "    @SaCheckPermission(orRole = BaseConstant.ROLE_SUPER_ADMIN, value = \"" + perm + "view\")\n" +
                 "    @Operation(summary = \"根据ID获取详情\")\n" +
                 "    public R<" + className + "> detail(@PathVariable(\"id\") Long id) {\n" +
                 "        return R.success(service.getById(id));\n" +
@@ -385,19 +424,24 @@ public class CodeGenerator {
                 "    @Operation(summary = \"新增\")\n" +
                 "    @SLog(title = \"新增" + className + "\")\n" +
                 "    @RateLimit(value = \"default\")\n" +
-                "    public R<String> create(@RequestBody " + className + " entity) {\n" +
+                "    @SaCheckPermission(orRole = BaseConstant.ROLE_SUPER_ADMIN, value = \"" + perm + "add\")\n" +
+                "    public R<String> create(@RequestBody @Valid " + className + "Request req) {\n" +
+                "        " + className + " entity = BeanUtil.copyProperties(req, " + className + ".class);\n" +
                 "        service.save(entity);\n" +
                 "        return R.successMsg(\"新增成功\");\n" +
                 "    }\n\n" +
                 "    @PutMapping(\"/update\")\n" +
                 "    @Operation(summary = \"修改\")\n" +
                 "    @SLog(title = \"修改" + className + "\")\n" +
-                "    @DistributedLock(key = \"'" + pageName + ":' + #entity.id\", expireTime = 10000)\n" +
-                "    public R<String> update(@RequestBody " + className + " entity) {\n" +
+                "    @DistributedLock(key = \"'" + perm + "' + #req.id\", expireTime = 10000)\n" +
+                "    @SaCheckPermission(orRole = BaseConstant.ROLE_SUPER_ADMIN, value = \"" + perm + "update\")\n" +
+                "    public R<String> update(@RequestBody @Valid " + className + "Request req) {\n" +
+                "        " + className + " entity = BeanUtil.copyProperties(req, " + className + ".class);\n" +
                 "        service.updateById(entity);\n" +
                 "        return R.successMsg(\"修改成功\");\n" +
                 "    }\n\n" +
                 "    @DeleteMapping(\"/{id}\")\n" +
+                "    @SaCheckPermission(orRole = BaseConstant.ROLE_SUPER_ADMIN, value = \"" + perm + "delete\")\n" +
                 "    @Operation(summary = \"删除\")\n" +
                 "    @SLog(title = \"删除" + className + "\")\n" +
                 "    public R<String> delete(@PathVariable(\"id\") Long id) {\n" +
@@ -405,6 +449,7 @@ public class CodeGenerator {
                 "        return R.successMsg(\"删除成功\");\n" +
                 "    }\n\n" +
                 "    @GetMapping(\"/all\")\n" +
+                "    @SaCheckPermission(orRole = BaseConstant.ROLE_SUPER_ADMIN, value = \"" + perm + "view\")\n" +
                 "    @Operation(summary = \"获取全部\")\n" +
                 "    public R<List<" + className + ">> all() {\n" +
                 "        return R.success(service.list());\n" +
@@ -858,6 +903,12 @@ public class CodeGenerator {
         sb.append("@Schema(description = \"").append(className).append("Request\")\n");
         sb.append("public class ").append(className).append("Request {\n\n");
 
+        // id 必须保留：update 端点的 @DistributedLock(key = "'x:' + #req.id") 与
+        // service.updateById(entity) 都依赖主键；缺失会导致 SpEL 求值报错（update 直接 500）。
+        // 与同源参考 DemoExampleRequest 保持一致；其余 base 列（审计 / 租户 / 部门）不对外暴露。
+        sb.append("    @Schema(description = \"ID（修改时必填）\")\n");
+        sb.append("    private Long id;\n\n");
+
         for (ColumnInfo col : columns) {
             if (isBaseColumn(col.name)) continue;
             String javaType = toJavaType(col.type);
@@ -928,8 +979,19 @@ public class CodeGenerator {
             // fallback to defaults
         }
 
-        return "INSERT INTO sys_menu (id, parent_id, name, sort, url, path, type, create_by, create_time, update_by, update_time) VALUES\n" +
-                "(" + menuId + ", " + parentId + ", '" + tableComment + "', " + sort + ", '" + frontendModule + "/" + pageName + "/index', '" + pageName + "', 'C', 'admin', NOW(), 'admin', NOW());";
+        String perm = frontendModule + ":" + pageName + ":";
+        // 与 Controller 的 @SaCheckPermission 权限码同源：菜单(C) + 4 个按钮(F)。
+        // 不生成按钮权限会导致「后端要权限码、菜单却没配」→ 新模块一登录即无权访问。
+        // path 唯一键：菜单用 pageName，按钮用 NULL（唯一索引允许多个 NULL）。
+        return "-- " + tableComment + " 菜单与按钮权限（权限码与 Controller @SaCheckPermission 一致）\n" +
+                "INSERT INTO `sys_menu` (`id`, `parent_id`, `name`, `sort`, `url`, `path`, `type`, `state`, `perms`, `visible`, `icon`, `remark`) VALUES\n" +
+                "(" + menuId + ", " + parentId + ", '" + tableComment + "', " + sort + ", '"
+                + frontendModule + "/" + pageName + "/index', '" + pageName + "', 'C', 1, '" + perm + "view', 0, 'view-module', '" + tableComment + "菜单');\n" +
+                "INSERT INTO `sys_menu` (`id`, `parent_id`, `name`, `sort`, `url`, `path`, `type`, `state`, `perms`, `visible`, `icon`, `remark`) VALUES\n" +
+                "(" + (menuId + 1) + ", " + menuId + ", '" + tableComment + "查询', 1, '', NULL, 'F', 1, '" + perm + "view', 0, '#', ''),\n" +
+                "(" + (menuId + 2) + ", " + menuId + ", '" + tableComment + "新增', 2, '', NULL, 'F', 1, '" + perm + "add', 0, '#', ''),\n" +
+                "(" + (menuId + 3) + ", " + menuId + ", '" + tableComment + "修改', 3, '', NULL, 'F', 1, '" + perm + "update', 0, '#', ''),\n" +
+                "(" + (menuId + 4) + ", " + menuId + ", '" + tableComment + "删除', 4, '', NULL, 'F', 1, '" + perm + "delete', 0, '#', '');";
     }
 
     private String generateTreeEntity(String tableName, String className, List<ColumnInfo> columns,
@@ -1075,6 +1137,7 @@ public class CodeGenerator {
         String pageName = uncapitalize(className);
         String url = "/" + frontendModule + "/" + pageName;
         String parentFieldName = toCamelCase(parentField, false);
+        String perm = frontendModule + ":" + pageName + ":";
 
         return "/**\n" +
                 " * " + tableComment + "控制器（树表）\n" +
@@ -1086,8 +1149,13 @@ public class CodeGenerator {
                 "import " + basePkg + ".log.annotation.SLog;\n" +
                 "import " + basePkg + ".security.annotation.RateLimit;\n" +
                 "import " + basePkg + ".security.annotation.DistributedLock;\n" +
+                "import " + basePkg + ".common.core.base.BaseConstant;\n" +
                 "import " + basePkg + ".common.data.base.BaseController;\n" +
                 "import " + basePkg + ".common.web.domain.dto.R;\n" +
+                "import cn.dev33.satoken.annotation.SaCheckPermission;\n" +
+                "import cn.hutool.core.bean.BeanUtil;\n" +
+                "import jakarta.validation.Valid;\n" +
+                "import " + basePkg + "." + packageName + ".domain.dto." + className + "Request;\n" +
                 "import " + basePkg + "." + packageName + ".entity." + className + ";\n" +
                 "import " + basePkg + "." + packageName + ".service." + className + "Service;\n" +
                 "import io.swagger.v3.oas.annotations.Operation;\n" +
@@ -1100,6 +1168,7 @@ public class CodeGenerator {
                 "@RequestMapping(\"" + url + "\")\n" +
                 "public class " + className + "Controller extends BaseController<" + className + "Service, " + className + "> {\n\n" +
                 "    @GetMapping(\"/tree\")\n" +
+                "    @SaCheckPermission(orRole = BaseConstant.ROLE_SUPER_ADMIN, value = \"" + perm + "view\")\n" +
                 "    @Operation(summary = \"获取树形结构\")\n" +
                 "    public R<List<" + className + ">> tree(@RequestParam Map<String, Object> map) {\n" +
                 "        " + className + " param = null;\n" +
@@ -1112,6 +1181,7 @@ public class CodeGenerator {
                 "        return R.success(service.tree(param));\n" +
                 "    }\n\n" +
                 "    @GetMapping(\"/detail/{id}\")\n" +
+                "    @SaCheckPermission(orRole = BaseConstant.ROLE_SUPER_ADMIN, value = \"" + perm + "view\")\n" +
                 "    @Operation(summary = \"根据ID获取详情\")\n" +
                 "    public R<" + className + "> detail(@PathVariable(\"id\") Long id) {\n" +
                 "        return R.success(service.getById(id));\n" +
@@ -1120,19 +1190,24 @@ public class CodeGenerator {
                 "    @Operation(summary = \"新增\")\n" +
                 "    @SLog(title = \"新增" + className + "\")\n" +
                 "    @RateLimit(value = \"default\")\n" +
-                "    public R<String> create(@RequestBody " + className + " entity) {\n" +
+                "    @SaCheckPermission(orRole = BaseConstant.ROLE_SUPER_ADMIN, value = \"" + perm + "add\")\n" +
+                "    public R<String> create(@RequestBody @Valid " + className + "Request req) {\n" +
+                "        " + className + " entity = BeanUtil.copyProperties(req, " + className + ".class);\n" +
                 "        service.save(entity);\n" +
                 "        return R.successMsg(\"新增成功\");\n" +
                 "    }\n\n" +
                 "    @PutMapping(\"/update\")\n" +
                 "    @Operation(summary = \"修改\")\n" +
                 "    @SLog(title = \"修改" + className + "\")\n" +
-                "    @DistributedLock(key = \"'" + pageName + ":' + #entity.id\", expireTime = 10000)\n" +
-                "    public R<String> update(@RequestBody " + className + " entity) {\n" +
+                "    @DistributedLock(key = \"'" + perm + "' + #req.id\", expireTime = 10000)\n" +
+                "    @SaCheckPermission(orRole = BaseConstant.ROLE_SUPER_ADMIN, value = \"" + perm + "update\")\n" +
+                "    public R<String> update(@RequestBody @Valid " + className + "Request req) {\n" +
+                "        " + className + " entity = BeanUtil.copyProperties(req, " + className + ".class);\n" +
                 "        service.updateById(entity);\n" +
                 "        return R.successMsg(\"修改成功\");\n" +
                 "    }\n\n" +
                 "    @DeleteMapping(\"/{id}\")\n" +
+                "    @SaCheckPermission(orRole = BaseConstant.ROLE_SUPER_ADMIN, value = \"" + perm + "delete\")\n" +
                 "    @Operation(summary = \"删除\")\n" +
                 "    @SLog(title = \"删除" + className + "\")\n" +
                 "    public R<String> delete(@PathVariable(\"id\") Long id) {\n" +
@@ -1673,6 +1748,7 @@ public class CodeGenerator {
         String frontendModule = getFrontendModule(packageName);
         String pageName = uncapitalize(className);
         String url = "/" + frontendModule + "/" + pageName;
+        String perm = frontendModule + ":" + pageName + ":";
 
         return "/**\n" +
                 " * " + tableComment + "控制器（主子表）\n" +
@@ -1684,6 +1760,7 @@ public class CodeGenerator {
                 "import " + basePkg + ".log.annotation.SLog;\n" +
                 "import " + basePkg + ".security.annotation.RateLimit;\n" +
                 "import " + basePkg + ".security.annotation.DistributedLock;\n" +
+                "import " + basePkg + ".common.core.base.BaseConstant;\n" +
                 "import " + basePkg + ".common.data.base.BaseController;\n" +
                 "import " + basePkg + ".common.web.domain.dto.R;\n" +
                 "import " + basePkg + ".common.core.util.page.PageReq;\n" +
@@ -1701,22 +1778,26 @@ public class CodeGenerator {
                 "@RequestMapping(\"" + url + "\")\n" +
                 "public class " + className + "Controller extends BaseController<" + className + "Service, " + className + "> {\n\n" +
                 "    @GetMapping(\"/page\")\n" +
+                "    @SaCheckPermission(orRole = BaseConstant.ROLE_SUPER_ADMIN, value = \"" + perm + "view\")\n" +
                 "    @Operation(summary = \"分页查询\")\n" +
                 "    public R<PageRes<" + className + ">> page(@ModelAttribute " + className + " param, @ParameterObject PageReq pageReq) {\n" +
                 "        return R.success(service.page(param, pageReq));\n" +
                 "    }\n\n" +
                 "    @GetMapping(\"/detail/{id}\")\n" +
+                "    @SaCheckPermission(orRole = BaseConstant.ROLE_SUPER_ADMIN, value = \"" + perm + "view\")\n" +
                 "    @Operation(summary = \"根据ID获取详情\")\n" +
                 "    public R<" + className + "> detail(@PathVariable(\"id\") Long id) {\n" +
                 "        return R.success(service.getById(id));\n" +
                 "    }\n\n" +
                 "    @GetMapping(\"/details/{masterId}\")\n" +
+                "    @SaCheckPermission(orRole = BaseConstant.ROLE_SUPER_ADMIN, value = \"" + perm + "view\")\n" +
                 "    @Operation(summary = \"获取子表数据\")\n" +
                 "    public R<List<" + childClassName + ">> details(@PathVariable(\"masterId\") Long masterId) {\n" +
                 "        return R.success(service.getDetails(masterId));\n" +
                 "    }\n\n" +
                 "    @PostMapping(\"/create\")\n" +
                 "    @Operation(summary = \"新增（含子表）\")\n" +
+                "    @SaCheckPermission(orRole = BaseConstant.ROLE_SUPER_ADMIN, value = \"" + perm + "add\")\n" +
                 "    @SLog(title = \"新增" + className + "\")\n" +
                 "    @RateLimit(value = \"default\")\n" +
                 "    public R<String> create(@RequestBody " + className + "CreateRequest request) {\n" +
@@ -1726,7 +1807,8 @@ public class CodeGenerator {
                 "    @PutMapping(\"/update\")\n" +
                 "    @Operation(summary = \"修改（含子表）\")\n" +
                 "    @SLog(title = \"修改" + className + "\")\n" +
-                "    @DistributedLock(key = \"'" + pageName + ":' + #request.master.id\", expireTime = 10000)\n" +
+                "    @DistributedLock(key = \"'" + perm + "' + #request.master.id\", expireTime = 10000)\n" +
+                "    @SaCheckPermission(orRole = BaseConstant.ROLE_SUPER_ADMIN, value = \"" + perm + "update\")\n" +
                 "    public R<String> update(@RequestBody " + className + "CreateRequest request) {\n" +
                 "        service.updateWithDetails(request.getMaster(), request.getDetails());\n" +
                 "        return R.successMsg(\"修改成功\");\n" +
@@ -1734,6 +1816,7 @@ public class CodeGenerator {
                 "    @DeleteMapping(\"/{id}\")\n" +
                 "    @Operation(summary = \"删除（含子表）\")\n" +
                 "    @SLog(title = \"删除" + className + "\")\n" +
+                "    @SaCheckPermission(orRole = BaseConstant.ROLE_SUPER_ADMIN, value = \"" + perm + "delete\")\n" +
                 "    public R<String> delete(@PathVariable(\"id\") Long id) {\n" +
                 "        service.deleteWithDetails(id);\n" +
                 "        return R.successMsg(\"删除成功\");\n" +
@@ -2487,10 +2570,39 @@ public class CodeGenerator {
         return modules;
     }
 
+    /**
+     * 模块名 / 包名白名单：小写字母开头，仅含小写字母、数字、连字符。
+     * <p>
+     * 这类值会直接拼进 {@code new File(parent, child)} 与 {@code mkdirs()}，
+     * 而 {@code File} 会正常解析 {@code ../} 与路径分隔符 —— 不校验即可在项目目录之外
+     * 创建目录并写入 .java / 脚本文件。故在入口处同时做「字符白名单」与「目录边界断言」。
+     */
+    private static final Pattern SAFE_SEGMENT = Pattern.compile("^[a-z][a-z0-9-]*$");
+
+    /** 校验 segment 合法，并把它安全地解析到 baseDir 之下 */
+    private static File resolveSafeSegment(File baseDir, String segment, String label) {
+        if (StrUtil.isBlank(segment) || !SAFE_SEGMENT.matcher(segment).matches()) {
+            throw new IllegalArgumentException(
+                    label + "非法：只允许小写字母开头，且仅包含小写字母、数字和连字符，实际值=[" + segment + "]");
+        }
+        try {
+            File base = baseDir.getCanonicalFile();
+            File target = new File(base, segment).getCanonicalFile();
+            if (!target.getPath().startsWith(base.getPath() + File.separator)) {
+                throw new SecurityException(label + "路径越界：" + target.getPath());
+            }
+            return target;
+        } catch (IOException e) {
+            throw new IllegalStateException("解析" + label + "失败：" + e.getMessage(), e);
+        }
+    }
+
     public Map<String, Object> createModule(String moduleName) {
         String projectRoot = getProjectRoot();
         String bizDir = getBizDir(projectRoot);
         String namingPrefix = getNamingPrefix();
+        // 先校验再拼接：moduleName 会参与 mkdirs()，缺校验可穿越到项目目录之外写文件
+        resolveSafeSegment(new File(bizDir), moduleName, "模块名");
         String fullModuleName = moduleName.startsWith(namingPrefix) ? moduleName : namingPrefix + moduleName;
         File moduleDir = new File(bizDir, fullModuleName);
         if (moduleDir.exists()) {
@@ -2678,6 +2790,15 @@ public class CodeGenerator {
         if (isRunningFromJar()) {
             return null;
         }
+        // 阻断路径穿越：tableName / packageName / moduleName 都会拼进输出文件路径，
+        // 入口统一过一次字符白名单（子表字段允许为空，此处不校验）
+        resolveSafeSegment(new File(getBizDir(getProjectRoot())), tableName, "表名");
+        if (StrUtil.isNotBlank(packageName)) {
+            resolveSafeSegment(new File(getBizDir(getProjectRoot())), packageName, "包名");
+        }
+        if (StrUtil.isNotBlank(moduleName)) {
+            resolveSafeSegment(new File(getBizDir(getProjectRoot())), moduleName, "模块名");
+        }
         GeneratedCode code = generate(tableName, packageName, author, includeDto, genType,
                 parentField, nameField, childTableName, childForeignKey, childPackageName);
         String className = toCamelCase(tableName, true);
@@ -2752,21 +2873,21 @@ public class CodeGenerator {
             savedPaths.put("menuSql", sqlPath);
         }
 
-        if (includeDto) {
-            if (code.dtoRequest() != null) {
-                String dtoPath = bizModuleDir + "/src/main/java/"
-                        + basePkg.replace('.', '/') + "/" + packageName + "/domain/dto/"
-                        + className + "Request.java";
-                saveFile(dtoPath, code.dtoRequest(), overwrite);
-                savedPaths.put("dtoRequest", dtoPath);
-            }
-            if (code.dtoQueryRequest() != null) {
-                String dtoQueryPath = bizModuleDir + "/src/main/java/"
-                        + basePkg.replace('.', '/') + "/" + packageName + "/domain/dto/"
-                        + className + "QueryRequest.java";
-                saveFile(dtoQueryPath, code.dtoQueryRequest(), overwrite);
-                savedPaths.put("dtoQueryRequest", dtoQueryPath);
-            }
+        // dtoRequest 无条件落盘：生成的 Controller 的 create/update 已依赖它
+        // （includeDto 参数现在仅控制是否额外生成 QueryRequest）
+        if (code.dtoRequest() != null) {
+            String dtoPath = bizModuleDir + "/src/main/java/"
+                    + basePkg.replace('.', '/') + "/" + packageName + "/domain/dto/"
+                    + className + "Request.java";
+            saveFile(dtoPath, code.dtoRequest(), overwrite);
+            savedPaths.put("dtoRequest", dtoPath);
+        }
+        if (includeDto && code.dtoQueryRequest() != null) {
+            String dtoQueryPath = bizModuleDir + "/src/main/java/"
+                    + basePkg.replace('.', '/') + "/" + packageName + "/domain/dto/"
+                    + className + "QueryRequest.java";
+            saveFile(dtoQueryPath, code.dtoQueryRequest(), overwrite);
+            savedPaths.put("dtoQueryRequest", dtoQueryPath);
         }
 
         if ("masterDetail".equals(genType) && childTableName != null && !childTableName.isEmpty()) {
@@ -2853,5 +2974,103 @@ public class CodeGenerator {
         } catch (Exception e) {
             throw new RuntimeException("Failed to write file: " + path, e);
         }
+    }
+
+    // ==================== zip 打包（JAR / 容器部署下的「保存到本地」替代方案） ====================
+
+    /** 后端代码在 zip 内的目录前缀 */
+    private static final String ZIP_BACKEND_SRC = "src/main/java/cn/jfspeed/";
+    /** 前端代码在 zip 内的目录前缀 */
+    private static final String ZIP_FRONTEND_SRC = "frontend/src/";
+
+    /**
+     * 把生成的代码打包为 zip 字节流。
+     * <p>
+     * JAR / Docker / K8s 部署下没有可写的本地工程目录，`save-local` 会被拒绝；
+     * 此时前端改用本接口一次性下载整个模块（entity / mapper / service / controller /
+     * 前端 api / 页面 / 路由 / 菜单 SQL），避免逐个文件点击下载。
+     * <p>
+     * 包内目录结构镜像真实工程布局，解压后可直接对照放入。
+     *
+     * @return zip 文件内容；条目名与 {@link #getSavePaths} 的相对部分一致
+     */
+    public byte[] buildZip(String tableName, String packageName, String author,
+                           List<String> types, boolean includeDto, String genType,
+                           String parentField, String nameField,
+                           String childTableName, String childForeignKey, String childPackageName,
+                           String moduleName) {
+        // 与 createModule / saveToLocal 一致：拼路径前先过字符白名单
+        resolveSafeSegment(new File(getBizDir(getProjectRoot())), tableName, "表名");
+        if (StrUtil.isNotBlank(packageName)) {
+            resolveSafeSegment(new File(getBizDir(getProjectRoot())), packageName, "包名");
+        }
+        if (StrUtil.isNotBlank(moduleName)) {
+            resolveSafeSegment(new File(getBizDir(getProjectRoot())), moduleName, "模块名");
+        }
+
+        GeneratedCode code = generate(tableName, packageName, author, includeDto, genType,
+                parentField, nameField, childTableName, childForeignKey, childPackageName);
+        Map<String, String> entries = buildFileEntries(tableName, packageName, code, types, includeDto);
+
+        ByteArrayOutputStream bos = new ByteArrayOutputStream();
+        try (ZipOutputStream zos = new ZipOutputStream(bos, StandardCharsets.UTF_8)) {
+            for (Map.Entry<String, String> entry : entries.entrySet()) {
+                zos.putNextEntry(new ZipEntry(entry.getKey()));
+                String content = entry.getValue();
+                zos.write(content == null ? new byte[0] : content.getBytes(StandardCharsets.UTF_8));
+                zos.closeEntry();
+            }
+        } catch (IOException e) {
+            throw new IllegalStateException("打包生成代码失败：" + e.getMessage(), e);
+        }
+        return bos.toByteArray();
+    }
+
+    /**
+     * 组装「zip 内相对路径 → 文件内容」。
+     * <p>
+     * 路径规则与 {@code saveToLocal} 保持一致，便于用户按同样结构落盘；
+     * 与落盘不同的是这里不读取已有文件做增量合并——下载的 zip 本就是完整的新文件。
+     */
+    private Map<String, String> buildFileEntries(String tableName, String packageName,
+                                                 GeneratedCode code, List<String> types, boolean includeDto) {
+        String className = toCamelCase(tableName, true);
+        String frontendModule = getFrontendModule(packageName);
+        String pageName = uncapitalize(className);
+        boolean all = types == null || types.isEmpty();
+
+        Map<String, String> entries = new LinkedHashMap<>();
+        if (all || types.contains("entity")) {
+            entries.put(ZIP_BACKEND_SRC + packageName + "/entity/" + className + ".java", code.entity());
+        }
+        if (all || types.contains("mapper")) {
+            entries.put(ZIP_BACKEND_SRC + packageName + "/mapper/" + className + "Mapper.java", code.mapper());
+        }
+        if (all || types.contains("service")) {
+            entries.put(ZIP_BACKEND_SRC + packageName + "/service/" + className + "Service.java", code.service());
+        }
+        if (all || types.contains("controller")) {
+            entries.put(ZIP_BACKEND_SRC + packageName + "/controller/" + className + "Controller.java", code.controller());
+        }
+        if (all || types.contains("frontendApi")) {
+            entries.put(ZIP_FRONTEND_SRC + "api/" + frontendModule + ".js", code.frontendApi());
+        }
+        if (all || types.contains("frontendIndexPage")) {
+            entries.put(ZIP_FRONTEND_SRC + "pages/" + frontendModule + "/" + pageName + "/index.vue", code.frontendIndexPage());
+        }
+        if (all || types.contains("frontendSavePage")) {
+            entries.put(ZIP_FRONTEND_SRC + "pages/" + frontendModule + "/" + pageName + "/save.vue", code.frontendSavePage());
+        }
+        if (all || types.contains("menuSql")) {
+            entries.put("sql/" + tableName + "_menu.sql", code.menuSql());
+        }
+        // 与 saveToLocal 同口径：dtoRequest 无条件打包（Controller 模板依赖它）
+        if (code.dtoRequest() != null) {
+            entries.put(ZIP_BACKEND_SRC + packageName + "/domain/dto/" + className + "Request.java", code.dtoRequest());
+        }
+        if (includeDto && code.dtoQueryRequest() != null) {
+            entries.put(ZIP_BACKEND_SRC + packageName + "/domain/dto/" + className + "QueryRequest.java", code.dtoQueryRequest());
+        }
+        return entries;
     }
 }

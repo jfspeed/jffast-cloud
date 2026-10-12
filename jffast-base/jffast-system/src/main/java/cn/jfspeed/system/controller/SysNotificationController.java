@@ -1,3 +1,18 @@
+/*
+ * Copyright 2024-2026 jffast
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
 package cn.jfspeed.system.controller;
 
 import java.util.List;
@@ -15,6 +30,9 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import cn.dev33.satoken.annotation.SaCheckPermission;
+import cn.hutool.core.bean.BeanUtil;
+import jakarta.validation.Valid;
+import cn.jfspeed.system.domain.dto.SysNotificationRequest;
 import cn.jfspeed.security.annotation.DistributedLock;
 import cn.jfspeed.log.annotation.SLog;
 import cn.jfspeed.security.annotation.RateLimit;
@@ -69,7 +87,8 @@ public class SysNotificationController extends BaseController<SysNotificationSer
     @Operation(summary = "新增")
     @SLog(title = "新增系统通知")
     @RateLimit(value = "default")
-    public R<String> create(@RequestBody SysNotification entity) {
+    public R<String> create(@RequestBody @Valid SysNotificationRequest req) {
+        SysNotification entity = BeanUtil.copyProperties(req, SysNotification.class);
         service.save(entity);
         return R.successMsg("新增成功");
     }
@@ -79,8 +98,9 @@ public class SysNotificationController extends BaseController<SysNotificationSer
     @Idempotent(expire = 5)
     @Operation(summary = "修改")
     @SLog(title = "修改系统通知")
-    @DistributedLock(key = "'notification:' + #entity.id", expireTime = 10000)
-    public R<String> update(@RequestBody SysNotification entity) {
+    @DistributedLock(key = "'notification:' + #req.id", expireTime = 10000)
+    public R<String> update(@RequestBody @Valid SysNotificationRequest req) {
+        SysNotification entity = BeanUtil.copyProperties(req, SysNotification.class);
         service.updateById(entity);
         return R.successMsg("修改成功");
     }
@@ -108,7 +128,8 @@ public class SysNotificationController extends BaseController<SysNotificationSer
     @Operation(summary = "发送通知")
     @SLog(title = "发送系统通知")
     @RateLimit(value = "default")
-    public R<String> send(@RequestBody SysNotification entity) {
+    public R<String> send(@RequestBody @Valid SysNotificationRequest req) {
+        SysNotification entity = BeanUtil.copyProperties(req, SysNotification.class);
         service.sendNotification(entity);
         return R.successMsg("发送成功");
     }

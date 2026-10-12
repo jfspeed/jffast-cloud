@@ -1,3 +1,18 @@
+/*
+ * Copyright 2024-2026 jffast
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
 package cn.jfspeed.system.controller;
 
 import java.util.List;
@@ -14,6 +29,9 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import cn.dev33.satoken.annotation.SaCheckPermission;
+import cn.hutool.core.bean.BeanUtil;
+import jakarta.validation.Valid;
+import cn.jfspeed.system.domain.dto.SysJobRequest;
 import cn.jfspeed.common.core.base.BaseConstant;
 import cn.jfspeed.common.core.util.page.PageReq;
 import cn.jfspeed.common.data.base.BaseController;
@@ -68,7 +86,8 @@ public class SysJobController extends BaseController<SysJobService, SysJob> {
     @RateLimit(value = "default")
     @Idempotent(expire = 5)
     @Operation(summary = "新增定时任务")
-    public R create(@RequestBody SysJob job) {
+    public R create(@RequestBody @Valid SysJobRequest req) {
+        SysJob job = BeanUtil.copyProperties(req, SysJob.class);
         service.createJob(job);
         return R.success();
     }
@@ -76,10 +95,11 @@ public class SysJobController extends BaseController<SysJobService, SysJob> {
     @SLog(title = "修改定时任务")
     @PutMapping("/update")
     @SaCheckPermission(orRole = BaseConstant.ROLE_SUPER_ADMIN, value = "system:job:update")
-    @DistributedLock(key = "'job:' + #job.id", expireTime = 10000)
+    @DistributedLock(key = "'job:' + #req.id", expireTime = 10000)
     @Idempotent(expire = 5)
     @Operation(summary = "修改定时任务")
-    public R update(@RequestBody SysJob job) {
+    public R update(@RequestBody @Valid SysJobRequest req) {
+        SysJob job = BeanUtil.copyProperties(req, SysJob.class);
         service.updateJob(job);
         return R.success();
     }

@@ -1,3 +1,18 @@
+/*
+ * Copyright 2024-2026 jffast
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
 package cn.jfspeed.flow.controller;
 
 import cn.dev33.satoken.annotation.SaCheckPermission;
@@ -5,10 +20,13 @@ import cn.jfspeed.common.core.base.BaseConstant;
 import cn.jfspeed.common.security.util.LoginUtil;
 import cn.jfspeed.common.web.domain.dto.R;
 import cn.jfspeed.flow.domain.dto.WfCompleteTaskRequest;
+import cn.jfspeed.flow.domain.vo.WfHistoricTaskVO;
+import cn.jfspeed.flow.domain.vo.WfTaskVO;
 import cn.jfspeed.flowable.service.FlowService;
 import cn.jfspeed.log.annotation.SLog;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import org.flowable.task.api.Task;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -17,6 +35,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -44,7 +63,7 @@ public class WfTaskController {
                       @RequestParam(defaultValue = "10") Integer pageSize) {
         String userId = String.valueOf(LoginUtil.getLoginUserId());
         long total = flowService.countTodoTasks(userId);
-        List<?> list = flowService.listTodoTasks(userId, (pageNo - 1) * pageSize, pageSize);
+        List<WfTaskVO> list = toTaskVOs(flowService.listTodoTasks(userId, (pageNo - 1) * pageSize, pageSize));
         Map<String, Object> result = new HashMap<>(4);
         result.put("total", total);
         result.put("list", list);
@@ -58,7 +77,7 @@ public class WfTaskController {
                            @RequestParam(defaultValue = "10") Integer pageSize) {
         String userId = String.valueOf(LoginUtil.getLoginUserId());
         long total = flowService.countCandidateTasks(userId);
-        List<?> list = flowService.listCandidateTasks(userId, (pageNo - 1) * pageSize, pageSize);
+        List<WfTaskVO> list = toTaskVOs(flowService.listCandidateTasks(userId, (pageNo - 1) * pageSize, pageSize));
         Map<String, Object> result = new HashMap<>(4);
         result.put("total", total);
         result.put("list", list);
@@ -99,13 +118,35 @@ public class WfTaskController {
     @SaCheckPermission(orRole = BaseConstant.ROLE_SUPER_ADMIN, value = "flow:task:view")
     @Operation(summary = "任务详情")
     public R detail(@PathVariable("taskId") String taskId) {
-        return R.success(flowService.getTask(taskId));
+        Task task = flowService.getTask(taskId);
+        if (task == null) {
+            return R.success(null);
+        }
+        return R.success(WfTaskVO.from(task, flowService.getProcessDefinitionName(task.getProcessDefinitionId())));
     }
 
     @GetMapping("/history/{processInstanceId}")
     @SaCheckPermission(orRole = BaseConstant.ROLE_SUPER_ADMIN, value = "flow:task:view")
     @Operation(summary = "任务审批历史（按流程实例）")
     public R taskHistory(@PathVariable("processInstanceId") String processInstanceId) {
-        return R.success(flowService.listProcessHistory(processInstanceId));
+        // 同 WfHistoryController：历史任务必须映射为 VO，不能直接把 Flowable 实体交给 Jackson
+        List<WfHistoricTaskVO> list = flowService.listProcessHistory(processInstanceId)
+                .stream().map(WfHistoricTaskVO::from).toList();
+        return R.success(list);
+    }
+
+    /**
+     * 任务实体 → 对外 VO（按流程定义 ID 补查流程名称，同一页内去重查询）。
+     */
+    private List<WfTaskVO> toTaskVOs(List<Task> tasks) {
+        Map<String, String> nameCache = new HashMap<>();
+        List<WfTaskVO> list = new ArrayList<>(tasks.size());
+        for (Task task : tasks) {
+            String processDefinitionId = task.getProcessDefinitionId();
+            String processDefinitionName = processDefinitionId == null ? null
+                    : nameCache.computeIfAbsent(processDefinitionId, flowService::getProcessDefinitionName);
+            list.add(WfTaskVO.from(task, processDefinitionName));
+        }
+        return list;
     }
 }

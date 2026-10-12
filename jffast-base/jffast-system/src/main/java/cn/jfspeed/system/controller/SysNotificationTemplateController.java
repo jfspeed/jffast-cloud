@@ -1,6 +1,24 @@
+/*
+ * Copyright 2024-2026 jffast
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
 package cn.jfspeed.system.controller;
 
 import cn.dev33.satoken.annotation.SaCheckPermission;
+import cn.hutool.core.bean.BeanUtil;
+import jakarta.validation.Valid;
+import cn.jfspeed.system.domain.dto.SysNotificationTemplateRequest;
 import cn.jfspeed.common.core.base.BaseConstant;
 import cn.jfspeed.common.core.util.page.PageReq;
 import cn.jfspeed.common.core.util.page.PageRes;
@@ -50,7 +68,8 @@ public class SysNotificationTemplateController {
     @Idempotent(expire = 5)
     @Operation(summary = "新增模板")
     @PostMapping("/create")
-    public R<Void> create(@RequestBody SysNotificationTemplate entity) {
+    public R<Void> create(@RequestBody @Valid SysNotificationTemplateRequest req) {
+        SysNotificationTemplate entity = BeanUtil.copyProperties(req, SysNotificationTemplate.class);
         templateService.save(entity);
         return R.success();
     }
@@ -60,7 +79,8 @@ public class SysNotificationTemplateController {
     @Idempotent(expire = 5)
     @Operation(summary = "修改模板")
     @PutMapping("/update")
-    public R<Void> update(@RequestBody SysNotificationTemplate entity) {
+    public R<Void> update(@RequestBody @Valid SysNotificationTemplateRequest req) {
+        SysNotificationTemplate entity = BeanUtil.copyProperties(req, SysNotificationTemplate.class);
         templateService.updateById(entity);
         return R.success();
     }

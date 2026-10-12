@@ -1,7 +1,25 @@
+/*
+ * Copyright 2024-2026 jffast
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
 package cn.jfspeed.system.controller;
 
 
 import cn.dev33.satoken.annotation.SaCheckPermission;
+import cn.hutool.core.bean.BeanUtil;
+import jakarta.validation.Valid;
+import cn.jfspeed.system.domain.dto.SysDictRequest;
 import cn.jfspeed.common.core.util.IdUtils;
 import cn.hutool.extra.pinyin.PinyinUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
@@ -97,7 +115,8 @@ public class SysDictController extends BaseController<SysDictService,SysDict> {
     @RateLimit(value = "default")
     @Idempotent(expire = 5)
     @Operation(summary = "新增字典")
-    public R insert(@RequestBody SysDict dict) {
+    public R insert(@RequestBody @Valid SysDictRequest req) {
+        SysDict dict = BeanUtil.copyProperties(req, SysDict.class);
         if (service.hasDictByNameAndCode(dict.getName(), null, dict.getId())){
             return R.error("字典名称已存在");
         }
@@ -113,10 +132,11 @@ public class SysDictController extends BaseController<SysDictService,SysDict> {
     @SLog(title = "修改字典")
     @PutMapping("/update")
     @SaCheckPermission(orRole = BaseConstant.ROLE_SUPER_ADMIN, value = "system:dict:update")
-    @DistributedLock(key = "'dict:' + #dict.id", expireTime = 10000)
+    @DistributedLock(key = "'dict:' + #req.id", expireTime = 10000)
     @Idempotent(expire = 5)
     @Operation(summary = "修改")
-    public R update(@RequestBody SysDict dict) {
+    public R update(@RequestBody @Valid SysDictRequest req) {
+        SysDict dict = BeanUtil.copyProperties(req, SysDict.class);
         if (service.hasDictByNameAndCode(dict.getName(), null, dict.getId())){
             return R.error("字典名称已存在");
         }
