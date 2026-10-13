@@ -99,6 +99,8 @@
                 <version>${project.version}</version>
             </dependency>
 
+            <!-- 刻意停在 3.5.16：3.5.17 将 IService/ServiceImpl 包名由 extension.service 改为 spring.service，
+                 属全项目 import 迁移，与 Boot 4 升级无关，不纳入本次范围。3.5.16 已提供 spring-boot4-starter。 -->
             <dependency>
                 <groupId>com.baomidou</groupId>
                 <artifactId>mybatis-plus-spring-boot4-starter</artifactId>
@@ -148,6 +150,11 @@
             <dependency>
                 <groupId>cn.dev33</groupId>
                 <artifactId>sa-token-jackson3</artifactId>
+                <version>1.46.0</version>
+            </dependency>
+            <dependency>
+                <groupId>cn.dev33</groupId>
+                <artifactId>sa-token-oauth2</artifactId>
                 <version>1.46.0</version>
             </dependency>
             <!-- Knife4j 官方截至 4.5.0 未适配 Spring Boot 4（底层 springdoc 2.x 绑定 Jackson 2），
@@ -212,6 +219,11 @@
                 <groupId>org.dom4j</groupId>
                 <artifactId>dom4j</artifactId>
                 <version>2.1.4</version>
+            </dependency>
+            <dependency>
+                <groupId>org.bouncycastle</groupId>
+                <artifactId>bcprov-jdk18on</artifactId>
+                <version>1.78</version>
             </dependency>
 
             <!-- ─── Flowable 工作流引擎 ─── -->

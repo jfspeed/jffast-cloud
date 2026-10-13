@@ -173,7 +173,9 @@ public class LoginUtil {
     }
 
     public static Long getLoginUserId() {
-        Object userObj = StpUtil.getSession().get("user");
+        // 统一走 getLoginSysUser()：它带 SA_TOKEN_PRESENT 守卫与异常吞并，
+        // 无 Sa-Token 的服务（sa-token-core 为 provided，如独立部署的 ai 服务）不炸 NoClassDefFoundError。
+        Object userObj = getLoginSysUser();
         if (userObj == null) {
             return null;
         }

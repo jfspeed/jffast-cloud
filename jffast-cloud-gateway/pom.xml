@@ -42,7 +42,6 @@
         <dependency>
             <groupId>cn.dev33</groupId>
             <artifactId>sa-token-spring-boot4-starter</artifactId>
-            <version>${sa-token.version}</version>
         </dependency>
         <!-- Sa-Token 的会话 DAO 必须落 Redis，**网关尤其不能省**：
              网关是校验 token 的地方（AuthGlobalFilter 里 StpUtil.getLoginIdByToken），
@@ -55,13 +54,11 @@
         <dependency>
             <groupId>cn.dev33</groupId>
             <artifactId>sa-token-redis-template</artifactId>
-            <version>${sa-token.version}</version>
         </dependency>
         <!-- Boot 4 / Jackson 3 基线下会话序列化插件为 sa-token-jackson3（替代 sa-token-jackson） -->
         <dependency>
             <groupId>cn.dev33</groupId>
             <artifactId>sa-token-jackson3</artifactId>
-            <version>${sa-token.version}</version>
         </dependency>
         <dependency>
             <groupId>cn.jfspeed</groupId>
