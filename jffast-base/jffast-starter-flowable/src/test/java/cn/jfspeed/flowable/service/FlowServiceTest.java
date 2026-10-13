@@ -85,6 +85,11 @@ class FlowServiceTest {
     @DisplayName("流程部署")
     class Deploy {
 
+        // 部署前会预校验 BPMN 根元素必须为 definitions，故这里用合法的最小 BPMN
+        private static final String BPMN_XML =
+                "<?xml version=\"1.0\" encoding=\"UTF-8\"?>"
+                        + "<definitions xmlns=\"http://www.omg.org/spec/BPMN/20100524/MODEL\"></definitions>";
+
         @Test
         @DisplayName("deploy(name, resourceName, bpmnXml) 应通过 RepositoryService 部署 XML 字符串")
         void shouldDeployBpmnXmlString() {
@@ -95,12 +100,12 @@ class FlowServiceTest {
             when(builder.addString(anyString(), anyString())).thenReturn(builder);
             when(builder.deploy()).thenReturn(deployment);
 
-            Deployment result = flowService.deploy("请假流程", null, "leave.bpmn20.xml", "<xml/>");
+            Deployment result = flowService.deploy("请假流程", null, "leave.bpmn20.xml", BPMN_XML);
 
             assertSame(deployment, result);
             verify(repositoryService).createDeployment();
             verify(builder).name("请假流程");
-            verify(builder).addString("leave.bpmn20.xml", "<xml/>");
+            verify(builder).addString("leave.bpmn20.xml", BPMN_XML);
             verify(builder).deploy();
             // category 为空时不应触碰流程定义分类
             verify(repositoryService, never()).setProcessDefinitionCategory(anyString(), anyString());
@@ -123,7 +128,7 @@ class FlowServiceTest {
             when(pdQuery.deploymentId("dep-1")).thenReturn(pdQuery);
             when(pdQuery.list()).thenReturn(List.of(definition));
 
-            flowService.deploy("请假流程", "leave", "leave.bpmn20.xml", "<xml/>");
+            flowService.deploy("请假流程", "leave", "leave.bpmn20.xml", BPMN_XML);
 
             verify(repositoryService).setProcessDefinitionCategory("pd-1", "leave");
         }
@@ -150,6 +155,22 @@ class FlowServiceTest {
         void shouldDeleteDeploymentWithCascade() {
             flowService.deleteDeployment("dep-1", true);
             verify(repositoryService).deleteDeployment("dep-1", true);
+        }
+
+        @Test
+        @DisplayName("deploy 资源名含路径穿越应拒绝（BusinessException），不触达引擎")
+        void shouldRejectPathTraversalResourceName() {
+            assertThrows(cn.jfspeed.common.core.exception.BusinessException.class,
+                    () -> flowService.deploy("请假流程", null, "../evil.bpmn20.xml", BPMN_XML));
+            verify(repositoryService, never()).createDeployment();
+        }
+
+        @Test
+        @DisplayName("deploy 非 BPMN 根元素应拒绝（BusinessException），不触达引擎")
+        void shouldRejectNonBpmnXml() {
+            assertThrows(cn.jfspeed.common.core.exception.BusinessException.class,
+                    () -> flowService.deploy("请假流程", null, "leave.bpmn20.xml", "<xml/>"));
+            verify(repositoryService, never()).createDeployment();
         }
     }
 

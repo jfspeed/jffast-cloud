@@ -13,7 +13,7 @@
 
     <artifactId>jffast-starter-flowable</artifactId>
     <name>jffast-starter-flowable</name>
-    <description>jffast Starter Flowable - Flowable 7 BPMN workflow engine auto-configuration and service wrappers</description>
+    <description>jffast Starter Flowable - Flowable 8 BPMN workflow engine auto-configuration and service wrappers</description>
 
     <dependencies>
         <dependency>

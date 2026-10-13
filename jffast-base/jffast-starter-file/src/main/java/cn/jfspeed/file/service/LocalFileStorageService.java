@@ -30,6 +30,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.time.LocalDateTime;
+import java.util.Locale;
+import java.util.Set;
 
 /**
  * @author jffast
@@ -44,6 +46,14 @@ public class LocalFileStorageService implements FileStorageService {
     }
 
     private static final String SEPARATOR = "/";
+
+    /**
+     * 禁止用户上传的主动内容扩展名：这些文件一旦被同源内联访问，浏览器会执行其中的脚本，
+     * 构成存储型 XSS。仅作用于用户上传（{@link #validateFile}）；{@link #uploadHtmlFile}
+     * 用于服务端生成的报告/模板，不受此限制。
+     */
+    private static final Set<String> DANGEROUS_EXTENSIONS = Set.of(
+            "html", "htm", "xhtml", "shtml", "svg", "xml", "js", "mjs", "jsx", "swf", "htc", "xsl", "xslt");
 
     @Override
     public String uploadFile(String prefix, String filename, MultipartFile file) {
@@ -104,10 +114,23 @@ public class LocalFileStorageService implements FileStorageService {
             throw new BusinessException("文件大小超过限制，最大允许 " + (properties.getMaxSize() / 1024 / 1024) + "MB");
         }
 
-        // 验证文件类型
+        // 验证扩展名：拒绝主动内容（html/svg/js 等），防止上传后被同源内联访问触发存储型 XSS
+        String originalName = file.getOriginalFilename();
+        if (StrUtil.isNotBlank(originalName)) {
+            String normalized = originalName.replace("\\", "/");
+            int dot = normalized.lastIndexOf('.');
+            if (dot >= 0 && dot < normalized.length() - 1) {
+                String ext = normalized.substring(dot + 1).toLowerCase(Locale.ROOT);
+                if (DANGEROUS_EXTENSIONS.contains(ext)) {
+                    throw new BusinessException("不允许上传该类型文件: " + ext);
+                }
+            }
+        }
+
+        // 验证 MIME 类型（客户端可伪造，仅作辅助校验；真正的防护靠上面的扩展名拒绝 + 响应头 nosniff/CSP）
         if (properties.getAllowedTypes() != null && !properties.getAllowedTypes().isEmpty()) {
             String contentType = file.getContentType();
-            if (contentType != null && !isAllowedType(contentType)) {
+            if (contentType == null || !isAllowedType(contentType)) {
                 throw new BusinessException("文件类型不允许: " + contentType);
             }
         }

@@ -15,15 +15,14 @@
  */
 package cn.jfspeed.web.util;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ArrayNode;
-import com.fasterxml.jackson.databind.node.ObjectNode;
-import com.fasterxml.jackson.databind.node.TextNode;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.node.StringNode;
 
 import java.util.Collections;
-import java.util.Iterator;
 import java.util.Map;
 import java.util.Set;
 
@@ -39,7 +38,7 @@ import java.util.Set;
 public class XssUtil {
 
     /** 仅用于 JSON 解析/重写，不带任何业务序列化定制 */
-    private static final ObjectMapper JSON_MAPPER = new ObjectMapper();
+    private static final JsonMapper JSON_MAPPER = JsonMapper.builder().build();
 
     private XssUtil() {
     }
@@ -85,7 +84,7 @@ public class XssUtil {
         try {
             JsonNode root = JSON_MAPPER.readTree(json);
             return JSON_MAPPER.writeValueAsString(cleanNode(root, skip));
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             return json;
         }
     }
@@ -94,9 +93,7 @@ public class XssUtil {
     private static JsonNode cleanNode(JsonNode node, Set<String> skipFields) {
         if (node.isObject()) {
             ObjectNode obj = (ObjectNode) node;
-            Iterator<Map.Entry<String, JsonNode>> fields = obj.fields();
-            while (fields.hasNext()) {
-                Map.Entry<String, JsonNode> entry = fields.next();
+            for (Map.Entry<String, JsonNode> entry : obj.properties()) {
                 if (skipFields.contains(entry.getKey())) {
                     continue;
                 }
@@ -114,7 +111,7 @@ public class XssUtil {
         if (node.isTextual()) {
             String text = node.textValue();
             String cleaned = clean(text);
-            return cleaned.equals(text) ? node : TextNode.valueOf(cleaned);
+            return cleaned.equals(text) ? node : StringNode.valueOf(cleaned);
         }
         return node;
     }

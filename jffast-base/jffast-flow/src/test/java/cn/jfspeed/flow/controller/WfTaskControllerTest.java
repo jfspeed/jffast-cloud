@@ -17,7 +17,7 @@ package cn.jfspeed.flow.controller;
 
 import cn.jfspeed.common.security.util.LoginUtil;
 import cn.jfspeed.flowable.service.FlowService;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import org.flowable.task.api.Task;
 import org.flowable.task.api.history.HistoricTaskInstance;
 import org.junit.jupiter.api.BeforeEach;
@@ -30,7 +30,7 @@ import org.mockito.MockedStatic;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
-import org.springframework.http.converter.json.MappingJackson2HttpMessageConverter;
+import org.springframework.http.converter.json.JacksonJsonHttpMessageConverter;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
@@ -63,8 +63,8 @@ class WfTaskControllerTest {
     void setUp() {
         // MockitoExtension 在 @BeforeEach 才初始化 @Mock
         WfTaskController controller = new WfTaskController(flowService);
-        ObjectMapper objectMapper = new ObjectMapper();
-        MappingJackson2HttpMessageConverter converter = new MappingJackson2HttpMessageConverter(objectMapper);
+        JsonMapper objectMapper = JsonMapper.builder().build();
+        JacksonJsonHttpMessageConverter converter = new JacksonJsonHttpMessageConverter(objectMapper);
         mockMvc = MockMvcBuilders.standaloneSetup(controller)
                 .setMessageConverters(converter)
                 .build();

@@ -323,7 +323,7 @@ public class CodeGenerator {
             String fieldName = toCamelCase(col.name, false);
 
             sb.append("    @Schema(description = \"")
-                    .append(col.comment.isEmpty() ? col.name : col.comment).append("\")\n");
+                    .append(escapeJavaLiteral(col.comment.isEmpty() ? col.name : col.comment)).append("\")\n");
             sb.append("    private ").append(javaType).append(" ").append(fieldName).append(";\n\n");
         }
 
@@ -470,7 +470,7 @@ public class CodeGenerator {
                 sb.append(" AUTO_INCREMENT PRIMARY KEY");
             }
             if (i < columns.size() - 1) sb.append(",");
-            if (!col.comment.isEmpty()) sb.append(" COMMENT '").append(col.comment).append("'");
+            if (!col.comment.isEmpty()) sb.append(" COMMENT '").append(escapeSqlLiteral(col.comment)).append("'");
             sb.append("\n");
         }
         sb.append(");\n");
@@ -914,7 +914,7 @@ public class CodeGenerator {
             String javaType = toJavaType(col.type);
             String fieldName = toCamelCase(col.name, false);
             sb.append("    @Schema(description = \"")
-                    .append(col.comment.isEmpty() ? col.name : col.comment).append("\")\n");
+                    .append(escapeJavaLiteral(col.comment.isEmpty() ? col.name : col.comment)).append("\")\n");
             sb.append("    private ").append(javaType).append(" ").append(fieldName).append(";\n\n");
         }
 
@@ -943,7 +943,7 @@ public class CodeGenerator {
             if (!"String".equals(toJavaType(col.type))) continue;
             String fieldName = toCamelCase(col.name, false);
             sb.append("    @Schema(description = \"")
-                    .append(col.comment.isEmpty() ? col.name : col.comment).append("\")\n");
+                    .append(escapeJavaLiteral(col.comment.isEmpty() ? col.name : col.comment)).append("\")\n");
             sb.append("    private String ").append(fieldName).append(";\n\n");
         }
 
@@ -983,15 +983,15 @@ public class CodeGenerator {
         // 与 Controller 的 @SaCheckPermission 权限码同源：菜单(C) + 4 个按钮(F)。
         // 不生成按钮权限会导致「后端要权限码、菜单却没配」→ 新模块一登录即无权访问。
         // path 唯一键：菜单用 pageName，按钮用 NULL（唯一索引允许多个 NULL）。
-        return "-- " + tableComment + " 菜单与按钮权限（权限码与 Controller @SaCheckPermission 一致）\n" +
+        return "-- " + escapeSqlLiteral(tableComment) + " 菜单与按钮权限（权限码与 Controller @SaCheckPermission 一致）\n" +
                 "INSERT INTO `sys_menu` (`id`, `parent_id`, `name`, `sort`, `url`, `path`, `type`, `state`, `perms`, `visible`, `icon`, `remark`) VALUES\n" +
-                "(" + menuId + ", " + parentId + ", '" + tableComment + "', " + sort + ", '"
-                + frontendModule + "/" + pageName + "/index', '" + pageName + "', 'C', 1, '" + perm + "view', 0, 'view-module', '" + tableComment + "菜单');\n" +
+                "(" + menuId + ", " + parentId + ", '" + escapeSqlLiteral(tableComment) + "', " + sort + ", '"
+                + frontendModule + "/" + pageName + "/index', '" + pageName + "', 'C', 1, '" + perm + "view', 0, 'view-module', '" + escapeSqlLiteral(tableComment) + "菜单');\n" +
                 "INSERT INTO `sys_menu` (`id`, `parent_id`, `name`, `sort`, `url`, `path`, `type`, `state`, `perms`, `visible`, `icon`, `remark`) VALUES\n" +
-                "(" + (menuId + 1) + ", " + menuId + ", '" + tableComment + "查询', 1, '', NULL, 'F', 1, '" + perm + "view', 0, '#', ''),\n" +
-                "(" + (menuId + 2) + ", " + menuId + ", '" + tableComment + "新增', 2, '', NULL, 'F', 1, '" + perm + "add', 0, '#', ''),\n" +
-                "(" + (menuId + 3) + ", " + menuId + ", '" + tableComment + "修改', 3, '', NULL, 'F', 1, '" + perm + "update', 0, '#', ''),\n" +
-                "(" + (menuId + 4) + ", " + menuId + ", '" + tableComment + "删除', 4, '', NULL, 'F', 1, '" + perm + "delete', 0, '#', '');";
+                "(" + (menuId + 1) + ", " + menuId + ", '" + escapeSqlLiteral(tableComment) + "查询', 1, '', NULL, 'F', 1, '" + perm + "view', 0, '#', ''),\n" +
+                "(" + (menuId + 2) + ", " + menuId + ", '" + escapeSqlLiteral(tableComment) + "新增', 2, '', NULL, 'F', 1, '" + perm + "add', 0, '#', ''),\n" +
+                "(" + (menuId + 3) + ", " + menuId + ", '" + escapeSqlLiteral(tableComment) + "修改', 3, '', NULL, 'F', 1, '" + perm + "update', 0, '#', ''),\n" +
+                "(" + (menuId + 4) + ", " + menuId + ", '" + escapeSqlLiteral(tableComment) + "删除', 4, '', NULL, 'F', 1, '" + perm + "delete', 0, '#', '');";
     }
 
     private String generateTreeEntity(String tableName, String className, List<ColumnInfo> columns,
@@ -1050,7 +1050,7 @@ public class CodeGenerator {
             String javaType = toJavaType(col.type);
             String fieldName = toCamelCase(col.name, false);
             sb.append("    @Schema(description = \"")
-                    .append(col.comment.isEmpty() ? col.name : col.comment).append("\")\n");
+                    .append(escapeJavaLiteral(col.comment.isEmpty() ? col.name : col.comment)).append("\")\n");
             sb.append("    private ").append(javaType).append(" ").append(fieldName).append(";\n\n");
         }
 
@@ -1212,7 +1212,7 @@ public class CodeGenerator {
                 "    @SLog(title = \"删除" + className + "\")\n" +
                 "    public R<String> delete(@PathVariable(\"id\") Long id) {\n" +
                 "        if (service.hasChildren(id)) {\n" +
-                "            return R.fail(\"存在子节点，不允许删除\");\n" +
+                "            return R.error(\"存在子节点，不允许删除\");\n" +
                 "        }\n" +
                 "        service.removeById(id);\n" +
                 "        return R.successMsg(\"删除成功\");\n" +
@@ -1771,6 +1771,7 @@ public class CodeGenerator {
                 "import io.swagger.v3.oas.annotations.Operation;\n" +
                 "import io.swagger.v3.oas.annotations.tags.Tag;\n" +
                 "import org.springdoc.core.annotations.ParameterObject;\n" +
+                "import jakarta.validation.Valid;\n" +
                 "import org.springframework.web.bind.annotation.*;\n\n" +
                 "import java.util.List;\n\n" +
                 "@Tag(name = \"" + className + "\")\n" +
@@ -1800,7 +1801,7 @@ public class CodeGenerator {
                 "    @SaCheckPermission(orRole = BaseConstant.ROLE_SUPER_ADMIN, value = \"" + perm + "add\")\n" +
                 "    @SLog(title = \"新增" + className + "\")\n" +
                 "    @RateLimit(value = \"default\")\n" +
-                "    public R<String> create(@RequestBody " + className + "CreateRequest request) {\n" +
+                "    public R<String> create(@RequestBody @Valid " + className + "CreateRequest request) {\n" +
                 "        service.createWithDetails(request.getMaster(), request.getDetails());\n" +
                 "        return R.successMsg(\"新增成功\");\n" +
                 "    }\n\n" +
@@ -1809,7 +1810,7 @@ public class CodeGenerator {
                 "    @SLog(title = \"修改" + className + "\")\n" +
                 "    @DistributedLock(key = \"'" + perm + "' + #request.master.id\", expireTime = 10000)\n" +
                 "    @SaCheckPermission(orRole = BaseConstant.ROLE_SUPER_ADMIN, value = \"" + perm + "update\")\n" +
-                "    public R<String> update(@RequestBody " + className + "CreateRequest request) {\n" +
+                "    public R<String> update(@RequestBody @Valid " + className + "CreateRequest request) {\n" +
                 "        service.updateWithDetails(request.getMaster(), request.getDetails());\n" +
                 "        return R.successMsg(\"修改成功\");\n" +
                 "    }\n\n" +
@@ -2579,6 +2580,22 @@ public class CodeGenerator {
      */
     private static final Pattern SAFE_SEGMENT = Pattern.compile("^[a-z][a-z0-9-]*$");
 
+    /** Java 字符串字面量转义：数据库注释含引号 / 反斜杠 / 换行会破坏产物源码 */
+    private static String escapeJavaLiteral(String s) {
+        if (s == null) {
+            return "";
+        }
+        return s.replace("\\", "\\\\").replace("\"", "\\\"").replace("\r", " ").replace("\n", " ");
+    }
+
+    /** SQL 单引号字面量（及 `--` 行注释）转义：注释含单引号 / 反斜杠 / 换行会破坏建表或菜单语句 */
+    private static String escapeSqlLiteral(String s) {
+        if (s == null) {
+            return "";
+        }
+        return s.replace("\\", "\\\\").replace("'", "''").replace("\r", " ").replace("\n", " ");
+    }
+
     /** 校验 segment 合法，并把它安全地解析到 baseDir 之下 */
     private static File resolveSafeSegment(File baseDir, String segment, String label) {
         if (StrUtil.isBlank(segment) || !SAFE_SEGMENT.matcher(segment).matches()) {
@@ -2790,14 +2807,20 @@ public class CodeGenerator {
         if (isRunningFromJar()) {
             return null;
         }
-        // 阻断路径穿越：tableName / packageName / moduleName 都会拼进输出文件路径，
-        // 入口统一过一次字符白名单（子表字段允许为空，此处不校验）
+        // 阻断路径穿越：tableName / packageName / moduleName / 子表字段都会拼进输出文件路径，
+        // 入口统一过一次字符白名单（子表字段允许为空，为空则不校验）
         resolveSafeSegment(new File(getBizDir(getProjectRoot())), tableName, "表名");
         if (StrUtil.isNotBlank(packageName)) {
             resolveSafeSegment(new File(getBizDir(getProjectRoot())), packageName, "包名");
         }
         if (StrUtil.isNotBlank(moduleName)) {
             resolveSafeSegment(new File(getBizDir(getProjectRoot())), moduleName, "模块名");
+        }
+        if (StrUtil.isNotBlank(childTableName)) {
+            resolveSafeSegment(new File(getBizDir(getProjectRoot())), childTableName, "子表名");
+        }
+        if (StrUtil.isNotBlank(childPackageName)) {
+            resolveSafeSegment(new File(getBizDir(getProjectRoot())), childPackageName, "子表包名");
         }
         GeneratedCode code = generate(tableName, packageName, author, includeDto, genType,
                 parentField, nameField, childTableName, childForeignKey, childPackageName);

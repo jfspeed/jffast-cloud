@@ -191,53 +191,64 @@ public class SysUserService extends BaseService<SysUserMapper, SysUser>{
     }
 
     /**
-     * 导出用列表：过滤条件与用户列表一致（用户名/姓名/手机号模糊、状态、创建时间范围），
-     * 行数上限 maxRows 防止一次导出拖垮内存
+     * 全部用户（供 /all 下拉）：与列表同样受数据权限约束，避免越权看到范围外用户
      */
-    public List<SysUser> listForExport(Map<String, Object> map, int maxRows) {
-        LambdaQueryWrapper<SysUser> wrapper = new LambdaQueryWrapper<>();
+    @DataPermission(deptField = "d.id", userField = "u.id")
+    public List<SysUser> listAll() {
+        return baseMapper.list(buildQueryParams(null));
+    }
 
-        Object userName = map.get("userName");
-        if (userName != null && StrUtil.isNotBlank(userName.toString())) {
-            wrapper.like(SysUser::getUserName, userName.toString());
+    /**
+     * 导出用列表：过滤条件与用户列表一致（用户名/姓名/手机号模糊、状态、创建时间范围），
+     * 行数上限 maxRows 防止一次导出拖垮内存；与列表同样受数据权限约束
+     */
+    @DataPermission(deptField = "d.id", userField = "u.id")
+    public List<SysUser> listForExport(Map<String, Object> map, int maxRows) {
+        Map<String, Object> params = buildQueryParams(map);
+        params.put("maxRows", maxRows);
+        return baseMapper.list(params);
+    }
+
+    /**
+     * 归一化查询条件：仅保留非空文本条件，并把 createTime 范围选择器原值折算为 beginTime/endTime。
+     * 交给 Mapper 的 {@code list} 查询使用（联表别名 u/d，与数据权限字段一致）。
+     */
+    private Map<String, Object> buildQueryParams(Map<String, Object> map) {
+        Map<String, Object> params = new HashMap<>();
+        if (map == null) {
+            return params;
         }
-        Object realName = map.get("realName");
-        if (realName != null && StrUtil.isNotBlank(realName.toString())) {
-            wrapper.like(SysUser::getRealName, realName.toString());
-        }
-        Object phone = map.get("phone");
-        if (phone != null && StrUtil.isNotBlank(phone.toString())) {
-            wrapper.like(SysUser::getPhone, phone.toString());
-        }
-        Object state = map.get("state");
-        if (state != null && StrUtil.isNotBlank(state.toString())) {
-            wrapper.eq(SysUser::getState, state.toString());
-        }
+        putIfText(params, "userName", map.get("userName"));
+        putIfText(params, "realName", map.get("realName"));
+        putIfText(params, "phone", map.get("phone"));
+        putIfText(params, "state", map.get("state"));
 
         // 创建时间范围：优先取 beginTime/endTime，其次兼容 createTime 数组（范围选择器原值）
-        Object beginObj = map.get("beginTime");
-        Object endObj = map.get("endTime");
-        String beginTime = beginObj == null ? null : beginObj.toString();
-        String endTime = endObj == null ? null : endObj.toString();
+        String beginTime = asText(map.get("beginTime"));
+        String endTime = asText(map.get("endTime"));
         Object createTimeObj = map.get("createTime");
         if (createTimeObj instanceof List<?> timeList && timeList.size() >= 2) {
-            if (StrUtil.isBlank(beginTime) && timeList.get(0) != null) {
-                beginTime = timeList.get(0).toString();
+            if (StrUtil.isBlank(beginTime)) {
+                beginTime = asText(timeList.get(0));
             }
-            if (StrUtil.isBlank(endTime) && timeList.get(1) != null) {
-                endTime = timeList.get(1).toString();
+            if (StrUtil.isBlank(endTime)) {
+                endTime = asText(timeList.get(1));
             }
         }
-        if (StrUtil.isNotBlank(beginTime)) {
-            wrapper.ge(SysUser::getCreateTime, beginTime);
-        }
-        if (StrUtil.isNotBlank(endTime)) {
-            wrapper.le(SysUser::getCreateTime, endTime);
-        }
+        putIfText(params, "beginTime", beginTime);
+        putIfText(params, "endTime", endTime);
+        return params;
+    }
 
-        wrapper.orderByDesc(SysUser::getCreateTime);
-        wrapper.last("limit " + maxRows);
-        return baseMapper.selectList(wrapper);
+    private static void putIfText(Map<String, Object> params, String key, Object value) {
+        String text = asText(value);
+        if (StrUtil.isNotBlank(text)) {
+            params.put(key, text);
+        }
+    }
+
+    private static String asText(Object value) {
+        return value == null ? null : value.toString();
     }
 
     /**

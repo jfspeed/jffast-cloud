@@ -36,4 +36,11 @@ public interface SysUserMapper extends BaseMapper<SysUser> {
     SysUser getById(Map<String,Object> params);
 
     IPage<SysUser> page(Page page, @Param("params") Map<String, Object> params);
+
+    /**
+     * 不分页用户列表（供 /all 下拉与导出复用），与 {@code page} 相同的联表结构，
+     * 以便 {@code @DataPermission(deptField="d.id", userField="u.id")} 生效；
+     * {@code params.maxRows} 非空时限制行数。
+     */
+    List<SysUser> list(@Param("params") Map<String, Object> params);
 }

@@ -196,9 +196,10 @@ public class LogAspect {
 
     /**
      * 敏感信息脱敏
-     * 对 password、pwd、phone、idCard 等字段值进行掩码处理
+     * 对 password、pwd、phone、idCard 等字段值进行掩码处理。
+     * 包内静态方法，供 {@link ErrorLogAspect} 复用，保证操作日志与错误日志脱敏口径一致。
      */
-    private String maskSensitiveInfo(String info) {
+    static String maskSensitiveInfo(String info) {
         if (StrUtil.isBlank(info)) {
             return info;
         }

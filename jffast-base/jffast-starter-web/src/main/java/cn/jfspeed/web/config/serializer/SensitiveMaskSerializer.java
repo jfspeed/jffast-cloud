@@ -15,20 +15,22 @@
  */
 package cn.jfspeed.web.config.serializer;
 
-import com.fasterxml.jackson.core.JsonGenerator;
-import com.fasterxml.jackson.databind.BeanProperty;
-import com.fasterxml.jackson.databind.JsonSerializer;
-import com.fasterxml.jackson.databind.SerializerProvider;
-import com.fasterxml.jackson.databind.ser.ContextualSerializer;
+import tools.jackson.core.JsonGenerator;
+import tools.jackson.databind.BeanProperty;
+import tools.jackson.databind.SerializationContext;
+import tools.jackson.databind.ValueSerializer;
 import cn.jfspeed.common.core.annotation.SensitiveMask;
 import cn.jfspeed.common.core.util.SensitiveMaskProcessor;
 
-import java.io.IOException;
-
 /**
+ * 敏感字段脱敏序列化器（Jackson 3）。
+ * <p>
+ * Jackson 3 中 {@code ContextualSerializer} 接口已并入 {@link ValueSerializer} 基类，
+ * 通过覆写 {@link #createContextual(SerializationContext, BeanProperty)} 实现按注解参数定制。
+ *
  * @author jffast
  */
-public class SensitiveMaskSerializer extends JsonSerializer<String> implements ContextualSerializer {
+public class SensitiveMaskSerializer extends ValueSerializer<String> {
 
     private SensitiveMask.MaskType maskType = SensitiveMask.MaskType.MIDDLE_MASK;
     private int prefixKeep = 1;
@@ -46,7 +48,7 @@ public class SensitiveMaskSerializer extends JsonSerializer<String> implements C
     }
 
     @Override
-    public void serialize(String value, JsonGenerator gen, SerializerProvider serializers) throws IOException {
+    public void serialize(String value, JsonGenerator gen, SerializationContext ctxt) {
         if (value == null || value.isEmpty()) {
             gen.writeString(value);
             return;
@@ -81,7 +83,7 @@ public class SensitiveMaskSerializer extends JsonSerializer<String> implements C
     }
 
     @Override
-    public JsonSerializer<?> createContextual(SerializerProvider prov, BeanProperty property) {
+    public ValueSerializer<?> createContextual(SerializationContext prov, BeanProperty property) {
         if (property != null) {
             SensitiveMask annotation = property.getAnnotation(SensitiveMask.class);
             if (annotation != null) {

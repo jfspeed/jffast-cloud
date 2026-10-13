@@ -29,15 +29,18 @@ import org.springframework.data.redis.cache.RedisCacheManager;
 import org.springframework.data.redis.cache.RedisCacheWriter;
 import org.springframework.data.redis.connection.RedisConnectionFactory;
 import org.springframework.data.redis.core.RedisTemplate;
-import org.springframework.data.redis.serializer.Jackson2JsonRedisSerializer;
+import org.springframework.data.redis.serializer.JacksonJsonRedisSerializer;
 import org.springframework.data.redis.serializer.RedisSerializationContext;
 import org.springframework.data.redis.serializer.RedisSerializer;
 import org.springframework.data.redis.serializer.StringRedisSerializer;
 import com.fasterxml.jackson.annotation.JsonAutoDetect;
 import com.fasterxml.jackson.annotation.PropertyAccessor;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.json.JsonMapper;
-import com.fasterxml.jackson.databind.jsontype.impl.LaissezFaireSubTypeValidator;
+import tools.jackson.databind.DatabindContext;
+import tools.jackson.databind.DefaultTyping;
+import tools.jackson.databind.JavaType;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.jsontype.PolymorphicTypeValidator;
 
 import java.time.Duration;
 
@@ -91,24 +94,39 @@ public class JfFastRedisAutoConfiguration {
         return redisTemplate;
     }
 
-    @SuppressWarnings("deprecation")
     private RedisSerializer<Object> valueSerializer() {
-        ObjectMapper objectMapper = JsonMapper.builder().build();
+        ObjectMapper objectMapper = JsonMapper.builder()
+                .changeDefaultVisibility(v ->
+                        v.withVisibility(PropertyAccessor.ALL, JsonAutoDetect.Visibility.ANY))
+                .activateDefaultTyping(
+                        ALLOW_ALL_SUB_TYPES,
+                        DefaultTyping.NON_FINAL
+                )
+                .build();
 
-        objectMapper.activateDefaultTyping(
-                LaissezFaireSubTypeValidator.instance,
-                ObjectMapper.DefaultTyping.NON_FINAL
-        );
-
-        objectMapper.setVisibility(
-                PropertyAccessor.ALL,
-                JsonAutoDetect.Visibility.ANY
-        );
-
-        Jackson2JsonRedisSerializer<Object> serializer = new Jackson2JsonRedisSerializer<>(Object.class);
-        serializer.setObjectMapper(objectMapper);
-        return serializer;
+        return new JacksonJsonRedisSerializer<>(objectMapper, Object.class);
     }
+
+    /**
+     * Jackson 3 中 {@code LaissezFaireSubTypeValidator} 已降级为包私有，此处按其原语义复刻：
+     * 仅用于 Redis 值反序列化（数据由本系统写入），允许全部子类型。
+     */
+    private static final PolymorphicTypeValidator ALLOW_ALL_SUB_TYPES = new PolymorphicTypeValidator() {
+        @Override
+        public Validity validateBaseType(DatabindContext ctxt, JavaType baseType) {
+            return Validity.INDETERMINATE;
+        }
+
+        @Override
+        public Validity validateSubClassName(DatabindContext ctxt, JavaType baseType, String subClassName) {
+            return Validity.ALLOWED;
+        }
+
+        @Override
+        public Validity validateSubType(DatabindContext ctxt, JavaType baseType, JavaType subType) {
+            return Validity.ALLOWED;
+        }
+    };
 
     @Bean
     public RedisUtil redisUtil(RedisTemplate<String, Object> redisTemplate) {

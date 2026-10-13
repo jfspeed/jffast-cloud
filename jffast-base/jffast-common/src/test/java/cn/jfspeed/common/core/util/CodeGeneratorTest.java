@@ -99,7 +99,7 @@ class CodeGeneratorTest {
     }
 
     @Test
-    @DisplayName("tree：Controller 同样带 @SaCheckPermission，DTO 同样含 id")
+    @DisplayName("tree：Controller 同样带 @SaCheckPermission，DTO 同样含 id，删除用 R.error（可编译）")
     void treeArtifactsMustBeGuarded() throws Exception {
         CodeGenerator.GeneratedCode code = newGenerator()
                 .generate(TABLE, PKG, "jffast", false, "tree", null, null, null, null, null);
@@ -112,6 +112,51 @@ class CodeGeneratorTest {
         }
         assertTrue(code.menuSql().contains("'" + PERM_PREFIX + "delete'"),
                 "树表菜单 SQL 缺少删除按钮 perms");
+        // R.error 是框架真实 API；早期生成的是 R.fail，产物根本编译不过
+        assertTrue(code.controller().contains("R.error(\"存在子节点"),
+                "树表删除校验应使用 R.error（R.fail 不存在，产物无法编译）");
+        assertFalse(code.controller().contains("R.fail("),
+                "树表 Controller 不应再出现 R.fail（框架无此方法）");
+    }
+
+    @Test
+    @DisplayName("masterDetail：主表 Controller 的 create/update 必须 @Valid 接收 CreateRequest")
+    void masterDetailControllerUsesValidDto() throws Exception {
+        CodeGenerator.GeneratedCode code = newGenerator()
+                .generate(TABLE, PKG, "jffast", false, "masterDetail", "parent_id", "name",
+                        "demo_item", "example_id", null);
+
+        String controller = code.controller();
+        assertTrue(controller.contains("import jakarta.validation.Valid;"),
+                "主子表 Controller 必须导入 jakarta.validation.Valid");
+        assertTrue(controller.contains("@RequestBody @Valid DemoExampleCreateRequest request"),
+                "masterDetail 的 create/update 应以 @Valid 接收 CreateRequest");
+    }
+
+    @Test
+    @DisplayName("数据库注释含引号：实体/DTO 走 Java 转义，建表 SQL 走 SQL 转义（产物可编译）")
+    void commentWithQuotesIsEscaped() throws Exception {
+        CodeGenerator generator = newGeneratorWithColumns(List.of(
+                column("id", "BIGINT", 20, "主键"),
+                column("c_dq", "VARCHAR", 50, "含\"双引号\""),
+                column("c_sq", "VARCHAR", 50, "含'单引号'")
+        ));
+        CodeGenerator.GeneratedCode code = generator.generate(TABLE, PKG, "jffast", false);
+
+        assertTrue(code.entity().contains("含\\\"双引号\\\""),
+                "实体注释里的双引号必须转义，否则生成的 @Schema 字面量被截断、产物编译失败");
+        assertTrue(code.dtoRequest().contains("含\\\"双引号\\\""),
+                "Request DTO 注释里的双引号同样必须转义");
+        assertTrue(code.sql().contains("含''单引号''"),
+                "建表 SQL 注释里的单引号必须转义为 ''，否则 COMMENT 语句语法错误");
+    }
+
+    @Test
+    @DisplayName("模块名/子表名走路径穿越防护：../ 之类直接拒绝，不得越出业务目录")
+    void createModuleRejectsPathTraversal() throws Exception {
+        assertThrows(IllegalArgumentException.class, () -> newGenerator().createModule("../evil"));
+        assertThrows(IllegalArgumentException.class, () -> newGenerator().createModule("a/b"));
+        assertThrows(IllegalArgumentException.class, () -> newGenerator().createModule("Upper"));
     }
 
     // ------------------------------------------------------------------
@@ -120,12 +165,23 @@ class CodeGeneratorTest {
     // ------------------------------------------------------------------
 
     private CodeGenerator newGenerator() throws Exception {
+        return newGeneratorWithColumns(List.of(
+                column("id", "BIGINT", 20, "主键"),
+                column("name", "VARCHAR", 50, "名称"),
+                column("status", "TINYINT", 4, "状态"),
+                column("remark", "VARCHAR", 255, "备注"),
+                column("tenant_id", "BIGINT", 20, "租户ID"),
+                column("create_time", "DATETIME", 0, "创建时间")
+        ));
+    }
+
+    private CodeGenerator newGeneratorWithColumns(List<Map<String, Object>> columns) throws Exception {
         Connection conn = mock(Connection.class);
         DatabaseMetaData meta = mock(DatabaseMetaData.class);
         when(conn.getCatalog()).thenReturn("jffast_test");
         when(conn.getMetaData()).thenReturn(meta);
         when(meta.getTables(any(), any(), any(), any())).thenAnswer(inv -> tableResultSet());
-        when(meta.getColumns(any(), any(), any(), any())).thenAnswer(inv -> columnResultSet());
+        when(meta.getColumns(any(), any(), any(), any())).thenAnswer(inv -> resultSet(columns));
 
         DataSource ds = mock(DataSource.class);
         when(ds.getConnection()).thenReturn(conn);
@@ -137,17 +193,6 @@ class CodeGeneratorTest {
 
     private ResultSet tableResultSet() throws Exception {
         return resultSet(List.of(Map.of("TABLE_NAME", TABLE, "REMARKS", "示例表")));
-    }
-
-    private ResultSet columnResultSet() throws Exception {
-        return resultSet(List.of(
-                column("id", "BIGINT", 20, "主键"),
-                column("name", "VARCHAR", 50, "名称"),
-                column("status", "TINYINT", 4, "状态"),
-                column("remark", "VARCHAR", 255, "备注"),
-                column("tenant_id", "BIGINT", 20, "租户ID"),
-                column("create_time", "DATETIME", 0, "创建时间")
-        ));
     }
 
     private Map<String, Object> column(String name, String type, int size, String comment) {

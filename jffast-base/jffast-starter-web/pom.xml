@@ -13,7 +13,7 @@
 
     <artifactId>jffast-starter-web</artifactId>
     <name>jffast-starter-web</name>
-    <description>jffast Starter Web - Spring MVC, Jackson, Knife4j, XSS/Trace filters</description>
+    <description>jffast Starter Web - Spring MVC, Jackson, springdoc OpenAPI, XSS/Trace filters</description>
 
     <dependencies>
         <dependency>
@@ -23,6 +23,11 @@
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-web</artifactId>
+        </dependency>
+        <!-- Boot 4：Jackson 定制 API（JsonMapperBuilderCustomizer 等）由 spring-boot-jackson 模块提供 -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-jackson</artifactId>
         </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>
@@ -54,8 +59,8 @@
             <optional>true</optional>
         </dependency>
         <dependency>
-            <groupId>com.github.xiaoymin</groupId>
-            <artifactId>knife4j-openapi3-jakarta-spring-boot-starter</artifactId>
+            <groupId>org.springdoc</groupId>
+            <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
         </dependency>
         <dependency>
             <groupId>cn.dev33</groupId>

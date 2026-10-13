@@ -45,7 +45,6 @@ import cn.jfspeed.system.service.SysSafeService;
 import cn.jfspeed.system.service.SysUserService;
 import cn.jfspeed.log.annotation.SLog;
 import cn.jfspeed.security.annotation.RateLimit;
-import com.github.xiaoymin.knife4j.annotations.ApiOperationSupport;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -166,7 +165,6 @@ public class SysLoginController {
     }
 
     @PostMapping("/login")
-    @ApiOperationSupport(order = 1)
     @Operation(summary = "用户名密码登录")
     @Parameter(name = "loginDTO", description = "登录用户对象")
     // 登录是全站最该限流的接口，此前恰好是唯一没有限流的敏感接口。

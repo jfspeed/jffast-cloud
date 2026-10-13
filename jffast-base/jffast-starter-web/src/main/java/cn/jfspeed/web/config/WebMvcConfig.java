@@ -19,9 +19,11 @@ import cn.jfspeed.common.web.util.IPUtil;
 import com.github.yitter.contract.IdGeneratorOptions;
 import com.github.yitter.idgen.YitIdHelper;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.event.EventListener;
+import org.springframework.core.Ordered;
 import org.springframework.http.MediaType;
 import org.springframework.web.context.support.ServletRequestHandledEvent;
 import org.springframework.web.cors.CorsConfiguration;
@@ -31,6 +33,7 @@ import org.springframework.web.servlet.config.annotation.ContentNegotiationConfi
 import org.springframework.web.servlet.config.annotation.ResourceHandlerRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
+import jakarta.servlet.Filter;
 import java.io.File;
 import java.nio.file.Paths;
 
@@ -78,6 +81,31 @@ public class WebMvcConfig implements WebMvcConfigurer {
         registry.addResourceHandler("/doc.html").addResourceLocations("classpath:/META-INF/resources/");
         /** 公共部分内容 */
         registry.addResourceHandler("/webjars/**").addResourceLocations("classpath:/META-INF/resources/webjars/");
+    }
+
+    /**
+     * /upload/** 静态资源响应头加固：上传目录匿名可访问，若被同源内联打开，
+     * 恶意文件可能执行脚本（存储型 XSS）。此处兜底：
+     * <ul>
+     *   <li>{@code X-Content-Type-Options: nosniff} —— 阻止浏览器把 text/plain 等嗅探成 HTML 执行</li>
+     *   <li>{@code Content-Security-Policy: sandbox} —— 直接访问 SVG/HTML 等资源时禁用脚本</li>
+     * </ul>
+     * 与 {@code LocalFileStorageService} 的上传扩展名拒绝共同构成两层防护。
+     */
+    @Bean
+    public FilterRegistrationBean<Filter> uploadSecurityHeaderFilter() {
+        Filter filter = (request, response, chain) -> {
+            if (response instanceof jakarta.servlet.http.HttpServletResponse httpResponse) {
+                httpResponse.setHeader("X-Content-Type-Options", "nosniff");
+                httpResponse.setHeader("Content-Security-Policy", "sandbox");
+            }
+            chain.doFilter(request, response);
+        };
+        FilterRegistrationBean<Filter> registration = new FilterRegistrationBean<>(filter);
+        registration.addUrlPatterns("/upload/*");
+        registration.setName("uploadSecurityHeaderFilter");
+        registration.setOrder(Ordered.LOWEST_PRECEDENCE);
+        return registration;
     }
 
     /**

@@ -113,7 +113,7 @@ public class ErrorLogAspect {
         }
 
         log.error("调用接口异常：ip={}, title={}, method={}, user={}, state=系统异常, info={}",
-                IPUtil.getIpAddress(request), title, methodName, userName, info.toString());
+                IPUtil.getIpAddress(request), title, methodName, userName, LogAspect.maskSensitiveInfo(info.toString()));
     }
 
     private String buildInputParam(HttpServletRequest request, ProceedingJoinPoint joinPoint) {

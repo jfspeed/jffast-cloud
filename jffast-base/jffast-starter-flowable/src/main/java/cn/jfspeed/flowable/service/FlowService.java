@@ -15,6 +15,7 @@
  */
 package cn.jfspeed.flowable.service;
 
+import cn.jfspeed.common.core.exception.BusinessException;
 import cn.jfspeed.flowable.constant.FlowConstant;
 import org.flowable.engine.HistoryService;
 import org.flowable.engine.IdentityService;
@@ -31,12 +32,20 @@ import org.flowable.task.api.history.HistoricTaskInstance;
 import org.flowable.task.api.history.HistoricTaskInstanceQuery;
 import org.flowable.variable.api.history.HistoricVariableInstance;
 
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Pattern;
+
+import javax.xml.XMLConstants;
+import javax.xml.parsers.DocumentBuilderFactory;
+
+import org.w3c.dom.Document;
+import org.w3c.dom.Element;
 
 /**
  * 工作流服务门面。
@@ -51,6 +60,10 @@ import java.util.Map;
  * @author jffast
  */
 public class FlowService {
+
+    /** BPMN 部署资源文件名白名单：常规字符 + .bpmn20.xml / .bpmn 后缀，杜绝路径穿越 */
+    private static final Pattern RESOURCE_NAME_PATTERN =
+            Pattern.compile("^[A-Za-z0-9_.\\-]+\\.(bpmn20\\.xml|bpmn)$");
 
     private final RepositoryService repositoryService;
     private final RuntimeService runtimeService;
@@ -81,6 +94,8 @@ public class FlowService {
      * @param bpmnXml      BPMN XML 内容
      */
     public Deployment deploy(String name, String category, String resourceName, String bpmnXml) {
+        validateResourceName(resourceName);
+        validateBpmnXml(bpmnXml);
         Deployment deployment = repositoryService.createDeployment()
                 .name(name)
                 .addString(resourceName, bpmnXml)
@@ -93,12 +108,57 @@ public class FlowService {
      * 部署 BPMN 输入流。
      */
     public Deployment deploy(String name, String category, String resourceName, InputStream bpmnStream) {
+        validateResourceName(resourceName);
         Deployment deployment = repositoryService.createDeployment()
                 .name(name)
                 .addInputStream(resourceName, bpmnStream)
                 .deploy();
         applyCategory(deployment, category);
         return deployment;
+    }
+
+    /**
+     * 校验 BPMN 资源文件名：仅允许常规字符 + .bpmn20.xml / .bpmn 后缀，
+     * 并显式拒绝路径穿越（{@code ..} 与路径分隔符），避免落库资源名被当作路径使用。
+     */
+    private void validateResourceName(String resourceName) {
+        if (resourceName == null || resourceName.isBlank()) {
+            throw new BusinessException("BPMN 资源文件名不能为空");
+        }
+        if (resourceName.contains("..") || resourceName.contains("/") || resourceName.contains("\\")
+                || !RESOURCE_NAME_PATTERN.matcher(resourceName).matches()) {
+            throw new BusinessException("BPMN 资源文件名不合法（仅允许字母数字._- 且以 .bpmn20.xml/.bpmn 结尾）：" + resourceName);
+        }
+    }
+
+    /**
+     * 部署前预校验 BPMN XML：解析为安全 DOM（禁用 DTD / 外部实体防 XXE），
+     * 根元素必须为 BPMN {@code definitions}。畸形或非 BPMN 内容直接拒绝，
+     * 避免把无意义/恶意 XML 交给引擎部署。
+     */
+    private void validateBpmnXml(String bpmnXml) {
+        if (bpmnXml == null || bpmnXml.isBlank()) {
+            throw new BusinessException("BPMN XML 内容不能为空");
+        }
+        try {
+            DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
+            factory.setNamespaceAware(true);
+            factory.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true);
+            factory.setFeature("http://xml.org/sax/features/external-general-entities", false);
+            factory.setFeature("http://xml.org/sax/features/external-parameter-entities", false);
+            factory.setAttribute(XMLConstants.ACCESS_EXTERNAL_DTD, "");
+            factory.setAttribute(XMLConstants.ACCESS_EXTERNAL_SCHEMA, "");
+            Document doc = factory.newDocumentBuilder()
+                    .parse(new ByteArrayInputStream(bpmnXml.getBytes(StandardCharsets.UTF_8)));
+            Element root = doc.getDocumentElement();
+            if (root == null || !"definitions".equals(root.getLocalName())) {
+                throw new BusinessException("BPMN XML 根元素必须为 definitions");
+            }
+        } catch (BusinessException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new BusinessException("BPMN XML 解析失败：" + e.getMessage());
+        }
     }
 
     /**
