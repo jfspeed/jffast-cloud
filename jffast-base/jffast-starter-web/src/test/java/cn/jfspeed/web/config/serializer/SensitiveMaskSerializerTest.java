@@ -16,11 +16,11 @@
 package cn.jfspeed.web.config.serializer;
 
 import cn.jfspeed.common.core.annotation.SensitiveMask;
-import com.fasterxml.jackson.databind.annotation.JsonSerialize;
-import com.fasterxml.jackson.core.JsonGenerator;
-import com.fasterxml.jackson.databind.BeanProperty;
-import com.fasterxml.jackson.databind.JsonSerializer;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JsonGenerator;
+import tools.jackson.databind.BeanProperty;
+import tools.jackson.databind.ValueSerializer;
+import tools.jackson.databind.annotation.JsonSerialize;
+import tools.jackson.databind.json.JsonMapper;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -50,25 +50,25 @@ class SensitiveMaskSerializerTest {
         public String phone = "13812345678";
     }
 
-    private final ObjectMapper mapper = new ObjectMapper();
+    private final JsonMapper mapper = JsonMapper.builder().build();
 
     @Test
     @DisplayName("按注解配置全量打码")
-    void shouldMaskAll() throws Exception {
+    void shouldMaskAll() {
         String json = mapper.writeValueAsString(new MaskedBean());
         assertEquals("{\"secret\":\"****\"}", json);
     }
 
     @Test
     @DisplayName("按注解配置中间打码并保留首尾")
-    void shouldMaskMiddle() throws Exception {
+    void shouldMaskMiddle() {
         String json = mapper.writeValueAsString(new MiddleBean());
         assertEquals("{\"phone\":\"1*********8\"}", json);
     }
 
     @Test
     @DisplayName("null 与空串原样写出，不脱敏")
-    void shouldWriteNullAndEmptyAsIs() throws Exception {
+    void shouldWriteNullAndEmptyAsIs() {
         SensitiveMaskSerializer serializer = new SensitiveMaskSerializer();
         StringWriter sw = new StringWriter();
         try (JsonGenerator gen = mapper.createGenerator(sw)) {
@@ -90,7 +90,7 @@ class SensitiveMaskSerializerTest {
         BeanProperty property = mock(BeanProperty.class);
         when(property.getAnnotation(SensitiveMask.class)).thenReturn(annotation);
 
-        JsonSerializer<?> result = new SensitiveMaskSerializer().createContextual(null, property);
+        ValueSerializer<?> result = new SensitiveMaskSerializer().createContextual(null, property);
         assertInstanceOf(SensitiveMaskSerializer.class, result);
     }
 

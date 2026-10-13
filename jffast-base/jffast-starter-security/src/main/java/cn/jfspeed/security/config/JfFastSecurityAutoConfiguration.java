@@ -73,4 +73,36 @@ public class JfFastSecurityAutoConfiguration {
         return new IdempotentAspect();
     }
 
+    /**
+     * Sa-Token 1.46.0 起 JSON 多态反序列化受全局类型白名单约束（SaJsonStrategy）。
+     * 登录时写入 session 的业务实体必须在此注册，否则读取 session 时反序列化被拒，
+     * 表现为「已登录但取不到用户」（异常被 LoginUtil 吞掉，静默降级为未登录）。
+     * <p>
+     * 必须用 {@link BeanFactoryPostProcessor} 注册：SaJsonStrategy 在 Sa-Token 组件
+     * 初始化时即锁定白名单，晚于此的注册会抛「已初始化，无法再注册」。
+     * 此时应走 Spring 环境而非 SecurityProperties Bean（BFPP 阶段属性尚未绑定）。
+     */
+    @Bean
+    public static org.springframework.beans.factory.config.BeanFactoryPostProcessor saJsonAllowTypeRegistrar(
+            org.springframework.core.env.Environment environment) {
+        return beanFactory -> {
+            java.util.List<String> types = org.springframework.boot.context.properties.bind.Binder
+                    .get(environment)
+                    .bind("jffast.security.sa-json-allow-types",
+                            org.springframework.boot.context.properties.bind.Bindable.listOf(String.class))
+                    .orElse(java.util.Collections.emptyList());
+            for (String type : types) {
+                if (type == null || type.isBlank()) {
+                    continue;
+                }
+                try {
+                    cn.dev33.satoken.strategy.SaJsonStrategy.instance.registerAllowType(Class.forName(type.trim()));
+                } catch (ClassNotFoundException e) {
+                    throw new IllegalStateException(
+                            "jffast.security.sa-json-allow-types 配置的类不存在: " + type, e);
+                }
+            }
+        };
+    }
+
 }

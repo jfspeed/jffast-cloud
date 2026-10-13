@@ -155,7 +155,7 @@ public class SysUserController extends BaseController<SysUserService,SysUser> {
     @SaCheckPermission(orRole = BaseConstant.ROLE_SUPER_ADMIN, value = "system:user:view")
     @Operation(summary = "获取全部用户")
     public R<List<SysUser>> all() {
-        List<SysUser> users = service.list();
+        List<SysUser> users = service.listAll();
         users.forEach(user -> {
             user.setPassword(null);
             user.setSalt(null);

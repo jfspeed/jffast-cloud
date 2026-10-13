@@ -43,6 +43,9 @@ class SaTokenConfigTest {
         List<String> excludes = excludesOf(new SecurityProperties(), true);
         assertTrue(excludes.contains("/doc.html"));
         assertTrue(excludes.contains("/v3/api-docs/**"));
+        // Boot 4 / springdoc 原生 UI 路径
+        assertTrue(excludes.contains("/swagger-ui.html"));
+        assertTrue(excludes.contains("/swagger-ui/**"));
     }
 
     @Test
@@ -51,6 +54,8 @@ class SaTokenConfigTest {
         List<String> excludes = excludesOf(new SecurityProperties(), false);
         assertFalse(excludes.contains("/doc.html"));
         assertFalse(excludes.contains("/v3/api-docs/**"));
+        assertFalse(excludes.contains("/swagger-ui.html"));
+        assertFalse(excludes.contains("/swagger-ui/**"));
     }
 
     @Test

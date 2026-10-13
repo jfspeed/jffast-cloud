@@ -15,11 +15,11 @@
  */
 package cn.jfspeed.flow.controller;
 
-import com.fasterxml.jackson.core.JsonGenerator;
-import com.fasterxml.jackson.databind.JsonSerializer;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.SerializerProvider;
-import com.fasterxml.jackson.databind.module.SimpleModule;
+import tools.jackson.core.JsonGenerator;
+import tools.jackson.databind.SerializationContext;
+import tools.jackson.databind.ValueSerializer;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.module.SimpleModule;
 import cn.jfspeed.common.security.util.LoginUtil;
 import cn.jfspeed.flow.domain.dto.WfDeployRequest;
 import cn.jfspeed.flow.domain.dto.WfStartProcessRequest;
@@ -38,11 +38,10 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 import org.springframework.http.MediaType;
-import org.springframework.http.converter.json.MappingJackson2HttpMessageConverter;
+import org.springframework.http.converter.json.JacksonJsonHttpMessageConverter;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
-import java.io.IOException;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
@@ -68,7 +67,7 @@ class WfProcessControllerTest {
     private FlowService flowService;
 
     private MockMvc mockMvc;
-    private ObjectMapper objectMapper;
+    private JsonMapper objectMapper;
 
     @BeforeEach
     void setUp() {
@@ -76,27 +75,26 @@ class WfProcessControllerTest {
         WfProcessController controller = new WfProcessController(flowService);
         // 注册 ProcessDefinition 自定义序列化器，只输出业务字段，
         // 避免 Jackson 序列化 Mockito mock 内部（ByteBuddyCrossClassLoaderSerializationSupport）失败
-        objectMapper = new ObjectMapper();
         SimpleModule module = new SimpleModule();
-        module.addSerializer(ProcessDefinition.class, new JsonSerializer<ProcessDefinition>() {
+        module.addSerializer(ProcessDefinition.class, new ValueSerializer<ProcessDefinition>() {
             @Override
-            public void serialize(ProcessDefinition value, JsonGenerator gen, SerializerProvider serializers) throws IOException {
+            public void serialize(ProcessDefinition value, JsonGenerator gen, SerializationContext ctxt) {
                 gen.writeStartObject();
                 if (value.getId() != null) {
-                    gen.writeStringField("id", value.getId());
+                    gen.writeStringProperty("id", value.getId());
                 }
                 if (value.getKey() != null) {
-                    gen.writeStringField("key", value.getKey());
+                    gen.writeStringProperty("key", value.getKey());
                 }
                 if (value.getName() != null) {
-                    gen.writeStringField("name", value.getName());
+                    gen.writeStringProperty("name", value.getName());
                 }
-                gen.writeNumberField("version", value.getVersion());
+                gen.writeNumberProperty("version", value.getVersion());
                 gen.writeEndObject();
             }
         });
-        objectMapper.registerModule(module);
-        MappingJackson2HttpMessageConverter converter = new MappingJackson2HttpMessageConverter(objectMapper);
+        objectMapper = JsonMapper.builder().addModule(module).build();
+        JacksonJsonHttpMessageConverter converter = new JacksonJsonHttpMessageConverter(objectMapper);
         mockMvc = MockMvcBuilders.standaloneSetup(controller)
                 .setMessageConverters(converter)
                 .build();

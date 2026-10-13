@@ -39,4 +39,15 @@ public class SecurityProperties {
 
     /** 追加的免登录路径（Ant 风格），如 /oauth2/client/authorize/** */
     private List<String> authExcludes = new ArrayList<>();
+
+    /**
+     * Sa-Token session 中存储的业务对象类型白名单（全限定类名）。
+     * <p>
+     * Sa-Token 1.46.0 起，JSON 多态反序列化（Jackson DefaultTyping）受全局类型白名单约束
+     * （{@link cn.dev33.satoken.strategy.SaJsonStrategy}，修复 DefaultTyping RCE）。
+     * 登录时写入 session 的业务实体（如用户/角色对象）必须在启动时注册，
+     * 否则读取 session 时反序列化被拒，表现为「已登录但取不到用户」。
+     * 各应用按自身 session 实际存储的类型配置，禁止注册 Object.class（等于全开）。
+     */
+    private List<String> saJsonAllowTypes = new ArrayList<>();
 }

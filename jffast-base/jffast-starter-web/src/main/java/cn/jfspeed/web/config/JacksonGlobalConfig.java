@@ -15,25 +15,33 @@
  */
 package cn.jfspeed.web.config;
 
-import java.io.IOException;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 
-import org.springframework.boot.autoconfigure.jackson.Jackson2ObjectMapperBuilderCustomizer;
+import org.springframework.boot.jackson.autoconfigure.JsonMapperBuilderCustomizer;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
-import com.fasterxml.jackson.core.JsonGenerator;
-import com.fasterxml.jackson.core.JsonParser;
-import com.fasterxml.jackson.databind.DeserializationContext;
-import com.fasterxml.jackson.databind.JsonDeserializer;
-import com.fasterxml.jackson.databind.JsonSerializer;
-import com.fasterxml.jackson.databind.SerializerProvider;
-import com.fasterxml.jackson.databind.module.SimpleModule;
+import tools.jackson.core.JsonGenerator;
+import tools.jackson.core.JsonParser;
+import tools.jackson.databind.DeserializationContext;
+import tools.jackson.databind.SerializationContext;
+import tools.jackson.databind.deser.std.StdDeserializer;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.module.SimpleModule;
+import tools.jackson.databind.ser.std.StdSerializer;
 
 /**
+ * 全局 Jackson 定制（Jackson 3 / Spring Boot 4）。
+ * <p>
+ * 序列化契约（前端依赖，改动需同步前端）：
+ * <ul>
+ * <li>LocalDateTime / LocalDate / LocalTime 统一格式化输出；反序列化同时兼容 ISO 与自定义格式</li>
+ * <li>Long 超出 JS 安全整数范围（±2^53-1）时序列化为字符串，防止前端精度丢失</li>
+ * </ul>
+ *
  * @author jffast
  */
 @Configuration
@@ -47,19 +55,19 @@ public class JacksonGlobalConfig {
     public static final long MIN_SAFE_INTEGER = -9007199254740991L;
 
     @Bean
-    public Jackson2ObjectMapperBuilderCustomizer javaTimeCustomizer() {
+    public JsonMapperBuilderCustomizer javaTimeCustomizer() {
         return builder -> {
             SimpleModule module = new SimpleModule();
-            module.addSerializer(LocalDateTime.class, new JsonSerializer<LocalDateTime>() {
+            module.addSerializer(LocalDateTime.class, new StdSerializer<>(LocalDateTime.class) {
                 @Override
-                public void serialize(LocalDateTime value, JsonGenerator gen, SerializerProvider serializers) throws IOException {
+                public void serialize(LocalDateTime value, JsonGenerator gen, SerializationContext ctxt) {
                     gen.writeString(value.format(DATETIME_FORMATTER));
                 }
             });
-            module.addDeserializer(LocalDateTime.class, new JsonDeserializer<LocalDateTime>() {
+            module.addDeserializer(LocalDateTime.class, new StdDeserializer<>(LocalDateTime.class) {
                 @Override
-                public LocalDateTime deserialize(JsonParser p, DeserializationContext ctxt) throws IOException {
-                    String text = p.getText().trim();
+                public LocalDateTime deserialize(JsonParser p, DeserializationContext ctxt) {
+                    String text = p.getString().trim();
                     if (text.isEmpty()) {
                         return null;
                     }
@@ -69,41 +77,41 @@ public class JacksonGlobalConfig {
                     return LocalDateTime.parse(text, DATETIME_FORMATTER);
                 }
             });
-            module.addSerializer(LocalDate.class, new JsonSerializer<LocalDate>() {
+            module.addSerializer(LocalDate.class, new StdSerializer<>(LocalDate.class) {
                 @Override
-                public void serialize(LocalDate value, JsonGenerator gen, SerializerProvider serializers) throws IOException {
+                public void serialize(LocalDate value, JsonGenerator gen, SerializationContext ctxt) {
                     gen.writeString(value.format(DATE_FORMATTER));
                 }
             });
-            module.addDeserializer(LocalDate.class, new JsonDeserializer<LocalDate>() {
+            module.addDeserializer(LocalDate.class, new StdDeserializer<>(LocalDate.class) {
                 @Override
-                public LocalDate deserialize(JsonParser p, DeserializationContext ctxt) throws IOException {
-                    String text = p.getText().trim();
+                public LocalDate deserialize(JsonParser p, DeserializationContext ctxt) {
+                    String text = p.getString().trim();
                     if (text.isEmpty()) {
                         return null;
                     }
                     return LocalDate.parse(text, DATE_FORMATTER);
                 }
             });
-            module.addSerializer(LocalTime.class, new JsonSerializer<LocalTime>() {
+            module.addSerializer(LocalTime.class, new StdSerializer<>(LocalTime.class) {
                 @Override
-                public void serialize(LocalTime value, JsonGenerator gen, SerializerProvider serializers) throws IOException {
+                public void serialize(LocalTime value, JsonGenerator gen, SerializationContext ctxt) {
                     gen.writeString(value.format(TIME_FORMATTER));
                 }
             });
-            module.addDeserializer(LocalTime.class, new JsonDeserializer<LocalTime>() {
+            module.addDeserializer(LocalTime.class, new StdDeserializer<>(LocalTime.class) {
                 @Override
-                public LocalTime deserialize(JsonParser p, DeserializationContext ctxt) throws IOException {
-                    String text = p.getText().trim();
+                public LocalTime deserialize(JsonParser p, DeserializationContext ctxt) {
+                    String text = p.getString().trim();
                     if (text.isEmpty()) {
                         return null;
                     }
                     return LocalTime.parse(text, TIME_FORMATTER);
                 }
             });
-            module.addSerializer(Long.class, new JsonSerializer<Long>() {
+            module.addSerializer(Long.class, new StdSerializer<>(Long.class) {
                 @Override
-                public void serialize(Long value, JsonGenerator gen, SerializerProvider serializers) throws IOException {
+                public void serialize(Long value, JsonGenerator gen, SerializationContext ctxt) {
                     if (value == null) {
                         gen.writeNull();
                         return;
@@ -115,7 +123,7 @@ public class JacksonGlobalConfig {
                     }
                 }
             });
-            builder.modules(module);
+            builder.addModule(module);
         };
     }
 }

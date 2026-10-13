@@ -67,14 +67,21 @@ public class SaTokenConfig implements WebMvcConfigurer {
             "/upload/**", "/error", "/ws/**"
     );
 
-    /** 接口文档路径：仅在 {@code jffast.swagger.enabled=true}（默认）时加入免登录白名单 */
+    /**
+     * 接口文档路径：仅在 {@code jffast.swagger.enabled=true}（默认）时加入免登录白名单。
+     * <p>
+     * Spring Boot 4 起文档 UI 为 springdoc 原生（{@code /swagger-ui.html} → {@code /swagger-ui/**}）；
+     * {@code /doc.html} 为历史 Knife4j 入口，当前 404 但保留在白名单中，
+     * 以便将来官方适配后回切时无需再动此处。
+     */
     private static final List<String> SWAGGER_WHITELIST = Arrays.asList(
+            "/swagger-ui.html", "/swagger-ui/**",
             "/doc.html", "/webjars/**", "/v3/api-docs/swagger-config", "/v3/api-docs/**"
     );
 
     private final SecurityProperties securityProperties;
 
-    /** 接口文档是否开启（与 Knife4j 同源：jffast.swagger.enabled，默认 true） */
+    /** 接口文档是否开启（与 swagger 开关同源：jffast.swagger.enabled，默认 true） */
     private final boolean swaggerEnabled;
 
     /** 可选的「已验签的内部调用」识别器；单体形态下为空（ObjectProvider 永远可注入，无需 null 判断容器） */
