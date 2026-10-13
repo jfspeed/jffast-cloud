@@ -4,9 +4,9 @@
 
 > 极速开发，如风而至 —— Spring Cloud 微服务版，零业务代码修改切换部署模式
 
-[![Spring Boot](https://img.shields.io/badge/Spring%20Boot-3.5.14-brightgreen)](https://spring.io/projects/spring-boot)
-[![Spring Cloud](https://img.shields.io/badge/Spring%20Cloud-2025.0.0-blue)](https://spring.io/projects/spring-cloud)
-[![Spring Cloud Alibaba](https://img.shields.io/badge/Spring%20Cloud%20Alibaba-2025.0.0.0-orange)](https://sca.aliyun.com/)
+[![Spring Boot](https://img.shields.io/badge/Spring%20Boot-4.1.1-brightgreen)](https://spring.io/projects/spring-boot)
+[![Spring Cloud](https://img.shields.io/badge/Spring%20Cloud-2025.1.3-blue)](https://spring.io/projects/spring-cloud)
+[![Spring Cloud Alibaba](https://img.shields.io/badge/Spring%20Cloud%20Alibaba-2025.1.0.0-orange)](https://sca.aliyun.com/)
 [![JDK](https://img.shields.io/badge/JDK-21-orange)](https://openjdk.org/)
 [![License](https://img.shields.io/badge/License-Apache%202.0-blue)](LICENSE)
 
@@ -441,7 +441,7 @@ jffast-cloud/
 ├── jffast-cloud-gateway/            # API 网关（WebMVC + 虚拟线程）
 ├── jffast-cloud-biz/                # Cloud 业务服务聚合
 │   ├── jffast-cloud-system/         # 系统管理微服务（复用 Base jffast-system）
-│   ├── jffast-cloud-flow/           # 工作流微服务（Flowable 7 + 流程通知）
+│   ├── jffast-cloud-flow/           # 工作流微服务（Flowable 8 + 流程通知）
 │   └── jffast-cloud-demo/           # 示例微服务模板
 ├── jffast-pro-starters/             # ⚠️ 仅购买 Pro 授权后由交付脚本生成，开源仓不含此目录
 └── docker/                          # Docker 部署

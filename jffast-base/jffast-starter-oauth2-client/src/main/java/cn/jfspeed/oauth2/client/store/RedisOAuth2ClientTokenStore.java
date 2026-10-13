@@ -22,7 +22,7 @@ import cn.jfspeed.redis.util.RedisUtil;
 /**
  * 默认令牌存储：复用系统内置 Redis。
  * <p>
- * 注意：系统 RedisTemplate 的 value 序列化器为 {@code Jackson2JsonRedisSerializer}，
+ * 注意：系统 RedisTemplate 的 value 序列化器为 {@code JacksonJsonRedisSerializer}（Jackson 3），
  * 泛型读回会得到 Map，因此这里显式以 JSON 字符串存取，再用 Hutool 反序列化为
  * {@link OAuth2ClientToken}，保证类型安全。
  *

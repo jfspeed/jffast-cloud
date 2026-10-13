@@ -77,7 +77,7 @@ public class WebMvcConfig implements WebMvcConfigurer {
         // 绝对路径避免相对路径解析不一致导致上传后 404
         File baseDir = Paths.get(uploadBasePath).toAbsolutePath().normalize().toFile();
         registry.addResourceHandler("/upload/**").addResourceLocations(baseDir.toURI().toString());
-        /** 配置knife4j 显示文档 */
+        /** 历史 Knife4j 入口占位（当前无 knife4j 静态资源，404；官方适配 Boot 4 后回切时恢复） */
         registry.addResourceHandler("/doc.html").addResourceLocations("classpath:/META-INF/resources/");
         /** 公共部分内容 */
         registry.addResourceHandler("/webjars/**").addResourceLocations("classpath:/META-INF/resources/webjars/");

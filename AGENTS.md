@@ -1,6 +1,6 @@
 # jffast-cloud 项目规则
 
-> 疾风框架 **Spring Cloud 微服务版**。JAVA 21 + Spring Boot 3.5.14 + Spring Cloud 2025.0.0 + SCA 2025.0.0.0。  
+> 疾风框架 **Spring Cloud 微服务版**。JAVA 21 + Spring Boot 4.1.1 + Spring Cloud 2025.1.3 + SCA 2025.1.0.0。  
 > 最后更新：2026-09-24。结构：协作规范 → 后端规范 → 项目信息。  
 > **复用优先**：Base 已提供能力**禁止重写**（同名 Bean 冲突已多次踩坑）；改 Base 先改源仓再 `sync-base.ps1`，**禁止直接改 `jffast-base/` 同步区**。
 
@@ -160,7 +160,7 @@ CRUD 路径 = 网关前缀去掉后与 Base 控制器一致（`StripPrefix=1`）
 
 - **定位**：Spring Cloud 微服务；业务模块经 Maven 依赖复用 Base `jffast-system`（零复制）
 - **License**：Apache 2.0（骨架）；商业能力仅授权交付
-- **技术栈**：Java 21、Spring Boot 3.5.14、Spring Cloud 2025.0.0、SCA 2025.0.0.0、Sa-Token、Nacos、Sentinel、SkyWalking
+- **技术栈**：Java 21、Spring Boot 4.1.1、Spring Cloud 2025.1.3、SCA 2025.1.0.0、Sa-Token、Nacos、Sentinel、SkyWalking
 - **端口与环境**：见下表；MySQL 8、Redis 7、Nacos 8848
 
 ### 端口约定表
@@ -195,7 +195,7 @@ jffast-cloud/
 ├── jffast-cloud-biz/
 │   ├── jffast-cloud-system/         # 系统微服务（复用 Base system）
 │   ├── jffast-cloud-demo/           # 示例
-│   └── jffast-cloud-flow/           # 工作流（Flowable 7）
+│   └── jffast-cloud-flow/           # 工作流（Flowable 8）
 └── docker/                          # compose / Nacos / SkyWalking
 ```
 

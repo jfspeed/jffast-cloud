@@ -13,7 +13,7 @@
 
     <artifactId>jffast-cloud-flow</artifactId>
     <name>jffast-cloud-flow</name>
-    <description>jffast Workflow Service - Flowable 7 workflow microservice (definition/deploy/instance/task/history)</description>
+    <description>jffast Workflow Service - Flowable 8 workflow microservice (definition/deploy/instance/task/history)</description>
 
     <dependencies>
         <dependency>

@@ -97,13 +97,18 @@ jffast:
       enabled: true
 
 # Flowable 引擎原生配置。
-# 注意：Flowable 7.1.0 在「完全空库」时会误判版本走升级路径而建表失败，
+# 注意：Flowable 8.0.0 在「完全空库」时会误判版本走升级路径而建表失败，
 # 生产首次部署请先执行 jffast/sql/flowable_schema/flowable_mysql_all.sql 导入 ACT_*/FLW_* 表，
 # 再执行 jffast/sql/flow_sql.sql（wf_category + 工作流菜单 1500–1543）。
 flowable:
   database-schema-update: true
   history-level: audit
   async-executor-activate: true
+  # 只用 process 引擎；Flowable 8 的 process starter 默认把 event-registry 也带入，
+  # 不关闭会与 process 引擎并发建表/升级并抢 schema.version 行（实测启动即 FlowableOptimisticLockingException）。
+  # 键名必须用 Flowable 8 的精确前缀 flowable.eventregistry（门控 ConditionalOnEventRegistry 只认它）。
+  eventregistry:
+    enabled: false
 
 knife4j:
   enable: true

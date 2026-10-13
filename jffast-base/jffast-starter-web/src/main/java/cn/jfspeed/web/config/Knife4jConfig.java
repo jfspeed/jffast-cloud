@@ -26,7 +26,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 /**
- * 接口文档（Knife4j / springdoc）。
+ * 接口文档（springdoc 原生；类名保留 Knife4j 以便官方适配 Boot 4 后一键回切，见 BOM 注释）。
  * 由 {@code jffast.swagger.enabled} 控制（默认开启；生产 profile 设为 false 时不装配）。
  *
  * @author jffast

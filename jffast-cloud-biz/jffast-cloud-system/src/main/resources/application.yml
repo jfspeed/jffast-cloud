@@ -128,6 +128,13 @@ jffast:
     public-key: ${RSA_PUBLIC_KEY:REDACTED-LEAKED-RSA-PUBLIC-KEY}
   security:
     enabled: true
+    # Sa-Token 1.46.0 起 JSON 多态反序列化白名单（修复 DefaultTyping RCE）。
+    # 登录写入 session 的 SysUser 自带 roleList(List<SysRole>) / deptList(List<SysDept>)，
+    # 缺一即拒收，表现为「登录成功但取不到用户」。与 base / pro-boot 同口径。
+    sa-json-allow-types:
+      - cn.jfspeed.system.entity.SysUser
+      - cn.jfspeed.system.entity.SysRole
+      - cn.jfspeed.system.entity.SysDept
   web:
     enabled: true
   mybatis:
