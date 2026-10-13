@@ -215,7 +215,9 @@
             </dependency>
 
             <!-- ─── Flowable 工作流引擎 ─── -->
-            <!-- 仅引入 process 引擎（BPMN 2.0），不含 CMMN/DMN/IDM，减小体积 -->
+            <!-- 仅引入 process starter（BPMN 2.0）；注意它经 flowable-spring-security -->
+            <!-- 传递带入 flowable-idm-engine（IdentityService 被 FlowService 注入，属实需）， -->
+            <!-- 但不含 CMMN/DMN。IDM 引擎启动时同样做 schema 管理，种子版本必须同步（见 FlowableConfigTest）。 -->
             <!-- Base 版定位为轻量工作流，复杂能力（动态表单/案例管理）由 Pro 扩展 -->
             <!-- Flowable 8 是首个基于 Spring Framework 7 / Spring Boot 4 的版本，强制 Jackson 3 并收紧 ISO 8601 解析；
                  7.x 线（含 7.2.0）仍绑定 Spring Boot 3，不可与 Boot 4 混用 -->

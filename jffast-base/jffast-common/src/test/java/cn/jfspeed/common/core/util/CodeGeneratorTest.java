@@ -131,6 +131,16 @@ class CodeGeneratorTest {
                 "主子表 Controller 必须导入 jakarta.validation.Valid");
         assertTrue(controller.contains("@RequestBody @Valid DemoExampleCreateRequest request"),
                 "masterDetail 的 create/update 应以 @Valid 接收 CreateRequest");
+        // Boot 4 只有 jakarta 注解：模板曾用 @javax.annotation.Resource 且缺 SaCheckPermission import，
+        // 产物编译必失败（2026-10-13 评审实证）。
+        assertTrue(controller.contains("import cn.dev33.satoken.annotation.SaCheckPermission;"),
+                "主子表 Controller 用了 @SaCheckPermission 就必须有对应 import，否则产物编译失败");
+        assertFalse(controller.contains("javax.annotation"),
+                "Boot 4 下模板不得出现 javax.annotation（应为 jakarta）");
+        assertTrue(code.service().contains("@jakarta.annotation.Resource"),
+                "主子表 Service 必须用 @jakarta.annotation.Resource（javax 在 Boot 4 不存在）");
+        assertFalse(code.service().contains("javax.annotation"),
+                "主子表 Service 不得残留 javax.annotation");
     }
 
     @Test

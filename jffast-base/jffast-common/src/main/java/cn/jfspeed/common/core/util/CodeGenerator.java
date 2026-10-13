@@ -1698,7 +1698,7 @@ public class CodeGenerator {
                 "import java.util.List;\n\n" +
                 "@Service\n" +
                 "public class " + className + "Service extends BaseService<" + className + "Mapper, " + className + "> {\n\n" +
-                "    @javax.annotation.Resource\n" +
+                "    @jakarta.annotation.Resource\n" +
                 "    private " + childClassName + "Mapper " + uncapitalize(childClassName) + "Mapper;\n\n" +
                 "    public PageRes<" + className + "> page(" + className + " param, PageReq pageReq) {\n" +
                 "        LambdaQueryWrapper<" + className + "> queryWrapper = new LambdaQueryWrapper<>();\n" +
@@ -1768,6 +1768,7 @@ public class CodeGenerator {
                 "import " + basePkg + "." + packageName + ".entity." + className + ";\n" +
                 "import " + basePkg + "." + packageName + ".service." + className + "Service;\n" +
                 "import " + basePkg + "." + childPkg + ".entity." + childClassName + ";\n" +
+                "import cn.dev33.satoken.annotation.SaCheckPermission;\n" +
                 "import io.swagger.v3.oas.annotations.Operation;\n" +
                 "import io.swagger.v3.oas.annotations.tags.Tag;\n" +
                 "import org.springdoc.core.annotations.ParameterObject;\n" +

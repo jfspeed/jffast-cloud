@@ -20,7 +20,7 @@
             <groupId>cn.jfspeed</groupId>
             <artifactId>jffast-common</artifactId>
         </dependency>
-        <!-- Flowable 7 process 引擎（BPMN 2.0），不含 CMMN/DMN/IDM -->
+        <!-- Flowable 8 process 引擎（BPMN 2.0），不含 CMMN/DMN/IDM -->
         <dependency>
             <groupId>org.flowable</groupId>
             <artifactId>flowable-spring-boot-starter-process</artifactId>
