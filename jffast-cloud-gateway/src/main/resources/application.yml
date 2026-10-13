@@ -57,7 +57,7 @@ spring:
           #   /api/flow/task/todo/page → /flow/task/todo/page  （jffast-flow 控制器）
           #   /api/demo/example/page   → /demo/example/page    （示例微服务）
           #   /api/upload/2026/x.png   → /upload/2026/x.png    （上传文件静态资源，system 服务的 WebMvcConfig 映射）
-          # 例外：接口文档是唯一「不在 /api 前缀下」的一组路径（根级 /doc.html、/webjars/**、/v3/api-docs/**），
+          # 例外：接口文档是唯一「不在 /api 前缀下」的一组路径（根级 /swagger-ui.html、/swagger-ui/**、/v3/api-docs/**），
           # 因此它那条路由**不带 StripPrefix**，见文末 doc-system-service。
           routes:
             - id: system-service
@@ -109,18 +109,19 @@ spring:
                 - Path=/api/ws/**
               filters:
                 - StripPrefix=1
-            # 接口文档。Spring Cloud Gateway 的 **WebMVC** 模式没有 knife4j 文档聚合能力
-            # （knife4j 的网关聚合 starter 只支持 WebFlux 网关，本项目网关是 WebMVC + 虚拟线程），
-            # 所以这里不做聚合，而是把根级文档路径透传给 system 服务，直接用它的 knife4j：
-            #   http://localhost:8080/doc.html
-            # 注意：**不带 StripPrefix**——knife4j 的页面会以根路径去请求 /v3/api-docs/swagger-config
-            # 与 /webjars/**，加了 StripPrefix 反而会 404。
+            # 接口文档。Spring Cloud Gateway 的 **WebMVC** 模式没有文档聚合能力
+            # （knife4j 的网关聚合 starter 只支持 WebFlux 网关，本项目网关是 WebMVC + 虚拟线程，
+            # 且 knife4j 官方无 Boot 4 版本，后端已切 springdoc 原生 UI），
+            # 所以这里不做聚合，而是把根级文档路径透传给 system 服务，直接用它的 springdoc：
+            #   http://localhost:8080/swagger-ui.html
+            # 注意：**不带 StripPrefix**——springdoc 的页面会以根路径去请求 /v3/api-docs/swagger-config
+            # 与 /swagger-ui/**，加了 StripPrefix 反而会 404。
             # 其他服务（flow/demo）的文档需直连各自端口查看；如需网关聚合，得另起一个 WebFlux 网关。
             # 这些路径仅在非生产环境放行（AuthGlobalFilter.AUTH_EXCLUDE_DEV_ONLY）。
             - id: doc-system-service
               uri: lb://jffast-system-service
               predicates:
-                - Path=/doc.html,/webjars/**,/v3/api-docs/**
+                - Path=/swagger-ui.html,/swagger-ui/**,/v3/api-docs/**
             # 网关自身的 actuator 由本进程直接处理（不路由），/actuator/** 已在白名单中按环境放行。
     sentinel:
       # Sentinel Transport 控制台地址（启动后需在控制台手动接入机器）

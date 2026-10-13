@@ -86,8 +86,8 @@ public class AuthGlobalFilter implements Filter {
      * 仅开发/测试环境放行的文档与监控端点，生产环境一律要求鉴权，避免信息暴露。
      */
     private static final List<String> AUTH_EXCLUDE_DEV_ONLY = List.of(
-            "/doc.html",
-            "/webjars/**",
+            "/swagger-ui.html",
+            "/swagger-ui/**",
             "/v3/api-docs/**",
             "/actuator/**"
     );

@@ -47,11 +47,11 @@
         <!-- Sa-Token 的会话 DAO 必须落 Redis，**网关尤其不能省**：
              网关是校验 token 的地方（AuthGlobalFilter 里 StpUtil.getLoginIdByToken），
              而签发 token 的是 system 服务——两个进程要读到同一份会话，只能靠共享 Redis。
-             只引 sa-token-spring-boot3-starter 会退化成**每进程内存 DAO**，
+             只引 sa-token-spring-boot-starter（非 boot4 版）会退化成**每进程内存 DAO**，
              网关永远查不到 system 写的会话，表现为「登录成功但所有业务接口恒 401、且响应体为空」，
              排查时极易误判为鉴权逻辑写错（2026-09-21 登录冒烟实测）。
              依赖组合与 base 的 jffast-starter-security 保持一致：
-             sa-token-redis-template（DAO 实现）+ sa-token-jackson（会话序列化）+ jffast-starter-redis（连接工厂）。 -->
+             sa-token-redis-template（DAO 实现）+ sa-token-jackson3（会话序列化）+ jffast-starter-redis（连接工厂）。 -->
         <dependency>
             <groupId>cn.dev33</groupId>
             <artifactId>sa-token-redis-template</artifactId>

@@ -110,11 +110,6 @@ flowable:
   eventregistry:
     enabled: false
 
-knife4j:
-  enable: true
-  setting:
-    language: zh_cn
-
 logging:
   level:
     cn.jfspeed: debug

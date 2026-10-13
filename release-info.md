@@ -31,7 +31,7 @@
 | `jffast-base/` | Base 源码只读镜像（同步脚本维护，禁止直接改） |
 | `docker/` | `docker-compose.yml`、`docker-compose.skywalking.yml`、`gateway.Dockerfile`、`system-service.Dockerfile`、`flow-service.Dockerfile`、`nacos-config/`、`skywalking/` |
 
-运行时：JDK 21 / Spring Boot 3.5.x / Spring Cloud（版本见根 `pom.xml` 的 `spring-cloud.version`）。
+运行时：JDK 21 / Spring Boot 4.1.1 / Spring Cloud（版本见根 `pom.xml` 的 `spring-cloud.version`）。
 
 ## 4 端口与运行前提
 

@@ -112,11 +112,6 @@ jffast:
       # 网关与下游微服务之间的内部签名密钥，生产环境务必通过环境变量覆盖为强随机值
       sign-secret: ${JFFAST_INTERNAL_SIGN_SECRET:jffast-cloud-dev-internal-secret}
 
-knife4j:
-  enable: true
-  setting:
-    language: zh_cn
-
 logging:
   level:
     cn.jfspeed: debug
