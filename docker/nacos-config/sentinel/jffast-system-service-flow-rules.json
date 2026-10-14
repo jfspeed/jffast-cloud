@@ -1,6 +1,6 @@
 [
   {
-    "resource": "GET:/sys/user/page",
+    "resource": "/sys/user/page",
     "limitApp": "default",
     "grade": 1,
     "count": 100,
@@ -9,7 +9,7 @@
     "clusterMode": false
   },
   {
-    "resource": "POST:/sys/user/create",
+    "resource": "/sys/user/create",
     "limitApp": "default",
     "grade": 1,
     "count": 20,
@@ -18,7 +18,7 @@
     "clusterMode": false
   },
   {
-    "resource": "POST:/auth/login",
+    "resource": "/sys/login",
     "limitApp": "default",
     "grade": 1,
     "count": 30,

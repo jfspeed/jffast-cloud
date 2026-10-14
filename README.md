@@ -159,17 +159,44 @@
 
 ```bash
 cd jffast-cloud/docker
+# 先准备环境变量：三个变量在 compose 里是 `${VAR:?}` 形态，缺失时 compose 直接报错（部署期 fail-fast）
+cp .env.example .env && vi .env        # MYSQL_PASSWORD / REDIS_PASSWORD / JFFAST_INTERNAL_SIGN_SECRET
 docker compose up -d   # 启动 Nacos + MySQL + Redis
 ```
 
-等待约 30 秒，确认 Nacos 控制台（http://localhost:8848/nacos，默认 nacos/nacos）能访问。
+等待约 30 秒，确认 Nacos 控制台（http://localhost:8848/nacos）能访问。
+
+> **基础设施端口默认只绑 127.0.0.1**：Nacos / MySQL / Redis / Sentinel 都写成
+> `127.0.0.1:<host>:<container>`，对外发布的只有网关 8080 和两个业务服务的 7201 / 7203。
+> 这是有意的——MySQL / Redis / Nacos 的镜像默认几乎没有认证，暴露到局域网等于把数据库和配置中心
+> 开放给同网段任何设备。**业务服务的 ports 只为方便直连 actuator 排障**，生产要么删掉这两条，
+> 要么同样加 `127.0.0.1:` 前缀：服务本身除签名校验外没有独立鉴权，`JFFAST_INTERNAL_SIGN_SECRET`
+> 一旦泄露，直连 7201 就绕过了网关的 token 校验。
+>
+> **Nacos 认证默认关闭**（`NACOS_AUTH_ENABLE` 默认 `false`）。本目录的 `application.yml` 里客户端
+> 凭据走 `${NACOS_USERNAME:nacos}` / `${NACOS_PASSWORD:nacos}`，与「默认关闭 + 默认 nacos/nacos」配套；
+> 生产环境把 `NACOS_AUTH_ENABLE=true` 与 `NACOS_AUTH_TOKEN` / `NACOS_AUTH_IDENTITY_VALUE` 一并打开，
+> 并让服务端的 `NACOS_USERNAME` / `NACOS_PASSWORD` 指向真实账号——只开服务端认证而不配客户端凭据，
+> 表现是所有微服务注册被拒，日志里是 Nacos 403 而不像「网络问题」，很容易查错方向。
 
 ### 2. 初始化数据库
 
+**导入顺序以 Base 的 README「2. 初始化数据库」为唯一事实源**（`../../jffast/README.md`，本处不重复列举，
+避免两份清单日后漂移）。缺 `sys_post` / `sys_task` / `sys_file` / `flow_sql` 等文件会表现为
+「菜单缺失 / Unknown column」，而不是明确报错。
+
 ```bash
-docker exec -i jffast-mysql mysql -uroot -proot jp_fast < ../../jffast/sql/system_sql.sql
-docker exec -i jffast-mysql mysql -uroot -proot jp_fast < ../../jffast/sql/system_init_data.sql
+cd jffast-cloud/docker
+set -a; . ./.env; set +a             # 把 .env 导出到当前 shell，别把口令写死在命令行里
+: "${MYSQL_DB:=jp_fast}"             # 与 compose 的 ${MYSQL_DB:-jp_fast} 同口径兜底
+docker exec -i jffast-mysql mysql -uroot -p"$MYSQL_PASSWORD" "$MYSQL_DB" < ../../jffast/sql/system_sql.sql
+# ……其余文件按上述 README 清单顺序，逐条套用同一行形式
 ```
+
+> Flowable 引擎表（`sql/flowable_schema/`）+ 工作流业务表（`sql/flow_sql.sql`）**必须导入**：
+> Flowable 8.0.0 在「完全空库」时会误判版本走升级路径而建表失败（`database-schema-update: true`
+> 救不了空库，实测启动即 `FlowableOptimisticLockingException`），详见
+> [jffast-cloud-flow 的 application.yml](jffast-cloud-biz/jffast-cloud-flow/src/main/resources/application.yml) 注释。
 
 ### 3. 推送 Nacos 共享配置
 
@@ -181,6 +208,11 @@ docker exec -i jffast-mysql mysql -uroot -proot jp_fast < ../../jffast/sql/syste
 # 编译整个 Cloud 项目
 cd jffast-cloud
 mvn clean install -DskipTests
+
+# 宿主机跑服务时，连接基础设施的凭据必须与 docker/.env **同一份值**：
+# yml 里是 ${REDIS_PASSWORD:} / ${MYSQL_PASSWORD:root} 这类占位，不导出就会拿默认空值
+# 去连一个带密码的 Redis —— 表现为网关能起、登录后每个接口 401/500，排查方向容易跑偏。
+set -a; . docker/.env; set +a
 
 # 启动 System 服务（先）
 cd jffast-cloud-biz/jffast-cloud-system
@@ -242,10 +274,14 @@ dev 代理由 `vite.config.ts` 按这两个变量自动生成，等价于：
 
 ```bash
 cd jffast-cloud/docker
-docker compose up -d   # 含 Nacos + MySQL + Redis + Gateway + System
+# 应用镜像从 **已存在的 target/*.jar** 构建（Dockerfile 只 COPY，不在镜像里跑 maven），
+# 所以先在仓库根执行 mvn clean package -DskipTests，否则构建直接报 COPY 源不存在。
+# 环境变量同「快速开始 1」：compose 需要 docker/.env（缺失即 fail-fast）。
+docker compose up -d --wait   # 含 Nacos + MySQL + Redis + Gateway + System + Flow + Sentinel
 ```
 
-详见 [docker/docker-compose.yml](docker/docker-compose.yml)。
+`--wait` 会等到各容器的 healthcheck 变 healthy 才返回，比 `ps | grep healthy` 可靠
+（后者只要**任意一个**服务 healthy 就误报成功）。
 
 ### Dockerfile
 
@@ -253,6 +289,7 @@ docker compose up -d   # 含 Nacos + MySQL + Redis + Gateway + System
 |------|-----------|
 | Gateway | [docker/gateway.Dockerfile](docker/gateway.Dockerfile) |
 | System Service | [docker/system-service.Dockerfile](docker/system-service.Dockerfile) |
+| Flow Service | [docker/flow-service.Dockerfile](docker/flow-service.Dockerfile) |
 
 ### 启用 SkyWalking Agent
 
@@ -329,8 +366,13 @@ spring:
 
 Gateway 与 system-service 已在 `pom.xml` 引入 `spring-cloud-starter-alibaba-sentinel`，配置在 `application.yml` 中：
 
-- **Gateway**：`sentinel-spring-cloud-gateway-starter` 路由级限流，规则 `rule-type: gw-flow`，回退返回 `429` JSON
+- **Gateway**：本网关是 **Spring Cloud Gateway MVC**（servlet 栈），官方 `sentinel-spring-cloud-gateway-starter` 的 `gw-flow` 路由级限流**覆盖不到**它（WebMVC 适配器进不了路由链，2026-09-23 缺陷 #25 实测）。改由 `cn.jfspeed.gateway.config.SentinelGatewayFilter`（servlet Filter，先于任何 HandlerMapping）手工 `SphU.entry(requestURI)`，规则仍是普通 `rule-type: flow`，被限流返回 `429` JSON
 - **system-service**：`spring-cloud-starter-alibaba-sentinel` 方法级 + URL 级限流，规则分 `flow`（流控）+ `degrade`（熔断）两类，URL 阻塞由 `SentinelConfig` 注册的 `BlockExceptionHandler` 统一返回错误 JSON
+
+> **规则里的 `resource` 怎么取名字（易错点）**：两侧都以**请求路径**为资源名，但**前缀不同**——
+> 网关在 StripPrefix 之前计数，写**带 `/api` 的原始路径**（如 `/api/sys/login`）；
+> 服务侧收到的是去前缀后的路径（如 `/sys/login`）。资源名写错（含历史上写成 `POST:/auth/login`
+> 这种带方法前缀、且路径根本不存在的形态）规则会**静默不生效**，压测时表现为"配了限流却没反应"。
 
 ```yaml
 spring:
@@ -362,13 +404,13 @@ spring:
 
 | data-id | 规则类型 | 示例 |
 |---------|---------|------|
-| `jffast-gateway-gw-flow-rules.json` | 网关路由级流控 | [文件](docker/nacos-config/sentinel/jffast-gateway-gw-flow-rules.json) |
+| `jffast-gateway-flow-rules.json` | 网关 URL 级流控（resource 带 `/api` 前缀） | [文件](docker/nacos-config/sentinel/jffast-gateway-flow-rules.json) |
 | `jffast-system-service-flow-rules.json` | 服务级流控 | [文件](docker/nacos-config/sentinel/jffast-system-service-flow-rules.json) |
 | `jffast-system-service-degrade-rules.json` | 服务级熔断 | [文件](docker/nacos-config/sentinel/jffast-system-service-degrade-rules.json) |
 
-### 网关层路由级限流
+### 网关层 URL 级限流
 
-Gateway 自动对所有路由启用 Sentinel 限流。`resource` 为路由 `id`（如 `system-service`、`auth-service`），被限流时返回：
+`SentinelGatewayFilter` 以**进入网关的原始请求路径**为资源（如 `/api/sys/login`）；`/actuator/**` 与 `/error` 通过 `shouldNotFilter` 排除——健康检查被限流会让实例被误判不健康进而被摘除。被限流时返回：
 
 ```json
 {"code":429,"msg":"请求过于频繁，请稍后再试"}

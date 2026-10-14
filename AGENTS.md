@@ -303,6 +303,10 @@ system ──► jffast-system（同步区）
 5. **无 Sa-Token 服务**：`sa-token-core` 为 provided，能力探测隔离
 6. **build 不带 clean** 可能不更新胖包内 starter → 改依赖后 clean 打包
 7. **多实例**：限流 / `@RateLimit` 进程内；Quartz 云上需集群锁（见工作区验收文档结论）
+8. **compose 需要 `docker/.env`**：`MYSQL_PASSWORD` / `REDIS_PASSWORD` / `JFFAST_INTERNAL_SIGN_SECRET` 是 `${VAR:?}` 形态，缺失直接启动失败（部署期 fail-fast，模板见 `docker/.env.example`，`.env` 已 gitignore）。**宿主机直跑服务**（`mvn spring-boot:run`）时必须先 `set -a; . docker/.env; set +a`：yml 里是 `${REDIS_PASSWORD:}` 这类占位，不带就用空口令去连带密码的 Redis，表现为网关起得来、登录后每个接口 401/500
+9. **Nacos 认证与服务端凭据成对**：compose 默认 `NACOS_AUTH_ENABLE=false`；一旦打开，四个服务的 `NACOS_USERNAME` / `NACOS_PASSWORD` 必须同时给对，否则所有微服务注册被拒（日志是 Nacos 403，不像「网络问题」，容易查错方向）
+10. **Sentinel 样例规则的 resource 名**：服务侧 = **StripPrefix 之后**的路径（`/sys/login`），网关侧 = **带 `/api`** 的原始 URI（`/api/sys/login`）——本栈是 SCG **MVC** + 自写 `SentinelGatewayFilter`（`SphU.entry(request.getRequestURI())`），官方 `gw-flow` 规则**不适用**。写 `GET:/sys/user/page` 或 `POST:/auth/login` 这种带请求方法前缀 / 旧路由名的形式永不匹配，规则看着在、实际不拦
+11. **基础设施端口默认绑 `127.0.0.1`**（Nacos / MySQL / Redis / Sentinel）；对外只发布网关 8080 与便于排障的 7201 / 7203，生产应删掉后两条或同样加前缀——服务侧除内部签名外无独立鉴权
 
 ## 七、待填占位符
 
