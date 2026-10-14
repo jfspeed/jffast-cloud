@@ -1,0 +1,50 @@
+# Cloud 前端栈：nginx 托管 dist（根路径，反代到网关 8080）
+#
+# 与后端栈的关系：**两栈各自独立编排**：
+#   - 本文件只管前端（web），反代目标是后端栈的 gateway（服务名 + 8080）
+#   - 后端栈见同目录 docker-compose.yml
+#   - 两者通过外部网络 cloud-net 互通
+# 首次启动前先建一次网络（两栈共用，只需一次）：
+#   docker network create cloud-net
+#
+# 用法：
+#   ① 先构建前端镜像（见 docker/build-web-image.sh —— 构建上下文在前端仓，
+#      compose 的 build.context 跨不出仓库目录，所以不能直接在本文件里 build）：
+#        bash docker/build-web-image.sh
+#   ② cp docker/.env.example docker/.env    # 填 RSA 公钥等
+#   ③ docker compose -f docker/docker-compose.web.yml --env-file docker/.env up -d
+#
+# 访问：http://localhost:7201/      （根路径；Cloud 前端不挂子路径，与 Base 一致）
+#
+# 启动顺序：先起后端栈，再起本栈。反过来也不会炸 —— 上游地址用变量 + resolver
+# 运行时解析，后端缺席只是接口 502，前端页面照常可访问。
+#
+# 前端用哪个：本仓**没有前端工程**。按 README 口径「复用现有前端，无需新建 cloud
+# 前端工程」—— 镜像由 Base 前端（同工作区的 ../jffast-ui）构建，只是把对外 API 前缀
+# 配成网关的 /api。页面要用 Pro 的功能时，改 build-web-image.sh 里的 FE_DIR 指向
+# Pro 前端仓即可（脚本顶部有开关）。
+#
+# ⚠ name 必须显式设置：compose 默认项目名 = 编排文件所在目录名（docker），
+#   与后端栈撞名后 `down --remove-orphans` 会互相删容器。
+
+name: jffast-cloud-web
+
+services:
+  web:
+    image: ${WEB_IMAGE:-jffast-cloud-web:latest}
+    container_name: jffast-cloud-web
+    restart: unless-stopped
+    environment:
+      # 运行时变量（nginx 启动时渲染）。API_PREFIX 必须与构建镜像时的 VITE_API_URL 一致
+      BACKEND_UPSTREAM: ${BACKEND_UPSTREAM:-http://gateway:8080}
+      API_PREFIX: ${API_PREFIX:-/api}
+      RESOLVER: ${RESOLVER:-127.0.0.11}
+    ports:
+      - "${WEB_HOST_PORT:-7201}:80"
+    networks:
+      - cloud-net
+
+networks:
+  cloud-net:
+    external: true
+    name: ${CLOUD_NETWORK:-cloud-net}
