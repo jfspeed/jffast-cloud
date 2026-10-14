@@ -87,7 +87,7 @@ services:
       # 默认 127.0.0.1:6379（= 网关自己），读不到会话 ⇒ 登录成功但所有业务接口恒 401。
       REDIS_HOST: redis
       REDIS_PORT: 6379
-      REDIS_PASSWORD: ${REDIS_PASSWORD}
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?必须设置 Redis 口令（本机演示可用任意非空值）}
       SENTINEL_DASHBOARD: sentinel:8858
       # ⚠️ 内部调用签名密钥：**必须显式提供**（compose 变量缺失时直接启动失败=部署期 fail-fast）。
       # 不设的话会回落到代码里的开发默认值，任何人都能用公开默认密钥伪造 `X-User-Id` 直连服务。
@@ -124,10 +124,10 @@ services:
       MYSQL_PORT: 3306
       MYSQL_DB: ${MYSQL_DB:-jp_fast}
       MYSQL_USER: root
-      MYSQL_PASSWORD: ${MYSQL_PASSWORD}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?必须设置 MySQL 口令（本机演示可用任意非空值）}
       REDIS_HOST: redis
       REDIS_PORT: 6379
-      REDIS_PASSWORD: ${REDIS_PASSWORD}
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?必须设置 Redis 口令（本机演示可用任意非空值）}
       SENTINEL_DASHBOARD: sentinel:8858
     ports:
       - "7201:7201"
@@ -164,10 +164,10 @@ services:
       MYSQL_PORT: 3306
       MYSQL_DB: ${MYSQL_DB:-jp_fast}
       MYSQL_USER: root
-      MYSQL_PASSWORD: ${MYSQL_PASSWORD}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?必须设置 MySQL 口令（本机演示可用任意非空值）}
       REDIS_HOST: redis
       REDIS_PORT: 6379
-      REDIS_PASSWORD: ${REDIS_PASSWORD}
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?必须设置 Redis 口令（本机演示可用任意非空值）}
       SENTINEL_DASHBOARD: sentinel:8858
     ports:
       - "7203:7203"

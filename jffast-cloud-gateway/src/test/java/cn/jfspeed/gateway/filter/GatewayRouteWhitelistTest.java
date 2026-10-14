@@ -112,6 +112,17 @@ class GatewayRouteWhitelistTest {
         }
     }
 
+    @Test
+    @DisplayName("存活探针：/actuator/health 任何环境都放行（编排器健康检查无 token）")
+    void healthProbeExcludedInAllProfiles() throws Exception {
+        List<String> health = readStaticStringList(AuthGlobalFilter.class, "AUTH_EXCLUDE_HEALTH");
+        assertTrue(!health.isEmpty(), "AUTH_EXCLUDE_HEALTH 为空：compose/k8s 健康检查将被 401 误判不健康");
+        for (String sample : List.of("/actuator/health", "/actuator/health/readiness")) {
+            boolean matched = health.stream().anyMatch(p -> MATCHER.match(p, sample));
+            assertTrue(matched, "存活探针未放行 [" + sample + "]：探针无 token，被拦则实例被误判不健康");
+        }
+    }
+
     private static String readGatewayApplicationYml() throws Exception {
         Path yml = Paths.get("src/main/resources/application.yml");
         if (!Files.exists(yml)) {

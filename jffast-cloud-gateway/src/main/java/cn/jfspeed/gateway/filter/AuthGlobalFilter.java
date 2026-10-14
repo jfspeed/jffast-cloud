@@ -27,6 +27,7 @@ import java.util.Enumeration;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
@@ -96,12 +97,23 @@ public class AuthGlobalFilter implements Filter {
 
     /**
      * 仅开发/测试环境放行的文档与监控端点，生产环境一律要求鉴权，避免信息暴露。
+     * 注意：下面的 {@link #AUTH_EXCLUDE_HEALTH} 例外——存活探针任何环境都放行。
      */
     private static final List<String> AUTH_EXCLUDE_DEV_ONLY = List.of(
             "/swagger-ui.html",
             "/swagger-ui/**",
             "/v3/api-docs/**",
             "/actuator/**"
+    );
+
+    /**
+     * 任何环境都放行的存活探针。编排器（compose/k8s 健康检查）无法携带 token，
+     * 探针固定打 GET /actuator/health；该端点默认只返回 UP/DOWN，无敏感信息。
+     * 仅精确健康路径，其余 /actuator/** 仍按环境门控；Sentinel 侧同样由 shouldNotFilter 排除。
+     */
+    private static final List<String> AUTH_EXCLUDE_HEALTH = List.of(
+            "/actuator/health",
+            "/actuator/health/**"
     );
 
     private final String signSecret;
@@ -138,6 +150,12 @@ public class AuthGlobalFilter implements Filter {
                 return true;
             }
         }
+        // 存活探针先行：任何环境都放行，避免编排器健康检查被 401 误判不健康
+        for (String excludePath : AUTH_EXCLUDE_HEALTH) {
+            if (pathMatcher.match(excludePath, path)) {
+                return true;
+            }
+        }
         for (String excludePath : extraExcludes) {
             if (pathMatcher.match(excludePath, path)) {
                 return true;
@@ -153,9 +171,20 @@ public class AuthGlobalFilter implements Filter {
         return false;
     }
 
+    /**
+     * 是否生产环境（fail-closed）：只有显式激活了开发类 profile（dev/test/local）
+     * 才视为非生产；无 profile 或任何未知 profile（如 prod-cloud、online）一律按生产处理，
+     * 避免 swagger/actuator 等 dev-only 白名单在生产误放行。
+     */
+    private static final Set<String> NON_PROD_PROFILES = Set.of("dev", "test", "local");
+
     private boolean isProduction() {
-        for (String profile : environment.getActiveProfiles()) {
-            if ("prod".equals(profile) || "production".equals(profile)) {
+        String[] profiles = environment.getActiveProfiles();
+        if (profiles.length == 0) {
+            return true;
+        }
+        for (String profile : profiles) {
+            if (!NON_PROD_PROFILES.contains(profile)) {
                 return true;
             }
         }
