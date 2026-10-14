@@ -88,6 +88,8 @@ spring:
               filters:
                 - StripPrefix=1
             - id: demo-service
+              # 注意：docker-compose 演示栈**没有** demo-service 容器（只有网关/system/flow），
+              # 该模块平时独立运行（IDE 直起）。compose 下打 /api/demo/** 会 503，不是网关故障。
               uri: lb://jffast-demo-service
               predicates:
                 - Path=/api/demo/**

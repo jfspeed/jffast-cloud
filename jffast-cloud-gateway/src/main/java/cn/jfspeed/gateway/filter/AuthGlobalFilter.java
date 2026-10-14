@@ -28,6 +28,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.stream.Collectors;
 
 /**
@@ -142,6 +143,13 @@ public class AuthGlobalFilter implements Filter {
                 .map(String::trim)
                 .filter(s -> !s.isEmpty())
                 .collect(Collectors.toList());
+        // fail-fast：extra-excludes 在生产同样生效，一条 /** 等于无声关掉整网关鉴权，必须启动即炸
+        for (String pattern : this.extraExcludes) {
+            if ("**".equals(pattern) || "/**".equals(pattern)) {
+                throw new IllegalStateException(
+                        "jffast.cloud.auth.extra-excludes 不允许配置 [" + pattern + "]：该通配会放行所有请求（含生产），请改用精确前缀");
+            }
+        }
     }
 
     private boolean isExcluded(String path) {
@@ -254,11 +262,14 @@ public class AuthGlobalFilter implements Filter {
 
     private static class HeaderWrapper extends HttpServletRequestWrapper {
 
-        private final Map<String, String> extraHeaders;
+        // 大小写不敏感：HTTP 头名本就不区分大小写。客户端若发小写 x-user-id，
+        // 旧的精确匹配会漏掉覆盖，下游按大小写不敏感取值时就可能读到攻击者伪造的原值。
+        private final Map<String, String> extraHeaders =
+                new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
 
         HeaderWrapper(HttpServletRequest request, Map<String, String> extraHeaders) {
             super(request);
-            this.extraHeaders = extraHeaders;
+            this.extraHeaders.putAll(extraHeaders);
         }
 
         @Override
@@ -279,7 +290,9 @@ public class AuthGlobalFilter implements Filter {
 
         @Override
         public Enumeration<String> getHeaderNames() {
-            Map<String, String> all = new HashMap<>();
+            // 同样大小写不敏感：否则客户端的小写 x-user-id 与注入的大写 X-User-Id 会并存两条，
+            // 下游按大小写不敏感取值时可能先命中攻击者那条
+            Map<String, String> all = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
             Enumeration<String> original = super.getHeaderNames();
             while (original.hasMoreElements()) {
                 String name = original.nextElement();
