@@ -6,7 +6,7 @@ import com.alibaba.csp.sentinel.slots.block.degrade.DegradeException;
 import com.alibaba.csp.sentinel.slots.block.flow.FlowException;
 import com.alibaba.csp.sentinel.slots.block.authority.AuthorityException;
 import com.alibaba.csp.sentinel.slots.system.SystemBlockException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import jakarta.annotation.Resource;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -27,8 +27,10 @@ import java.util.Map;
 @Configuration
 public class SentinelConfig {
 
+    // Jackson 3（Boot 4 唯一注册的 mapper Bean 即 tools.jackson JsonMapper；
+    // 用 com.fasterxml 的 ObjectMapper 会因无同类型 Bean 而启动即 NoSuchBeanDefinitionException）
     @Resource
-    private ObjectMapper objectMapper;
+    private JsonMapper objectMapper;
 
     /**
      * URL 级别阻塞处理器：当 Sentinel 拦截 HTTP 请求时，返回统一错误结构。

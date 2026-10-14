@@ -51,6 +51,7 @@ class GatewayRouteWhitelistTest {
 
     static {
         REQUIRED_WHITELIST_SAMPLES.put("/api/sys/login", "登录入口，被拦则全站不可用");
+        REQUIRED_WHITELIST_SAMPLES.put("/api/sys/rsaPublicKey", "登录密码加密用的 RSA 公钥，被拦则前端拿不到公钥、阻止提交，登录按钮点不下去");
         REQUIRED_WHITELIST_SAMPLES.put("/api/social/callback", "社交登录回调，被拦则 OAuth2 走不通");
         REQUIRED_WHITELIST_SAMPLES.put("/api/upload/2026/avatar.png", "上传静态资源，被拦则登录页头像 401");
         REQUIRED_WHITELIST_SAMPLES.put("/api/ws", "WebSocket 握手，被拦则实时铃铛静默失效");

@@ -19,9 +19,17 @@ spring:
       discovery:
         server-addr: ${NACOS_ADDR:127.0.0.1:8848}
         namespace: ${NACOS_NAMESPACE:}
+        # Nacos 服务端开启鉴权（NACOS_AUTH_ENABLE=true）时客户端必须带凭据，否则注册/配置拉取被拒；
+        # 本机演示栈默认不启用鉴权，生产按需注入这两个环境变量
+        username: ${NACOS_USERNAME:nacos}
+        password: ${NACOS_PASSWORD:nacos}
       config:
         server-addr: ${NACOS_ADDR:127.0.0.1:8848}
         namespace: ${NACOS_NAMESPACE:}
+        # Nacos 服务端开启鉴权（NACOS_AUTH_ENABLE=true）时客户端必须带凭据，否则注册/配置拉取被拒；
+        # 本机演示栈默认不启用鉴权，生产按需注入这两个环境变量
+        username: ${NACOS_USERNAME:nacos}
+        password: ${NACOS_PASSWORD:nacos}
         file-extension: yml
         # 旧写法（SCA 2025 下不生效，勿再用；等价且生效的写法见文件顶部 spring.config.import）：
         # shared-configs:
@@ -43,8 +51,8 @@ spring:
       # Sa-Token 会话共享在 Redis：网关签发的 token 要在本服务也能读出登录用户（LoginUtil/StpUtil）
       host: ${REDIS_HOST:127.0.0.1}
       port: ${REDIS_PORT:6379}
-      # 各应用独立 database：Cloud 整套（网关 + 各微服务）统一用 db3，
-      # 避免与 base / demo-biz / lingledger 共用同一 Sa-Token 会话键空间而互相踢下线
+      # 各应用独立 database：Cloud 整套（网关 + 各微服务）统一用 db7（见 LOCAL.md / dev-runbook 端口表），
+      # 避免与 base / demo-biz / jffinance 共用同一 Sa-Token 会话键空间而互相踢下线
       database: ${REDIS_DATABASE:7}
       password: ${REDIS_PASSWORD:}
       lettuce:
@@ -69,6 +77,15 @@ mybatis-plus:
 jffast:
   security:
     enabled: true
+    # Sa-Token 1.46.0 起 JSON 多态反序列化白名单（修复 DefaultTyping RCE）。
+    # **flow 服务必须配**：WfTask/WfProcess/WfHistory 三个 Controller 都走
+    # LoginUtil.getLoginUserId() → 读会话 "user" 对象反序列化 → 不在白名单即静默失败，
+    # 「我的待办」会拿 userId="null" 查询、恒为空（不报错，极难排查）。
+    # jffast-flow 已依赖 jffast-system（审批人解析），三个类都在 classpath 上。
+    sa-json-allow-types:
+      - cn.jfspeed.system.entity.SysUser
+      - cn.jfspeed.system.entity.SysRole
+      - cn.jfspeed.system.entity.SysDept
   web:
     enabled: true
   mybatis:

@@ -20,8 +20,8 @@ spring:
     redis:
       host: ${REDIS_HOST:127.0.0.1}
       port: ${REDIS_PORT:6379}
-      # 各应用独立 database：Cloud 整套（网关 + 各微服务）统一用 db3，
-      # 避免与 base / demo-biz / lingledger 共用同一 Sa-Token 会话键空间而互相踢下线
+      # 各应用独立 database：Cloud 整套（网关 + 各微服务）统一用 db7（见 LOCAL.md / dev-runbook 端口表），
+      # 避免与 base / demo-biz / jffinance 共用同一 Sa-Token 会话键空间而互相踢下线
       database: ${REDIS_DATABASE:7}
       password: ${REDIS_PASSWORD:}
       lettuce:
@@ -36,9 +36,17 @@ spring:
       discovery:
         server-addr: ${NACOS_ADDR:127.0.0.1:8848}
         namespace: ${NACOS_NAMESPACE:}
+        # Nacos 服务端开启鉴权（NACOS_AUTH_ENABLE=true）时客户端必须带凭据，否则注册/配置拉取被拒；
+        # 本机演示栈默认不启用鉴权，生产按需注入这两个环境变量
+        username: ${NACOS_USERNAME:nacos}
+        password: ${NACOS_PASSWORD:nacos}
       config:
         server-addr: ${NACOS_ADDR:127.0.0.1:8848}
         namespace: ${NACOS_NAMESPACE:}
+        # Nacos 服务端开启鉴权（NACOS_AUTH_ENABLE=true）时客户端必须带凭据，否则注册/配置拉取被拒；
+        # 本机演示栈默认不启用鉴权，生产按需注入这两个环境变量
+        username: ${NACOS_USERNAME:nacos}
+        password: ${NACOS_PASSWORD:nacos}
         file-extension: yml
         # 旧写法（SCA 2025 下不生效，勿再用；等价且生效的写法见文件顶部 spring.config.import）：
         # shared-configs:

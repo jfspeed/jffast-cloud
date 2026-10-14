@@ -38,6 +38,12 @@ import java.util.stream.Collectors;
  *   <li>将 X-User-Id 及对应 X-User-Sign（HmacSHA256 签名）注入请求 Header 传递给下游，供下游验签</li>
  *   <li>鉴权失败返回标准 JSON 错误响应</li>
  * </ul>
+ * <p>
+ * <b>白名单匹配的前提（改动前必读）</b>：比较对象是 {@code getRequestURI()}，即容器已完成
+ * {@code ..}/{@code .} 段规范化、且默认拒绝编码斜杠（{@code %2F}）之后的原始路径。因此
+ * {@code /api/sys/../api/sys/login} 这类变体到不了这里，而<b>匹配失败的后果是「要求鉴权」= fail-closed</b>。
+ * 若将来换成 reactive 网关、或在前面再加一层会改写路径的代理，这个「原始 URI」前提就不成立，
+ * 白名单必须重新审视（尤其 {@code /api/upload/**}、{@code /api/ws/**} 这类带通配的项）。
  *
  * @author jffast
  */
@@ -65,6 +71,12 @@ public class AuthGlobalFilter implements Filter {
             "/api/sys/needCaptcha",
             "/api/sys/phoneLogin",
             "/api/sys/sendPhoneCode",
+            // 登录密码加密用的 RSA 公钥（公钥本身非机密），前端在**登录页就会拉取**、
+            // 用来加密密码。不放行的后果是硬性断路：前端拿不到公钥即**阻止提交**
+            // （不降级明文，见 shared/utils/rsa-key.js），登录按钮永远点不下去。
+            // 与 base（jffast-boot 的 jffast.security.auth-excludes）及 cloud-system 服务侧
+            // 白名单三项配套，缺任何一层这条链路都不通。
+            "/api/sys/rsaPublicKey",
             // 只放行社交登录的「取授权链接」与「回调」两步——这两步必然发生在登录之前。
             // 不能写 /api/social/**：bind / unbind / binds 都要求已登录，
             // 整段放行会把它们也暴露给未认证请求（虽然后端 LoginUtil 仍会拦，但网关这一层不该轻易放开）。
