@@ -1,9 +1,9 @@
 package cn.jfspeed.cloud.feign.decoder;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import feign.Response;
 import feign.codec.ErrorDecoder;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import cn.jfspeed.common.core.exception.BusinessException;
 import lombok.extern.slf4j.Slf4j;
 
