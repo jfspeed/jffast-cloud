@@ -106,6 +106,11 @@ services:
       retries: 10
       start_period: 60s
     restart: unless-stopped
+    networks:
+      - default
+      # 前端栈（编排在 jffast-ui 仓，见 jffast-ui/deploy/docker-compose.cloud.yml）不在本
+      # 项目里，靠这个外部网络 + 服务名 gateway 访问本服务；不接它前端就 502
+      - cloud-net
 
   system-service:
     build:
@@ -206,3 +211,14 @@ volumes:
   nacos-data:
   mysql-data:
   redis-data:
+
+networks:
+  # 与前端栈共享的外部网络（需 docker network create cloud-net，只需一次）。
+  # 前端镜像构建在 jffast-ui 仓（compose 的 build.context 跨不出仓库目录），
+  # 所以前端单独起一个栈，靠本网络 + 服务名 gateway 反代，而不是塞进本文件。
+  # ⚠ 本文件刻意**不设顶层 name:** —— 加了项目名会从默认的 docker 变掉，
+  #   nacos/mysql/redis 三个命名卷的物理名随之改变，旧卷不会被自动接管，
+  #   看起来就像「数据丢了」。
+  cloud-net:
+    external: true
+    name: ${CLOUD_NETWORK:-cloud-net}
