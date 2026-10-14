@@ -39,8 +39,8 @@ public class AESUtil {
     private static String ivKey;
 
     static {
-        encodeKey = System.getenv("JP_FAST_AES_KEY");
-        ivKey = System.getenv("JP_FAST_AES_IV");
+        encodeKey = System.getenv("JFFAST_AES_KEY");
+        ivKey = System.getenv("JFFAST_AES_IV");
         if (encodeKey == null) {
             encodeKey = System.getProperty("jffast.aes.key");
         }
@@ -56,7 +56,7 @@ public class AESUtil {
 
     private static void ensureInitialized() {
         if (encodeKey == null || ivKey == null) {
-            throw new IllegalStateException("AES 密钥未配置，请先调用 AESUtil.init(key, iv) 或设置环境变量 JP_FAST_AES_KEY / JP_FAST_AES_IV");
+            throw new IllegalStateException("AES 密钥未配置，请先调用 AESUtil.init(key, iv) 或设置环境变量 JFFAST_AES_KEY / JFFAST_AES_IV");
         }
     }
 

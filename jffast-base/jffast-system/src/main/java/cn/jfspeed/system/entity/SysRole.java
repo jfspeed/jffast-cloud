@@ -48,7 +48,17 @@ public class SysRole extends BaseEntity {
     @TableField("remark")
     private String remark;
 
-    private transient Long[] menuIds;
+    /**
+     * 菜单ID集合（非表字段）。注意：**不要**改成 transient——Hutool BeanUtil.copyProperties
+     * （SysRoleController 里 SysRoleRequest→SysRole 的转换）会跳过 transient 字段，
+     * 导致 menuIds 静默丢失、角色菜单绑定失效（表现为租户/普通角色用户全 403）。
+     */
+    @TableField(exist = false)
+    private Long[] menuIds;
 
-    private transient Long[] deptIds;
+    /**
+     * 部门ID集合（非表字段，同上，勿改 transient）
+     */
+    @TableField(exist = false)
+    private Long[] deptIds;
 }

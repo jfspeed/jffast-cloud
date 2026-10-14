@@ -198,14 +198,20 @@ public class LogAspect {
      * 敏感信息脱敏
      * 对 password、pwd、phone、idCard 等字段值进行掩码处理。
      * 包内静态方法，供 {@link ErrorLogAspect} 复用，保证操作日志与错误日志脱敏口径一致。
+     * <p>
+     * 密钥/令牌类字段（clientSecret、secretKey、accessKey、access_token 等）同样必须掩码：
+     * 管理端「新增/修改客户端」这类接口带 {@code @SLog}，请求体会整份写进操作日志表，
+     * 不掩码等于把凭据明文落库并可被日志页读到。
      */
     static String maskSensitiveInfo(String info) {
         if (StrUtil.isBlank(info)) {
             return info;
         }
-        // 脱敏 password=xxx、pwd=xxx、"password":"xxx" 等模式
+        // 脱敏 password=xxx、pwd=xxx、"password":"xxx" 等模式（长键名放前面，避免被短备选截胡）
         String masked = info
-                .replaceAll("(?i)(password|pwd|passwd)[\"']?\\s*[:=]\\s*[\"']?[^\"'&,\\s}]+", "$1=******")
+                .replaceAll("(?i)(client_secret|clientSecret|secret_key|secretKey|access_key|accessKey"
+                        + "|access_token|refresh_token|token|password|pwd|passwd)"
+                        + "[\"']?\\s*[:=]\\s*[\"']?[^\"'&,\\s}]+", "$1=******")
                 // 脱敏手机号（11位数字，保留前3后4）
                 .replaceAll("(?<=\\D)(1[3-9]\\d)\\d{4}(\\d{4})(?=\\D|$)", "$1****$2");
         return masked;
