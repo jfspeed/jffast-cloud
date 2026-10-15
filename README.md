@@ -159,8 +159,12 @@
 
 ```bash
 cd jffast-cloud/docker
-# 先准备环境变量：三个变量在 compose 里是 `${VAR:?}` 形态，缺失时 compose 直接报错（部署期 fail-fast）
-cp .env.example .env && vi .env        # MYSQL_PASSWORD / REDIS_PASSWORD / JFFAST_INTERNAL_SIGN_SECRET
+# 先准备环境变量：compose 里 `${VAR:?}` 的项缺失会直接报错（部署期 fail-fast）
+cp .env.example .env && vi .env
+#   MYSQL_PASSWORD / REDIS_PASSWORD / JFFAST_INTERNAL_SIGN_SECRET：任意非空值即可（本机演示）
+#   RSA_PRIVATE_KEY / RSA_PUBLIC_KEY：登录密码加密传输用，必须自行生成——
+#     bash ../../jffast/deploy/gen-rsa.sh   # 一次生成，输出后端两行 + 前端一行
+#     （前端镜像构建期会拒绝仓库里公开的示例公钥，不能沿用 yml 里的开发默认值）
 docker compose up -d   # 启动 Nacos + MySQL + Redis
 ```
 

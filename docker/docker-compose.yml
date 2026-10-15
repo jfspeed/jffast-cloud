@@ -21,7 +21,9 @@ services:
     volumes:
       - nacos-data:/home/nacos/data
     healthcheck:
-      test: ["CMD", "curl", "-fsS", "http://localhost:8848/nacos/v1/console/health/readiness"]
+      # Nacos 3.x 的就绪端点在**控制台端口 8080**（3.0 起控制台与主 API 分端口）：
+      # 8848 上的 /nacos/v1/... 旧路径已废弃（实测返回 410 Gone），v3 控制台路径在 8080 返回 200。
+      test: ["CMD", "curl", "-fsS", "http://localhost:8080/v3/console/health/readiness"]
       interval: 10s
       timeout: 5s
       retries: 10
@@ -63,7 +65,7 @@ services:
       - redis-data:/data
     healthcheck:
       # 口令由 compose 在解析期插入，因此需要引号包裹（含特殊字符时不被 shell 拆词）
-      test: ["CMD-SHELL", "redis-cli -a '${REDIS_PASSWORD}' --raw incr ping | grep -q PONG"]
+      test: ["CMD-SHELL", "redis-cli -a '${REDIS_PASSWORD}' ping | grep PONG"]
       interval: 10s
       timeout: 5s
       retries: 10
@@ -116,7 +118,9 @@ services:
     build:
       # build context 必须指向模块目录本身（Dockerfile 里要 COPY target/<finalName>.jar）
       context: ../jffast-cloud-biz/jffast-cloud-system
-      dockerfile: ../docker/system-service.Dockerfile
+      # dockerfile 路径是**相对 build context** 解析的：context 在两级目录深，
+      # 故写 ../..（曾写 ../docker 被解析成 jffast-cloud-biz/docker → 构建直接找不到文件）
+      dockerfile: ../../docker/system-service.Dockerfile
     container_name: jffast-system-service
     environment:
       NACOS_ADDR: nacos:8848
@@ -134,6 +138,10 @@ services:
       REDIS_PORT: 6379
       REDIS_PASSWORD: ${REDIS_PASSWORD:?必须设置 Redis 口令（本机演示可用任意非空值）}
       SENTINEL_DASHBOARD: sentinel:8858
+      # 登录密码解密用（前端用配套公钥加密），必填：不可沿用仓库里的公开示例密钥对
+      # （前端镜像构建期有守卫拒绝示例公钥），且与 VITE_RSA_PUBLIC_KEY 必须同一对
+      RSA_PRIVATE_KEY: ${RSA_PRIVATE_KEY:?必须设置 RSA 私钥（bash deploy/gen-rsa.sh 生成）}
+      RSA_PUBLIC_KEY: ${RSA_PUBLIC_KEY:?必须设置 RSA 公钥}
     ports:
       - "7201:7201"
     depends_on:
@@ -155,7 +163,8 @@ services:
     build:
       # build context 必须指向模块目录本身（Dockerfile 里要 COPY target/<finalName>.jar）
       context: ../jffast-cloud-biz/jffast-cloud-flow
-      dockerfile: ../docker/flow-service.Dockerfile
+      # 同 system-service：相对 build context 两级深，需要 ../../
+      dockerfile: ../../docker/flow-service.Dockerfile
     container_name: jffast-flow-service
     environment:
       NACOS_ADDR: nacos:8848

@@ -14,7 +14,10 @@
 #   ② cp docker/.env.example docker/.env    # 填 RSA 公钥等
 #   ③ docker compose -f docker/docker-compose.web.yml --env-file docker/.env up -d
 #
-# 访问：http://localhost:7201/      （根路径；Cloud 前端不挂子路径，与 Base 一致）
+# 访问：http://localhost:7205/      （根路径；Cloud 前端不挂子路径，与 Base 一致）
+# 端口说明：7201~7204 是服务段位（system 7201 / demo 7202 / flow 7203 / ai 7204），且
+# system-service 已占宿主 7201（实测前端若也用 7201 直接端口冲突）；前端默认 7205。
+# 原默认 7204 在 ai 服务（宿主形态）启用后同样相撞（2026-10-15 交付链复验实测）。
 #
 # 启动顺序：先起后端栈，再起本栈。反过来也不会炸 —— 上游地址用变量 + resolver
 # 运行时解析，后端缺席只是接口 502，前端页面照常可访问。
@@ -40,7 +43,7 @@ services:
       API_PREFIX: ${API_PREFIX:-/api}
       RESOLVER: ${RESOLVER:-127.0.0.11}
     ports:
-      - "${WEB_HOST_PORT:-7201}:80"
+      - "${WEB_HOST_PORT:-7205}:80"
     networks:
       - cloud-net
 
