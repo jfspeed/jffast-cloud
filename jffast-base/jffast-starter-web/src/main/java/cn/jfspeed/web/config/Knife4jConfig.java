@@ -44,10 +44,10 @@ public class Knife4jConfig {
                 .info(new Info().title(appName)
                         .description(appName + " API文档")
                         .version("v1.0")
-                        .contact(new Contact().name("admin").url("https://jptool.cn")))
+                        .contact(new Contact().name("admin").url("https://jfspeed.cn")))
                 .externalDocs(new ExternalDocumentation()
                         .description(appName + " 补充文档")
-                        .url("https://jptool.cn"));
+                        .url("https://jfspeed.cn"));
     }
 
     @Bean
