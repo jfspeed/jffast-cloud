@@ -192,7 +192,7 @@ docker compose up -d   # 启动 Nacos + MySQL + Redis
 ```bash
 cd jffast-cloud/docker
 set -a; . ./.env; set +a             # 把 .env 导出到当前 shell，别把口令写死在命令行里
-: "${MYSQL_DB:=jp_fast}"             # 与 compose 的 ${MYSQL_DB:-jp_fast} 同口径兜底
+: "${MYSQL_DB:=jffast}"             # 与 compose 的 ${MYSQL_DB:-jffast} 同口径兜底
 docker exec -i jffast-mysql mysql -uroot -p"$MYSQL_PASSWORD" "$MYSQL_DB" < ../../jffast/sql/system_sql.sql
 # ……其余文件按上述 README 清单顺序，逐条套用同一行形式
 ```
@@ -357,7 +357,7 @@ server:
 
 spring:
   datasource:
-    url: jdbc:mysql://jffast-cloud-mysql:3306/jp_fast?...
+    url: jdbc:mysql://jffast-cloud-mysql:3306/jffast?...
     username: root
     password: root
 ```

@@ -17,19 +17,19 @@ package cn.jfspeed.log.aspect;
 
 import cn.hutool.core.util.StrUtil;
 import cn.hutool.json.JSONUtil;
+import cn.jfspeed.common.core.util.IdUtils;
 import cn.jfspeed.common.web.domain.dto.R;
+import cn.jfspeed.common.web.util.ClientIpResolver;
 import cn.jfspeed.common.security.domain.dto.LoginUser;
 import cn.jfspeed.common.core.exception.BusinessException;
-import cn.jfspeed.common.web.util.IPUtil;
 import cn.jfspeed.common.security.util.LoginUtil;
-import cn.jfspeed.common.core.util.IdUtils;
 import lombok.extern.slf4j.Slf4j;
 import org.aspectj.lang.ProceedingJoinPoint;
 import org.aspectj.lang.annotation.Around;
 import org.aspectj.lang.annotation.Aspect;
 import org.aspectj.lang.reflect.MethodSignature;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.annotation.Order;
-import org.springframework.stereotype.Component;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
 import org.springframework.web.multipart.MultipartFile;
@@ -39,6 +39,7 @@ import java.lang.reflect.Method;
 import java.sql.SQLException;
 import java.util.Enumeration;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -50,6 +51,23 @@ import java.util.Map;
 public class ErrorLogAspect {
 
     private static final int MAX_LENGTH = 500;
+
+    /**
+     * 真实客户端 IP 的统一解析入口，理由同 {@link LogAspect} 的同名字段：
+     * {@code X-Forwarded-For} 客户端可伪造，不能直接作为错误日志的来源 IP。
+     * <p>
+     * 允许传 null（直接 new 的用法），此时退化为「只认 TCP 对端地址」。
+     */
+    private final ClientIpResolver clientIpResolver;
+
+    public ErrorLogAspect() {
+        this(null);
+    }
+
+    @Autowired
+    public ErrorLogAspect(ClientIpResolver clientIpResolver) {
+        this.clientIpResolver = clientIpResolver == null ? new ClientIpResolver(List.of()) : clientIpResolver;
+    }
 
     @Around("execution(* cn.jfspeed..controller.*.*(..))")
     public Object doAround(ProceedingJoinPoint joinPoint) throws Throwable {
@@ -113,7 +131,7 @@ public class ErrorLogAspect {
         }
 
         log.error("调用接口异常：ip={}, title={}, method={}, user={}, state=系统异常, info={}",
-                IPUtil.getIpAddress(request), title, methodName, userName, LogAspect.maskSensitiveInfo(info.toString()));
+                clientIpResolver.resolve(request), title, methodName, userName, LogAspect.maskSensitiveInfo(info.toString()));
     }
 
     private String buildInputParam(HttpServletRequest request, ProceedingJoinPoint joinPoint) {

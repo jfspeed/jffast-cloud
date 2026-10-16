@@ -23,13 +23,13 @@ import cn.hutool.core.util.StrUtil;
 import cn.jfspeed.common.web.domain.dto.R;
 import cn.jfspeed.common.core.config.JfFastProperties;
 import cn.jfspeed.common.core.util.IdUtils;
+import cn.jfspeed.common.web.util.ClientIpResolver;
 import cn.jfspeed.system.domain.dto.SysLoginRequest;
 import cn.jfspeed.common.core.base.BaseConstant;
 import cn.jfspeed.common.security.spi.LoginPolicyProvider;
 import cn.jfspeed.common.security.util.LoginUtil;
 import cn.jfspeed.common.security.util.RSAUtil;
 import cn.jfspeed.common.security.util.EncryptionUtil;
-import cn.jfspeed.common.web.util.IPUtil;
 import cn.jfspeed.common.core.exception.BusinessException;
 import cn.jfspeed.common.core.util.TreeUtil;
 import cn.jfspeed.redis.util.RedisUtil;
@@ -45,6 +45,7 @@ import cn.jfspeed.system.service.SysSafeService;
 import cn.jfspeed.system.service.SysUserService;
 import cn.jfspeed.log.annotation.SLog;
 import cn.jfspeed.security.annotation.RateLimit;
+import cn.jfspeed.security.ratelimit.IpRateLimiter;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -94,8 +95,31 @@ public class SysLoginController {
      */
     private final ObjectProvider<LoginPolicyProvider> loginPolicyProvider;
 
-    public SysLoginController(ObjectProvider<LoginPolicyProvider> loginPolicyProvider) {
+    /**
+     * 按客户端 IP 的独立限流（可选）：默认注册，覆盖登录与验证码两个场景。
+     * 未装配安全 Starter 时 getIfAvailable() 返回 null，两处调用自动跳过。
+     */
+    private final ObjectProvider<IpRateLimiter> ipRateLimiter;
+
+    /**
+     * 真实客户端 IP 解析（安全场景专用；与 {@link IpRateLimiter} 同口径的可选依赖）。
+     * <p>
+     * 这里必须用 {@link ClientIpResolver} 而不是 {@code cn.jfspeed.common.web.util.IPUtil#getIpAddress}：
+     * 后者取 {@code X-Forwarded-For} 首跳，而该头客户端可任意伪造，写进审计日志的
+     * 来源 IP 就能被污染（既能让攻击者隐身，也能把锅甩给别人）。
+     * <p>
+     * 用 {@link ObjectProvider} 而非硬注入：安全 Starter 声明自己为可选（允许「只打日志、
+     * 不装配鉴权」的部署形态），未注册 Bean 时回落到「不信任任何转发头」的空实例，
+     * 保证本类在任何装配组合下都能实例化。
+     */
+    private final ClientIpResolver clientIpResolver;
+
+    public SysLoginController(ObjectProvider<LoginPolicyProvider> loginPolicyProvider,
+                              ObjectProvider<IpRateLimiter> ipRateLimiter,
+                              ObjectProvider<ClientIpResolver> clientIpResolver) {
         this.loginPolicyProvider = loginPolicyProvider;
+        this.ipRateLimiter = ipRateLimiter;
+        this.clientIpResolver = clientIpResolver.getIfAvailable(() -> new ClientIpResolver(java.util.List.of()));
     }
 
     private static final int DEFAULT_ERROR_COUNT = 3;
@@ -174,6 +198,13 @@ public class SysLoginController {
         String userName = loginDTO.getUserName();
         String password = loginDTO.getPassword();
         try {
+            // per-IP 限流必须最先做：它是唯一「按来源分桶」的一层，放在取密码/验密之前
+            // 才能挡住撞库本身（而不是挡住撞库的后果）。全局桶 @RateLimit 由 AOP 在外层兜总量。
+            IpRateLimiter ipLimiter = ipRateLimiter.getIfAvailable();
+            if (ipLimiter != null) {
+                ipLimiter.check(request, IpRateLimiter.SCENE_LOGIN);
+            }
+
             // 登录安全策略前置校验（IP 白名单 / 登录频率限制）；未装配策略时为空实现
             LoginPolicyProvider policy = loginPolicyProvider.getIfAvailable();
             if (policy != null) {
@@ -208,7 +239,7 @@ public class SysLoginController {
             // 取不到策略时退回"零策略"实例：不限制、不锁定，优先保证可用。
             SysSafe safe = sysSafeService.list().stream().findFirst().orElseGet(SysSafe::new);
             SysUser user = passwordErrorNum(userName, password, safe, request);
-            SysLog sysLog = new SysLog(IPUtil.getIpAddress(request),"用户登录",request.getRequestURI());
+            SysLog sysLog = new SysLog(clientIpResolver.resolve(request),"用户登录",request.getRequestURI());
             sysLog.setId(IdUtils.snowflakeShort());
             sysLog.setCreateBy(user.getId());
             sysLog.setState("成功");
@@ -216,7 +247,7 @@ public class SysLoginController {
             return R.success(map);
         } catch (BusinessException e) {
             SysUser user = findUserQuietly(userName);
-            SysLog sysLog = new SysLog(IPUtil.getIpAddress(request),"用户登录",request.getRequestURI());
+            SysLog sysLog = new SysLog(clientIpResolver.resolve(request),"用户登录",request.getRequestURI());
             sysLog.setId(IdUtils.snowflakeShort());
             sysLog.setCreateBy(user != null ? user.getId() : null);
             sysLog.setInfo("用户名："+userName+"，异常信息："+e.getMessage());
@@ -225,7 +256,7 @@ public class SysLoginController {
             return R.error(e.getCode(),e.getMessage());
         }catch (Exception e) {
             SysUser user = findUserQuietly(userName);
-            SysLog sysLog = new SysLog(IPUtil.getIpAddress(request),"用户登录",request.getRequestURI());
+            SysLog sysLog = new SysLog(clientIpResolver.resolve(request),"用户登录",request.getRequestURI());
             sysLog.setId(IdUtils.snowflakeShort());
             sysLog.setCreateBy(user != null ? user.getId() : null);
             sysLog.setInfo("用户名："+userName+"，异常信息："+e.getMessage());
@@ -238,7 +269,14 @@ public class SysLoginController {
 
     @GetMapping(value = "/getCode")
     @Operation(summary = "获取图形验证码")
-    public void getCode(@RequestParam String key, HttpServletResponse response) {
+    public void getCode(@RequestParam String key, HttpServletRequest request, HttpServletResponse response) {
+        // 该接口匿名可达且每次调用都往 Redis 写一个带 TTL 的 key（key 由前端传入），
+        // 不限流就是零成本的 Redis 写入放大点。必须在碰 response 之前判定，
+        // 否则响应头已写出、再抛异常只会得到半个响应。
+        IpRateLimiter ipLimiter = ipRateLimiter.getIfAvailable();
+        if (ipLimiter != null) {
+            ipLimiter.check(request, IpRateLimiter.SCENE_CAPTCHA);
+        }
         try {
             response.setHeader("Pragma", "No-cache");
             response.setHeader("Cache-Control", "no-cache");

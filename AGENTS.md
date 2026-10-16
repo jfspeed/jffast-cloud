@@ -172,7 +172,7 @@ CRUD 路径 = 网关前缀去掉后与 Base 控制器一致（`StripPrefix=1`）
 | jffast-demo-service | 7202 | 示例微服务 |
 | jffast-flow-service | 7203 | 工作流微服务 |
 | Nacos | 8848 / 9848 | 配置 + 发现 |
-| MySQL | 3306 | 默认库 `jp_fast` |
+| MySQL | 3306 | 默认库 `jffast` |
 | Redis | 6379 | 缓存 + Sa-Token 会话 |
 | Sentinel Dashboard | 8858 | 可选 |
 | SkyWalking OAP / UI | 11800 / 12800、8088 | 链路 |

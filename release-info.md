@@ -40,7 +40,7 @@
 | 网关 | `8080` |
 | system / demo / flow 服务 | `7201` / `7202` / `7203` |
 | Nacos | 见 `docker/docker-compose.yml` |
-| MySQL | 库 `jp_fast`（三服务共库；`MYSQL_DB` 覆盖） |
+| MySQL | 库 `jffast`（三服务共库；`MYSQL_DB` 覆盖） |
 | Redis | database **`7`**（本包从 `3` 改来，避免与工作区其他项目冲突） |
 | RSA | `RSA_PUBLIC_KEY` / `RSA_PRIVATE_KEY` 成对注入（网关与服务都要有） |
 | 内部签名 | 网关与服务共享 `X-User-Sign` 密钥，经 compose 环境变量透传（本包修正） |
@@ -66,6 +66,6 @@
 
 ## 7 已知限制
 
-- 三服务共库（`jp_fast`）为交付便利取向，非最终形态；拆库需按客户场景另做数据迁移（见 ADR）。
+- 三服务共库（`jffast`）为交付便利取向，非最终形态；拆库需按客户场景另做数据迁移（见 ADR）。
 - 商业能力（多租户 / 数据权限 / 页面设计 / OAuth2 授权服务器）不在本仓默认装配，按授权经交付脚本注入。
 - Sentinel 样本规则已清理，剩余规则需按客户流量重新配置。

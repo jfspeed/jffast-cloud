@@ -20,10 +20,10 @@ import cn.hutool.extra.spring.SpringUtil;
 import cn.hutool.json.JSONUtil;
 import cn.jfspeed.common.core.util.IdUtils;
 import cn.jfspeed.common.web.domain.dto.R;
+import cn.jfspeed.common.web.util.ClientIpResolver;
 import cn.jfspeed.log.annotation.SLog;
 import cn.jfspeed.common.security.domain.dto.LoginUser;
 import cn.jfspeed.common.core.exception.BusinessException;
-import cn.jfspeed.common.web.util.IPUtil;
 import cn.jfspeed.common.security.util.LoginUtil;
 import jakarta.annotation.PostConstruct;
 import lombok.extern.slf4j.Slf4j;
@@ -32,6 +32,7 @@ import org.aspectj.lang.annotation.Around;
 import org.aspectj.lang.annotation.Aspect;
 import org.aspectj.lang.annotation.Pointcut;
 import org.aspectj.lang.reflect.MethodSignature;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
 
@@ -40,6 +41,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Method;
 import java.sql.SQLException;
+import java.util.List;
 
 /**
  * @author jffast
@@ -47,6 +49,27 @@ import java.sql.SQLException;
 @Slf4j
 @Aspect
 public class LogAspect {
+
+    /**
+     * 真实客户端 IP 的统一解析入口。
+     * <p>
+     * 这里刻意不用 {@code cn.jfspeed.common.web.util.IPUtil#getIpAddress}：那个方法取
+     * {@code X-Forwarded-For} 首跳，而该头客户端可任意伪造 —— 写进操作日志的来源 IP
+     * 既能被攻击者用来隐身，也能被用来把锅甩给别人，审计定责就失效了。
+     * <p>
+     * 由 {@code JfFastLogAutoConfiguration} 注入；为兼容直接 new 的用法，允许传 null，
+     * 此时退化为「只认 TCP 对端地址」（不信任任何转发头），同样不可伪造。
+     */
+    private final ClientIpResolver clientIpResolver;
+
+    public LogAspect() {
+        this(null);
+    }
+
+    @Autowired
+    public LogAspect(ClientIpResolver clientIpResolver) {
+        this.clientIpResolver = clientIpResolver == null ? new ClientIpResolver(List.of()) : clientIpResolver;
+    }
 
     /**
      * 启动期反射自检缓存的句柄。若 SysLog / SysLogService 在类路径上但构造器或方法签名不匹配，
@@ -168,7 +191,7 @@ public class LogAspect {
             }
         }
 
-        saveSysLogViaReflection(IPUtil.getIpAddress(request), annotation.title(),
+        saveSysLogViaReflection(clientIpResolver.resolve(request), annotation.title(),
                 ((MethodSignature) joinPoint.getSignature()).getMethod().getName(),
                 userName, state, info);
     }

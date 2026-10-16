@@ -35,7 +35,7 @@ services:
     container_name: jffast-mysql
     environment:
       MYSQL_ROOT_PASSWORD: ${MYSQL_PASSWORD:?必须设置 MySQL root 口令（本机演示可用任意非空值）}
-      MYSQL_DATABASE: ${MYSQL_DB:-jp_fast}
+      MYSQL_DATABASE: ${MYSQL_DB:-jffast}
       MYSQL_CHARACTER_SET_SERVER: utf8mb4
       # 与业务 SQL 的表级 COLLATE 同一口径（`jffast/sql/*.sql` 新增表统一 utf8mb4_general_ci）；
       # 此前这里写 utf8mb4_unicode_ci，是第三种取值：凡只声明 `CHARSET=utf8mb4` 的表都继承服务端
@@ -131,7 +131,7 @@ services:
       JFFAST_INTERNAL_SIGN_SECRET: ${JFFAST_INTERNAL_SIGN_SECRET:?必须设置内部调用签名密钥（例如 openssl rand -hex 32）}
       MYSQL_HOST: mysql
       MYSQL_PORT: 3306
-      MYSQL_DB: ${MYSQL_DB:-jp_fast}
+      MYSQL_DB: ${MYSQL_DB:-jffast}
       MYSQL_USER: root
       MYSQL_PASSWORD: ${MYSQL_PASSWORD:?必须设置 MySQL 口令（本机演示可用任意非空值）}
       REDIS_HOST: redis
@@ -142,6 +142,11 @@ services:
       # （前端镜像构建期有守卫拒绝示例公钥），且与 VITE_RSA_PUBLIC_KEY 必须同一对
       RSA_PRIVATE_KEY: ${RSA_PRIVATE_KEY:?必须设置 RSA 私钥（bash deploy/gen-rsa.sh 生成）}
       RSA_PUBLIC_KEY: ${RSA_PUBLIC_KEY:?必须设置 RSA 公钥}
+      # 可信反向代理网段：system-service 收到的 TCP 对端是**网关容器**。不配本项 ⇒ 所有请求
+      # 被判成同一个 IP，per-IP 限流（登录 30 次/分、验证码 10 次/分）退化成全站一个桶。
+      # 网关会追加 X-Forwarded-For，配上「网关 + 前端 nginx」所在网段即可回溯到真实客户端。
+      # 默认给 Docker bridge 段；自定义网络若不在该段内，需在 .env 覆盖。
+      JFFAST_SECURITY_TRUSTED_PROXIES: ${JFFAST_SECURITY_TRUSTED_PROXIES:-172.16.0.0/12}
     ports:
       - "7201:7201"
     depends_on:
@@ -176,7 +181,7 @@ services:
       # 与 system 服务同库：Flowable 引擎表（ACT_*）必须与业务数据同库同事务
       MYSQL_HOST: mysql
       MYSQL_PORT: 3306
-      MYSQL_DB: ${MYSQL_DB:-jp_fast}
+      MYSQL_DB: ${MYSQL_DB:-jffast}
       MYSQL_USER: root
       MYSQL_PASSWORD: ${MYSQL_PASSWORD:?必须设置 MySQL 口令（本机演示可用任意非空值）}
       REDIS_HOST: redis

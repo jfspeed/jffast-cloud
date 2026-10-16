@@ -15,10 +15,12 @@
  */
 package cn.jfspeed.security.config;
 
+import cn.jfspeed.common.web.util.ClientIpResolver;
 import cn.jfspeed.security.aspect.DataPermissionAspect;
 import cn.jfspeed.security.aspect.DistributedLockAspect;
 import cn.jfspeed.security.aspect.IdempotentAspect;
 import cn.jfspeed.security.aspect.RateLimitAspect;
+import cn.jfspeed.security.ratelimit.IpRateLimiter;
 import io.github.resilience4j.ratelimiter.RateLimiterRegistry;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
@@ -53,6 +55,34 @@ public class JfFastSecurityAutoConfiguration {
     @ConditionalOnMissingBean
     public RateLimitAspect rateLimitAspect(RateLimiterRegistry rateLimiterRegistry) {
         return new RateLimitAspect(rateLimiterRegistry);
+    }
+
+    /**
+     * 真实客户端 IP 的统一解析入口。
+     * <p>
+     * 限流（{@link IpRateLimiter}）、操作/错误日志切面、Pro 的 IP 白名单都调这个 Bean，
+     * 于是「代理拓扑长什么样」只需在 {@code jffast.security.trusted-proxies} 配一次。
+     * <p>
+     * 类本身在 {@code jffast-common}（日志切面对本 Starter 是 optional 依赖，见那个类的 javadoc），
+     * 本方法只负责把配置喂进去。依赖 Bean 的模块用 {@code ObjectProvider} 可选注入：
+     * 未装配本 Starter 时兜底为「只认 TCP 对端地址」——刻意不退回可伪造的
+     * {@code IPUtil#getIpAddress()}，否则安全场景会悄悄退回能被绕过的老路。
+     */
+    @Bean
+    @ConditionalOnMissingBean
+    public ClientIpResolver clientIpResolver(SecurityProperties securityProperties) {
+        return new ClientIpResolver(securityProperties.getTrustedProxies());
+    }
+
+    /**
+     * 按客户端 IP 的独立限流。默认启用（{@code jffast.security.login-ip-limit.enabled} /
+     * {@code captcha-ip-limit.enabled} 缺省为 true），场景级开关关闭只是让该场景不计数，
+     * Bean 仍在；控制层用 {@code ObjectProvider#getIfAvailable()} 取，取不到即跳过。
+     */
+    @Bean
+    @ConditionalOnMissingBean
+    public IpRateLimiter ipRateLimiter(ClientIpResolver clientIpResolver, SecurityProperties securityProperties) {
+        return new IpRateLimiter(clientIpResolver, securityProperties);
     }
 
     @Bean

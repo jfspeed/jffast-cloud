@@ -18,8 +18,11 @@ package cn.jfspeed.security.aspect;
 import cn.jfspeed.security.annotation.RateLimit;
 import cn.jfspeed.common.core.exception.BusinessException;
 import io.github.resilience4j.ratelimiter.RateLimiter;
+import io.github.resilience4j.ratelimiter.RateLimiterConfig;
 import io.github.resilience4j.ratelimiter.RateLimiterRegistry;
 import lombok.RequiredArgsConstructor;
+
+import java.time.Duration;
 import lombok.extern.slf4j.Slf4j;
 import org.aspectj.lang.ProceedingJoinPoint;
 import org.aspectj.lang.annotation.Around;
@@ -38,15 +41,37 @@ public class RateLimitAspect {
 
     @Around("@annotation(rateLimit)")
     public Object around(ProceedingJoinPoint point, RateLimit rateLimit) throws Throwable {
-        RateLimiter rateLimiter = rateLimiterRegistry.rateLimiter(rateLimit.value());
+        RateLimiter rateLimiter = resolveLimiter(rateLimit);
 
         MethodSignature signature = (MethodSignature) point.getSignature();
 
         if (!rateLimiter.acquirePermission()) {
             log.warn("接口限流触发: {}.{}", signature.getDeclaringTypeName(), signature.getMethod().getName());
-            throw new BusinessException(rateLimit.fallbackResponseCode(), "访问过于频繁，请稍后再试");
+            throw new BusinessException(rateLimit.fallbackResponseCode(), rateLimit.message());
         }
 
         return point.proceed();
+    }
+
+    /**
+     * 取限流器：注解显式给了阈值（{@code maxCount} 与 {@code seconds} 都 &gt; 0）就按注解值就地建实例；
+     * 否则按 {@code value()} 取 yml 注册表实例（运维可调，不用改代码）。
+     * <p>
+     * 显式实例用 {@code value:maxCount:seconds} 作键：一是与 yml 同名实例区分开（resilience4j 的
+     * registry 同名已存在时会忽略新配置，直接传 {@code value} 会让注解值形同无效）；二是不同阈值
+     * 天然隔离，不会互相覆盖；三是键的取值有限（阈值都写在代码里），不会像按 IP 拼键那样无限膨胀。
+     */
+    private RateLimiter resolveLimiter(RateLimit rateLimit) {
+        int maxCount = rateLimit.maxCount();
+        int seconds = rateLimit.seconds();
+        if (maxCount <= 0 || seconds <= 0) {
+            return rateLimiterRegistry.rateLimiter(rateLimit.value());
+        }
+        String key = rateLimit.value() + ':' + maxCount + ':' + seconds;
+        return rateLimiterRegistry.rateLimiter(key, RateLimiterConfig.custom()
+                .limitForPeriod(maxCount)
+                .limitRefreshPeriod(Duration.ofSeconds(seconds))
+                .timeoutDuration(Duration.ZERO)
+                .build());
     }
 }

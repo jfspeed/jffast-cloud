@@ -15,12 +15,16 @@
  */
 package cn.jfspeed.log.aspect;
 
+import cn.jfspeed.common.web.util.ClientIpResolver;
 import cn.jfspeed.log.annotation.SLog;
 import org.aspectj.lang.annotation.Aspect;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.context.annotation.Bean;
+
+import java.util.List;
 
 /**
  * @author jffast
@@ -29,16 +33,28 @@ import org.springframework.context.annotation.Bean;
 @ConditionalOnClass(Aspect.class)
 public class JfFastLogAutoConfiguration {
 
-    @Bean
-    @ConditionalOnMissingBean
-    public LogAspect logAspect() {
-        return new LogAspect();
+    /**
+     * {@link ClientIpResolver} 由 {@code jffast-starter-security} 注册（那里才读得到
+     * {@code jffast.security.trusted-proxies}）。本 Starter 对它是 optional 依赖，
+     * 因此用 {@link ObjectProvider} 可选取用：取不到就退化为「只认 TCP 对端地址」的空列表实例。
+     * <p>
+     * 不能图省事直接注入 {@code ClientIpResolver}：那样在「只打日志、不装配安全 Starter」的
+     * 部署形态下会因为缺 Bean 而启动失败，而日志本身并不依赖鉴权体系。
+     */
+    private static ClientIpResolver resolveClientIp(ObjectProvider<ClientIpResolver> provider) {
+        return provider.getIfAvailable(() -> new ClientIpResolver(List.of()));
     }
 
     @Bean
     @ConditionalOnMissingBean
-    public ErrorLogAspect errorLogAspect() {
-        return new ErrorLogAspect();
+    public LogAspect logAspect(ObjectProvider<ClientIpResolver> clientIpResolver) {
+        return new LogAspect(resolveClientIp(clientIpResolver));
+    }
+
+    @Bean
+    @ConditionalOnMissingBean
+    public ErrorLogAspect errorLogAspect(ObjectProvider<ClientIpResolver> clientIpResolver) {
+        return new ErrorLogAspect(resolveClientIp(clientIpResolver));
     }
 
 }
