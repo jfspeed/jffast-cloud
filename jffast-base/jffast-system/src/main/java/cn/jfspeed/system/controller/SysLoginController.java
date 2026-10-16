@@ -298,7 +298,13 @@ public class SysLoginController {
 
     @GetMapping("/needCaptcha")
     @Operation(summary = "检查是否需要验证码（登录失败超过阈值时需要）")
-    public R needCaptcha(@RequestParam String userName) {
+    public R needCaptcha(@RequestParam String userName, HttpServletRequest request) {
+        // 该接口匿名可达且 userName 由调用方自由指定：不加限制时可被用来批量轮询，
+        // 把布尔返回值当作「某账号是否已被连续尝试」的生存探测。
+        IpRateLimiter ipLimiter = ipRateLimiter.getIfAvailable();
+        if (ipLimiter != null) {
+            ipLimiter.check(request, IpRateLimiter.SCENE_CAPTCHA_CHECK);
+        }
         boolean need = false;
         if (RedisUtil.hasKey(BaseConstant.CACHE_ERROR_COUNT+userName)){
             int errorNum = Integer.parseInt(RedisUtil.hget(BaseConstant.CACHE_ERROR_COUNT+userName,"errorNum").toString());

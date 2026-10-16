@@ -40,7 +40,7 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.when;
 
 /**
- * per-IP 限流单元测试（登录 + 验证码两个场景共用一份实现）。
+ * per-IP 限流单元测试（登录 / 验证码下发 / 验证码需求查询三个场景共用一份实现）。
  *
  * @author jffast
  */
@@ -237,6 +237,27 @@ class IpRateLimiterTest {
             assertEquals("验证码获取过于频繁，请稍后再试", ex.getMessage());
             // 与登录场景的 key 不同 ⇒ 登录打满不会连带锁死验证码，反之亦然
             assertEquals("jffast:security:ipLimit:captcha:203.0.113.9", keyRef.get());
+        }
+    }
+
+    @Test
+    @DisplayName("验证码需求查询场景独立分桶、独立阈值与文案")
+    void captchaCheckSceneIsIndependent() {
+        AtomicReference<String> keyRef = new AtomicReference<>();
+        try (MockedStatic<RedisUtil> redis = Mockito.mockStatic(RedisUtil.class)) {
+            redis.when(() -> RedisUtil.incr(anyString(), anyLong())).thenAnswer(invocation -> {
+                keyRef.set(invocation.getArgument(0));
+                return 61L;
+            });
+            SecurityProperties properties = properties(30, 60, List.of());
+            properties.getCaptchaCheckIpLimit().setMaxAttempts(60);
+
+            BusinessException ex = assertThrows(BusinessException.class,
+                    () -> limiter(properties).check(request("203.0.113.9", null), IpRateLimiter.SCENE_CAPTCHA_CHECK));
+            assertEquals(429, ex.getCode());
+            assertEquals("请求过于频繁，请稍后再试", ex.getMessage());
+            // 与登录 / 验证码场景各自独立分桶
+            assertEquals("jffast:security:ipLimit:captchaCheck:203.0.113.9", keyRef.get());
         }
     }
 

@@ -70,6 +70,9 @@ public class SecurityProperties {
     /** 图形验证码下发接口 per-IP 限流配置 */
     private CaptchaIpLimit captchaIpLimit = new CaptchaIpLimit();
 
+    /** 「是否需要验证码」查询接口 per-IP 限流配置 */
+    private CaptchaCheckIpLimit captchaCheckIpLimit = new CaptchaCheckIpLimit();
+
     /**
      * 各 per-IP 限流场景共用的参数形状。
      * <p>
@@ -148,5 +151,31 @@ public class SecurityProperties {
 
         /** 被限流时的提示文案 */
         private String message = "验证码获取过于频繁，请稍后再试";
+    }
+
+    /**
+     * 「是否需要验证码」查询（{@code GET /sys/needCaptcha}）的 per-IP 限流。
+     * <p>
+     * 该接口**匿名可达**且入参 {@code userName} 由调用方自由指定：不加限制时，
+     * 攻击者可拿一份用户名清单反复轮询，把返回值当作「该账号是否已被多次尝试」的生存探测
+     * （响应只为布尔值，但足以区分「从未失败」与「已被连续尝试」）。
+     * <p>
+     * 阈值比登录宽松：前端每次进入登录页 / 提交前都可能调一次，正常用户远达不到；
+     * 取 60 次/分钟既不影响正常交互，又能把批量轮询压到近乎无效。
+     */
+    @Data
+    public static class CaptchaCheckIpLimit implements IpLimitSettings {
+
+        /** 是否启用，默认 true */
+        private boolean enabled = true;
+
+        /** 窗口内单 IP 允许的查询次数，默认 60 */
+        private int maxAttempts = 60;
+
+        /** 窗口长度（秒），默认 60 */
+        private int windowSeconds = 60;
+
+        /** 被限流时的提示文案 */
+        private String message = "请求过于频繁，请稍后再试";
     }
 }

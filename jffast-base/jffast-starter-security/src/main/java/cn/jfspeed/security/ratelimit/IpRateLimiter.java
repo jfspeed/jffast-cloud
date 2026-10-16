@@ -57,6 +57,9 @@ public class IpRateLimiter {
     /** 验证码场景：{@code GET /sys/getCode} */
     public static final String SCENE_CAPTCHA = "captcha";
 
+    /** 验证码需求查询场景：{@code GET /sys/needCaptcha} */
+    public static final String SCENE_CAPTCHA_CHECK = "captchaCheck";
+
     /** 计数 key 前缀，命名遵循「{业务}:{对象}:{标识}」规范 */
     private static final String KEY_PREFIX = BaseConstant.CACHE_PREFIX + "security:ipLimit:";
 
@@ -73,6 +76,7 @@ public class IpRateLimiter {
         Map<String, SecurityProperties.IpLimitSettings> map = new LinkedHashMap<>();
         map.put(SCENE_LOGIN, properties.getLoginIpLimit());
         map.put(SCENE_CAPTCHA, properties.getCaptchaIpLimit());
+        map.put(SCENE_CAPTCHA_CHECK, properties.getCaptchaCheckIpLimit());
         this.scenes = Collections.unmodifiableMap(map);
     }
 
@@ -80,7 +84,7 @@ public class IpRateLimiter {
      * 校验当前 IP 在该场景下的频率，超限抛 {@link BusinessException}。
      *
      * @param request 当前请求
-     * @param scene   场景常量（{@link #SCENE_LOGIN} / {@link #SCENE_CAPTCHA}）
+     * @param scene   场景常量（{@link #SCENE_LOGIN} / {@link #SCENE_CAPTCHA} / {@link #SCENE_CAPTCHA_CHECK}）
      */
     public void check(HttpServletRequest request, String scene) {
         SecurityProperties.IpLimitSettings rule = scenes.get(scene);
