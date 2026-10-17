@@ -39,18 +39,21 @@ public interface SystemDashboardFeignClient {
     /**
      * 获取仪表盘统计数据
      */
-    @GetMapping("/stats")
-    R stats();
+    // 目标端点 = SysDashboardInnerController（/inner/*，无 @SaCheckPermission）：
+    // Sa-Token 注解鉴权要求登录会话，与「已验签内部调用无会话」的设计冲突（缺陷 #36/#45）；
+    // 数据口径与 /sys/dashboard/stats 一致，见 base 侧 SysDashboardInnerController javadoc。
+    @GetMapping("/inner/stats")
+    R innerStats();
 
     /**
      * 获取最近 7 天操作日志趋势
      */
-    @GetMapping("/logTrend")
-    R logTrend();
+    @GetMapping("/inner/logTrend")
+    R innerLogTrend();
 
     /**
      * 获取最近操作日志
      */
-    @GetMapping("/recentLogs")
-    R recentLogs();
+    @GetMapping("/inner/recentLogs")
+    R innerRecentLogs();
 }

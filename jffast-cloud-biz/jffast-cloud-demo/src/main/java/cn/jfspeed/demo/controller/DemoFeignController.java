@@ -45,18 +45,18 @@ public class DemoFeignController {
     @GetMapping("/stats")
     @Operation(summary = "远程获取系统仪表盘统计")
     public R getRemoteStats() {
-        return dashboardClient.stats();
+        return dashboardClient.innerStats();
     }
 
     @GetMapping("/logTrend")
     @Operation(summary = "远程获取日志趋势")
     public R getRemoteLogTrend() {
-        return dashboardClient.logTrend();
+        return dashboardClient.innerLogTrend();
     }
 
     @GetMapping("/recentLogs")
     @Operation(summary = "远程获取最近操作日志")
     public R getRemoteRecentLogs() {
-        return dashboardClient.recentLogs();
+        return dashboardClient.innerRecentLogs();
     }
 }
