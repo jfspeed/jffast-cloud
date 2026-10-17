@@ -94,8 +94,9 @@ jffast:
     enabled: true
   cloud:
     internal:
-      # 网关与下游微服务之间的内部签名密钥，生产环境务必通过环境变量覆盖为强随机值
-      sign-secret: ${JFFAST_INTERNAL_SIGN_SECRET:jffast-cloud-dev-internal-secret}
+      # 网关与下游微服务之间的内部签名密钥。**必须**通过环境变量 JFFAST_INTERNAL_SIGN_SECRET 提供
+      # （compose / run-svc.ps1 / CI 均已注入）；为空时服务启动即失败，避免用公开默认值上线
+      sign-secret: ${JFFAST_INTERNAL_SIGN_SECRET:}
   # ⚠️ 必须打开（缺陷 #37）：流程通知监听器（FlowNotificationEventListener）在**本进程内**直接调用
   # system 的 SysNotificationService —— 它是同进程 Bean（jffast-flow 通过 Maven 依赖把 jffast-system
   # 编进 classpath），由 jffast.system.notification.enabled 门控。少了这一段，监听器会被装配成

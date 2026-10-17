@@ -216,7 +216,10 @@ public class SysMenuService extends BaseService<SysMenuMapper, SysMenu>{
     }
 
     public void deleteRolePerm(Long roleId){
-        RedisUtil.hdel(BaseConstant.CACHE_ROLE_PERM_LIST,roleId);
+        // 写入端(L200)用 `roleId + ""` 的 String 形式；用 Long 直接当 key 会
+        // 被 StringRedisSerializer 拒(ClassCastException)并让整个删除接口 500
+        //（2026-10-17 浏览器实测回归：删除角色弹「服务器繁忙」且行不消失）。
+        RedisUtil.hdel(BaseConstant.CACHE_ROLE_PERM_LIST, String.valueOf(roleId));
     }
 
     @Transactional(rollbackFor = Exception.class)

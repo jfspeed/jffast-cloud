@@ -15,15 +15,18 @@
  */
 package cn.jfspeed.system.controller;
 
+import cn.dev33.satoken.stp.StpUtil;
+import cn.jfspeed.common.core.base.BaseConstant;
 import cn.jfspeed.common.web.domain.dto.R;
+import cn.jfspeed.security.config.InternalCallDetector;
 import cn.jfspeed.system.entity.SysLog;
-import cn.jfspeed.system.entity.SysUser;
 import cn.jfspeed.system.service.SysLogService;
 import cn.jfspeed.system.service.SysUserService;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.annotation.Resource;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -46,24 +49,28 @@ import java.util.Map;
  * 「Feign 找不到服务」（缺陷 #48）之后，目标端 {@code /sys/dashboard/stats} 又补上了注解，
  * 等于把内部调用重新挡回门外（{@code /infra/scripts/smoke/probe-cross-service.ps1}）。
  *
- * <h3>安全边界（免注解为什么仍然安全）</h3>
+ * <h3>安全边界（2026-10-17 收紧）</h3>
  * <ol>
+ *   <li><b>不注册到网关路由下</b>：路径前缀是 {@code /internal/**}，而网关只路由
+ *       {@code /api/sys/**} 等业务前缀 —— 浏览器经网关拿不到本控制器。此前它挂在
+ *       {@code /sys/dashboard/inner/**} 下，而网关会给每个已登录用户的请求签名，
+ *       「已验签内部调用」因此无法区分浏览器与 Feign（越权读全量日志的口子）。</li>
  *   <li><b>未登录的直连请求</b>：进入控制器之前 {@code SaInterceptor} 已经执行
  *       {@code StpUtil.checkLogin()}，直接 401。</li>
  *   <li><b>伪造 {@code X-User-Id} / {@code X-User-Sign} 的请求</b>：{@code UserContextFilter}
  *       用共享密钥（{@code jffast.cloud.internal.sign-secret}）验签，签名对不上等于匿名，
  *       与「未登录」同一条路。</li>
- *   <li><b>已验签内部调用</b>（网关代理后的请求 / 服务间 Feign 透传）：放行。</li>
- *   <li><b>已登录用户</b>：放行 —— 需要权限语义的浏览器侧请继续调用
- *       {@code /sys/dashboard/stats} 系列。</li>
+ *   <li><b>已验签内部调用</b>（服务间 Feign 透传）：放行。</li>
+ *   <li><b>已登录的非内部调用</b>（单体直连 / 绕过网关直连服务端口）：按浏览器侧同口径
+ *       校验超管角色或 {@code system:log:view} 权限，不再「登录即可读全量日志」。</li>
  * </ol>
- * 「内部接口不由注解授权，改由签名层 + 登录校验双层把关」正是 {@code SignedInternalCallDetector}
- * javadoc（缺陷 #45/#36）约定的工作方式；本控制器是该约定的可运行示例。
+ * 「内部接口不由注解授权」是 Feign 侧的必要条件（注解鉴权要求登录会话）；权限语义
+ * 由 {@link #requireInternalOrLogPermission()} 显式补齐。
  *
  * @author jffast
  */
 @RestController
-@RequestMapping("/sys/dashboard")
+@RequestMapping("/internal/dashboard")
 @Tag(name = "仪表盘内部接口")
 public class SysDashboardInnerController {
 
@@ -73,9 +80,27 @@ public class SysDashboardInnerController {
     @Resource
     private SysLogService sysLogService;
 
-    @GetMapping("/inner/stats")
+    /** 云形态由 cloud-common 提供；单体型无实现，getIfAvailable() 为 null。 */
+    @Resource
+    private ObjectProvider<InternalCallDetector> internalCallDetector;
+
+    /**
+     * 已验签的服务间调用直接放行；其余请求（浏览器/直连）必须具备仪表盘同款权限。
+     */
+    private void requireInternalOrLogPermission() {
+        InternalCallDetector detector = internalCallDetector.getIfAvailable();
+        if (detector != null && detector.isTrustedInternalCall()) {
+            return;
+        }
+        if (!StpUtil.hasRole(BaseConstant.ROLE_SUPER_ADMIN) && !StpUtil.hasPermission("system:log:view")) {
+            StpUtil.checkPermission("system:log:view");
+        }
+    }
+
+    @GetMapping("/stats")
     @Operation(summary = "获取仪表盘统计数据（服务间内部接口）")
     public R innerStats() {
+        requireInternalOrLogPermission();
         Map<String, Object> stats = new HashMap<>();
 
         long userCount = userService.count();
@@ -91,9 +116,10 @@ public class SysDashboardInnerController {
         return R.success(stats);
     }
 
-    @GetMapping("/inner/logTrend")
+    @GetMapping("/logTrend")
     @Operation(summary = "获取最近7天操作日志趋势（服务间内部接口）")
     public R innerLogTrend() {
+        requireInternalOrLogPermission();
         List<Map<String, Object>> trend = new ArrayList<>();
         LocalDate today = LocalDate.now();
         for (int i = 6; i >= 0; i--) {
@@ -120,9 +146,10 @@ public class SysDashboardInnerController {
         return R.success(trend);
     }
 
-    @GetMapping("/inner/recentLogs")
+    @GetMapping("/recentLogs")
     @Operation(summary = "获取最近操作日志（服务间内部接口）")
     public R innerRecentLogs() {
+        requireInternalOrLogPermission();
         QueryWrapper<SysLog> qw = new QueryWrapper<>();
         qw.orderByDesc("create_time");
         qw.last("LIMIT 10");

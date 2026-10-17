@@ -111,6 +111,11 @@ public class CodeGenerator {
 
         String className = toCamelCase(tableName, true);
         String basePkg = "cn.jfspeed";
+        if (packageName == null || packageName.isBlank()) {
+            // 包名缺省会拼出非法包 `cn.jfspeed..entity`（双点）；落回 demo，
+            // 与仓内 jffast-demo 模块及其 `cn.jfspeed.demo` 包约定一致
+            packageName = "demo";
+        }
         String frontendModule = getFrontendModule(packageName);
         String pageName = uncapitalize(className);
         String url = "/" + frontendModule + "/" + pageName;

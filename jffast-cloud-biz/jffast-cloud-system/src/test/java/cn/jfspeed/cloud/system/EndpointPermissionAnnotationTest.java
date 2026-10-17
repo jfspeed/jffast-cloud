@@ -64,6 +64,9 @@ class EndpointPermissionAnnotationTest {
         // ---- Base 同步区（与 jffast-boot 的 EndpointPermissionAnnotationTest 逐条一致） ----
         WHITELIST.put("SysLoginController#*",
                 "验证码/登录/手机号登录/登出：登录前匿名可达，走 Sa-Token 登录校验而非权限校验");
+        WHITELIST.put("SysDashboardInnerController#*",
+                "服务间内部端点：路径在 /internal/**（网关无此路由，浏览器不可达），"
+                        + "已验签内部调用放行；非内部调用由控制器显式校验超管 / system:log:view");
         WHITELIST.put("OAuth2ClientFlowController#*",
                 "authorize/callback 回调无法携带登录态，已在 jffast.security.auth-excludes 放行");
         WHITELIST.put("SocialLoginController#*",

@@ -33,6 +33,11 @@ public class UserContextFilter implements Filter {
     private final String signSecret;
 
     public UserContextFilter(@Value("${jffast.cloud.internal.sign-secret:}") String signSecret) {
+        if (signSecret == null || signSecret.isBlank()) {
+            throw new IllegalStateException(
+                    "jffast.cloud.internal.sign-secret 未配置：请通过环境变量 JFFAST_INTERNAL_SIGN_SECRET "
+                            + "提供强随机密钥（例如 openssl rand -hex 32），拒绝以空密钥启动");
+        }
         this.signSecret = signSecret;
     }
 

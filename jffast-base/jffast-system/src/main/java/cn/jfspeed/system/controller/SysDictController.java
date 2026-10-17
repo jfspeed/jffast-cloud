@@ -21,7 +21,7 @@ import cn.hutool.core.bean.BeanUtil;
 import jakarta.validation.Valid;
 import cn.jfspeed.system.domain.dto.SysDictRequest;
 import cn.jfspeed.common.core.util.IdUtils;
-import cn.hutool.extra.pinyin.PinyinUtil;
+import cn.jfspeed.system.util.PinyinCodeUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import cn.jfspeed.system.domain.dto.SysDictQueryRequest;
 import cn.jfspeed.log.annotation.SLog;
@@ -76,8 +76,7 @@ public class SysDictController extends BaseController<SysDictService,SysDict> {
     @SaCheckPermission(orRole = BaseConstant.ROLE_SUPER_ADMIN, value = "system:dict:view")
     @Operation(summary = "生成字典编码")
     public R createDictCode(String dictName) {
-        String dictCode = PinyinUtil.getFirstLetter(dictName,"").toUpperCase();
-        return R.success(dictCode);
+        return R.success(PinyinCodeUtil.firstLetterCode(dictName));
     }
 
     @GetMapping("/hasDictByName")
@@ -89,7 +88,7 @@ public class SysDictController extends BaseController<SysDictService,SysDict> {
         map.put("isRepeat",flag);
         if (flag){
             dictName = service.createName(dictName);
-            String dictCode = PinyinUtil.getFirstLetter(dictName,"").toUpperCase();
+            String dictCode = PinyinCodeUtil.firstLetterCode(dictName);
             map.put("dictName",dictName);
             map.put("dictCode",dictCode);
         }

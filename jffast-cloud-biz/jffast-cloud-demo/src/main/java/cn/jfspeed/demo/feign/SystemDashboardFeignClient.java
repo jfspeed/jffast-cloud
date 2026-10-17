@@ -33,27 +33,30 @@ import org.springframework.web.bind.annotation.GetMapping;
 /**
  * @author jffast
  */
-@FeignClient(name = "jffast-system-service", path = "/sys/dashboard")
+// 目标前缀 /internal/** 刻意不在网关路由（网关只路由 /api/sys 等业务前缀）：
+// 内部端点若挂在 /sys 下，网关会给每个已登录用户的请求签名，下游无法区分
+// 「浏览器」与「Feign」，等于把全量日志接口暴露给任意登录用户（2026-10-17 评审）。
+@FeignClient(name = "jffast-system-service", path = "/internal/dashboard")
 public interface SystemDashboardFeignClient {
 
     /**
      * 获取仪表盘统计数据
      */
-    // 目标端点 = SysDashboardInnerController（/inner/*，无 @SaCheckPermission）：
+    // 目标端点 = SysDashboardInnerController（无 @SaCheckPermission，权限由显式校验补齐）：
     // Sa-Token 注解鉴权要求登录会话，与「已验签内部调用无会话」的设计冲突（缺陷 #36/#45）；
     // 数据口径与 /sys/dashboard/stats 一致，见 base 侧 SysDashboardInnerController javadoc。
-    @GetMapping("/inner/stats")
+    @GetMapping("/stats")
     R innerStats();
 
     /**
      * 获取最近 7 天操作日志趋势
      */
-    @GetMapping("/inner/logTrend")
+    @GetMapping("/logTrend")
     R innerLogTrend();
 
     /**
      * 获取最近操作日志
      */
-    @GetMapping("/inner/recentLogs")
+    @GetMapping("/recentLogs")
     R innerRecentLogs();
 }

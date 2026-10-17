@@ -16,12 +16,10 @@
 package cn.jfspeed.system.controller;
 
 
-import com.rnkrsoft.bopomofo4j.Bopomofo4j;
-import cn.hutool.core.util.StrUtil;
 import cn.dev33.satoken.annotation.SaCheckPermission;
 import cn.jfspeed.common.core.util.IdUtils;
 import cn.hutool.core.bean.BeanUtil;
-import cn.hutool.extra.pinyin.PinyinUtil;
+import cn.jfspeed.system.util.PinyinCodeUtil;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import cn.jfspeed.common.core.base.BaseConstant;
 import cn.jfspeed.common.data.base.BaseController;
@@ -55,13 +53,6 @@ import java.util.Map;
 @Tag(name = "角色管理")
 public class SysRoleController extends BaseController<SysRoleService,SysRole> {
 
-    static {
-        // Bopomofo4j 默认是「沙盒模式」（运行期连 Maven 中心下最新 jar——不符合
-        // 离线/内网边界）；框架强制本地引擎。此调用需在 PinyinUtil 首次建引擎单例
-        // 之前，类加载早于任何 HTTP 调用，所以放静态块。
-        Bopomofo4j.local();
-    }
-
     @Resource
     private SysUserService sysUserService;
     @Resource
@@ -86,25 +77,9 @@ public class SysRoleController extends BaseController<SysRoleService,SysRole> {
     @SaCheckPermission(orRole = BaseConstant.ROLE_SUPER_ADMIN, value = "system:role:view")
     @Operation(summary = "生成角色代码")
     public R createDictCode(String dictName) {
-        // hutool 的拼音引擎（TinyPinyin/pinyin4j/Bopomofo4j）对部分输入会返回 null
-        //     （如 /sys/role/createDictCode 在 2026-10-17 实测），这里降级为「去掉非 ASCII
-        //     字符」的确定性兜底，绝不 500。
-        // 真实调用方传的是 dictName（字典/角色共用一个「生成代号」端点）；
-        // 历史缺陷：参数名写成 roleName，Spring 永远绑不上 -> 历史上 500（NPE）。
-        String first = PinyinUtil.getFirstLetter(dictName, "");
-        String roleKey;
-        if (first == null || first.isBlank()) {
-            StringBuilder sb = new StringBuilder();
-            for (char c : StrUtil.nullToEmpty(dictName).toCharArray()) {
-                if (c < 128 && Character.isLetterOrDigit(c)) {
-                    sb.append(c);
-                }
-            }
-            roleKey = sb.toString();
-        } else {
-            roleKey = first.toUpperCase();
-        }
-        return R.success(roleKey);
+        // 调用方统一传 dictName（角色/字典共用该「生成代号」端点）；参数名若写成
+        // roleName，Spring 永远绑不上 -> 历史 NPE 500。拼音/兜底逻辑见 PinyinCodeUtil。
+        return R.success(PinyinCodeUtil.firstLetterCode(dictName));
     }
 
     @SLog(title = "新增角色")

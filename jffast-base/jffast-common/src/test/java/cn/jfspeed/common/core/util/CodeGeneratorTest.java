@@ -169,6 +169,26 @@ class CodeGeneratorTest {
         assertThrows(IllegalArgumentException.class, () -> newGenerator().createModule("Upper"));
     }
 
+    @Test
+    @DisplayName("包名留空：落回 demo，不得拼出非法包 cn.jfspeed..（双点）")
+    void blankPackageFallsBackToDemo() throws Exception {
+        CodeGenerator generator = newGenerator();
+        for (String blank : new String[]{null, "", "   "}) {
+            CodeGenerator.GeneratedCode code = generator.generate(TABLE, blank, "jffast", false);
+            assertTrue(code.entity().contains("package cn.jfspeed.demo.entity;"),
+                    "空包名必须兜底为 demo，实际: " + firstLine(code.entity()));
+            assertFalse(code.entity().contains("cn.jfspeed.."),
+                    "空包名不得拼出双点非法包名 cn.jfspeed..");
+            assertTrue(code.controller().contains("package cn.jfspeed.demo.controller;"),
+                    "Controller 包名同样兜底为 demo");
+        }
+    }
+
+    private static String firstLine(String source) {
+        int idx = source == null ? -1 : source.indexOf('\n');
+        return idx < 0 ? String.valueOf(source) : source.substring(0, idx);
+    }
+
     // ------------------------------------------------------------------
     // Mockito 桩：只提供 getColumns / getTables 元数据；prepareStatement 返回 null
     // → generateMenuSql 走 catch 分支取默认 parentId/sort（不影响权限码断言）。

@@ -185,8 +185,9 @@ jffast:
       enabled: ${JFFAST_NOTIFICATION_ENABLED:true}
   cloud:
     internal:
-      # 网关与下游微服务之间的内部签名密钥，生产环境务必通过环境变量覆盖为强随机值
-      sign-secret: ${JFFAST_INTERNAL_SIGN_SECRET:jffast-cloud-dev-internal-secret}
+      # 网关与下游微服务之间的内部签名密钥。**必须**通过环境变量 JFFAST_INTERNAL_SIGN_SECRET 提供
+      # （compose / run-svc.ps1 / CI 均已注入）；为空时服务启动即失败，避免用公开默认值上线
+      sign-secret: ${JFFAST_INTERNAL_SIGN_SECRET:}
 
 logging:
   level:
