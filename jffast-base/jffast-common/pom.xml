@@ -19,6 +19,11 @@
             <groupId>cn.hutool</groupId>
             <artifactId>hutool-all</artifactId>
         </dependency>
+        <!-- hutool PinyinUtil 的拼音引擎（TinyPinyin）：「生成代号」，
+             缺它会 No pinyin jar found 500 / NoClassDefFoundError（2026-10-17 实测） -->        <dependency>
+            <groupId>com.rnkrsoft.bopomofo4j</groupId>
+            <artifactId>bopomofo4j</artifactId>
+        </dependency>
         <dependency>
             <groupId>com.github.yitter</groupId>
             <artifactId>yitter-idgenerator</artifactId>

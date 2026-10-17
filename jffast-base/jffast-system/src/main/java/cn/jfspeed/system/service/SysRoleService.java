@@ -238,4 +238,14 @@ public class SysRoleService extends BaseService<SysRoleMapper, SysRole>{
         }
         sysMenuService.updateRolePerm(role.getId()); // 更新缓存中角色与菜单权限关联
     }
+
+    /** 「生成代号」端点的确定性去重探测：role_key 是否已被占用。 */
+    public boolean existsRoleCode(String roleKey, Long excludeId) {
+        QueryWrapper<SysRole> qw = new QueryWrapper<>();
+        qw.eq("role_key", roleKey);
+        if (excludeId != null) {
+            qw.ne("id", excludeId);
+        }
+        return baseMapper.selectCount(qw) > 0;
+    }
 }

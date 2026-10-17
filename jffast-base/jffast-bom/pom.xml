@@ -178,6 +178,16 @@
                 <artifactId>hutool-all</artifactId>
                 <version>5.8.43</version>
             </dependency>
+        <!-- Hutool PinyinUtil 的拼音引擎（TinyPinyin，Apache-2.0）：createDictCode 用，缺它 500（2026-10-17 实测） -->        <!-- Hutool PinyinUtil 的拼音引擎（Bopomofo4j，Apache-2.0）：「生成代号」。
+             2026-10-17 实测：TinyPinyin 引擎在 hutool 5.8.43 下 getFirstLetter 对中文返回空；
+             jpinyin/pinyin4j license 均含 GPL 分支，公开仓不用；Bopomofo4j 是 hutool
+             5.8.40+ 官方引擎且零外部词库依赖。其默认「沙盒模式」运行期连 Maven 下载新 jar，
+             框架在 SysRoleController 静态块强制 local()（离线/内网边界）。 -->
+        <dependency>
+            <groupId>com.rnkrsoft.bopomofo4j</groupId>
+            <artifactId>bopomofo4j</artifactId>
+            <version>1.0.1</version>
+        </dependency>
             <dependency>
                 <groupId>com.github.yitter</groupId>
                 <artifactId>yitter-idgenerator</artifactId>
@@ -188,6 +198,14 @@
                 <artifactId>fastexcel</artifactId>
                 <version>1.3.0</version>
             </dependency>
+        <!-- FastExcel 1.3.0 -> POI 5.4.1 需要 commons-compress >= 1.26 的新
+             `putArchiveEntry(ZipArchiveEntry)`；直接依赖（minio 等）把版本拉回 1.24.0
+             时会在Excel 导出触发 NoSuchMethodError（2026-10-17 实测）。显式管理。 -->
+        <dependency>
+            <groupId>org.apache.commons</groupId>
+            <artifactId>commons-compress</artifactId>
+            <version>1.27.1</version>
+        </dependency>
             <dependency>
                 <groupId>io.minio</groupId>
                 <artifactId>minio</artifactId>
