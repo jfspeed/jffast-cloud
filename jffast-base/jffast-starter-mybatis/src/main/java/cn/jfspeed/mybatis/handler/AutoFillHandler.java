@@ -16,6 +16,7 @@
 package cn.jfspeed.mybatis.handler;
 
 import cn.jfspeed.common.core.annotation.IgnoreBaseField;
+import cn.jfspeed.common.core.context.AuditContext;
 import cn.jfspeed.common.security.util.LoginUtil;
 import com.baomidou.mybatisplus.core.handlers.MetaObjectHandler;
 import lombok.extern.slf4j.Slf4j;
@@ -97,6 +98,11 @@ public class AutoFillHandler implements MetaObjectHandler {
     }
 
     private Long getUserId() {
+        // 异步任务线程没有登录态，任务包装器把操作者放进 AuditContext，优先级高于登录态
+        Long auditUserId = AuditContext.getUserId();
+        if (auditUserId != null) {
+            return auditUserId;
+        }
         try {
             Long id = LoginUtil.getLoginUserId();
             return id != null ? id : 0L;

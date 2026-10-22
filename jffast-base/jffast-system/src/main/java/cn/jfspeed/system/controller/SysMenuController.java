@@ -64,13 +64,18 @@ public class SysMenuController extends BaseController<SysMenuService,SysMenu> {
     @Operation(summary = "获取当前用户菜单路由")
     public R<List<RouterVo>> routes() {
         List<Long> roleIdList = LoginUtil.getRoleIdList();
-        Map<String,Object> map = new HashMap<>();
         boolean isSuperAdmin = roleIdList != null && roleIdList.stream()
                 .anyMatch(id -> id.equals(BaseConstant.ROLE_ID_SUPER_ADMIN_LONG));
-        if (!isSuperAdmin && roleIdList != null && !roleIdList.isEmpty()) {
-            map.put("id", roleIdList.get(0));
+        List<SysMenu> menuList;
+        if (isSuperAdmin) {
+            menuList = service.selectMenuList(new HashMap<>());
+        } else if (roleIdList == null || roleIdList.isEmpty()) {
+            // 无角色 = 无菜单（fail-closed），绝不因为 roleId 缺失而回落到全量菜单
+            menuList = List.of();
+        } else {
+            // 多角色取并集，不能只看第一个角色
+            menuList = service.selectMenuListByRoleIds(roleIdList);
         }
-        List<SysMenu> menuList = service.selectMenuList(map);
         menuList = menuList.stream()
                 .filter(m -> !"F".equals(m.getType()))
                 .collect(java.util.stream.Collectors.toList());

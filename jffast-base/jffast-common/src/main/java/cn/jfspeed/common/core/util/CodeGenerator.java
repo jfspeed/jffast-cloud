@@ -295,7 +295,7 @@ public class CodeGenerator {
         sb.append("import com.baomidou.mybatisplus.annotation.TableName;\n");
         sb.append("import ").append(basePkg).append(".common.data.base.BaseEntity;\n");
         if (hasIgnoreAnnotation) {
-            sb.append("import ").append(basePkg).append(".mybatis.annotation.IgnoreBaseField;\n");
+            sb.append("import ").append(basePkg).append(".common.core.annotation.IgnoreBaseField;\n");
         }
         sb.append("import io.swagger.v3.oas.annotations.media.Schema;\n");
         sb.append("import lombok.Data;\n");
@@ -1022,7 +1022,7 @@ public class CodeGenerator {
         sb.append("import com.baomidou.mybatisplus.annotation.TableName;\n");
         sb.append("import ").append(basePkg).append(".common.data.base.BaseEntity;\n");
         if (hasIgnoreAnnotation) {
-            sb.append("import ").append(basePkg).append(".mybatis.annotation.IgnoreBaseField;\n");
+            sb.append("import ").append(basePkg).append(".common.core.annotation.IgnoreBaseField;\n");
         }
         sb.append("import io.swagger.v3.oas.annotations.media.Schema;\n");
         sb.append("import lombok.Data;\n");

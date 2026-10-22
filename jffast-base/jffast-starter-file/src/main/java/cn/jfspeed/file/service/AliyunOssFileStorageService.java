@@ -43,10 +43,12 @@ public class AliyunOssFileStorageService implements FileStorageService {
 
     private final OSS ossClient;
     private final FileStorageProperties.AliyunOss ossProperties;
+    private final FileUploadValidator validator;
 
     public AliyunOssFileStorageService(OSS ossClient, FileStorageProperties fileStorageProperties) {
         this.ossClient = ossClient;
         this.ossProperties = fileStorageProperties.getAliyunOss();
+        this.validator = new FileUploadValidator(fileStorageProperties);
     }
 
     public String builderFilePath(String dirPath, String filename) {
@@ -62,12 +64,14 @@ public class AliyunOssFileStorageService implements FileStorageService {
 
     @Override
     public String uploadImgFile(String prefix, String filename, MultipartFile file) {
-        return upload(prefix, filename, "image/jpg", file);
+        validator.validateImage(file);
+        return upload(prefix, filename, validator.resolveContentType(file), file);
     }
 
     @Override
     public String uploadFile(String prefix, String filename, MultipartFile file) {
-        return upload(prefix, filename, file.getContentType(), file);
+        validator.validate(file);
+        return upload(prefix, filename, validator.resolveContentType(file), file);
     }
 
     @Override
@@ -88,11 +92,11 @@ public class AliyunOssFileStorageService implements FileStorageService {
 
     private String upload(String prefix, String filename, String contentType, MultipartFile file) {
         String filePath = builderFilePath(prefix, filename);
-        try {
+        try (InputStream in = file.getInputStream()) {
             ObjectMetadata metadata = new ObjectMetadata();
             metadata.setContentType(contentType);
             metadata.setContentLength(file.getSize());
-            ossClient.putObject(ossProperties.getBucketName(), filePath, file.getInputStream(), metadata);
+            ossClient.putObject(ossProperties.getBucketName(), filePath, in, metadata);
             return buildUrlPath(filePath);
         } catch (Exception ex) {
             log.error("上传文件失败", ex);

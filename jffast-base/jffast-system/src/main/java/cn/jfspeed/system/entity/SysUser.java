@@ -67,6 +67,7 @@ public class SysUser extends BaseEntity {
     /**
      * 盐*
      */
+    @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
     @TableField("salt")
     private String salt;
 

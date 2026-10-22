@@ -79,11 +79,25 @@ public class SysConfigController extends BaseController<SysConfigService, SysCon
     @Idempotent(expire = 5)
     @Operation(summary = "修改")
     public R update(@RequestBody @Valid SysConfigRequest req) {
+        if (req.getId() == null) {
+            return R.error("参数配置 ID 不能为空");
+        }
+        SysConfig existing = service.getById(req.getId());
+        if (existing == null) {
+            return R.error("参数配置不存在");
+        }
         SysConfig entity = BeanUtil.copyProperties(req, SysConfig.class);
         if (service.hasConfigKey(entity.getConfigKey(), entity.getId())) {
             return R.error("参数键名已存在");
         }
-        service.updateById(entity);
+        // 键变更时旧缓存键必须清掉，否则按旧键读到的仍是过期值
+        boolean keyChanged = !entity.getConfigKey().equals(existing.getConfigKey());
+        if (!service.updateById(entity)) {
+            return R.error("参数配置修改失败");
+        }
+        if (keyChanged) {
+            service.evictCache(existing.getConfigKey());
+        }
         return R.success();
     }
 

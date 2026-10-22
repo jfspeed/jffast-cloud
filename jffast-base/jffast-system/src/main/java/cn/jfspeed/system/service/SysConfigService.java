@@ -121,15 +121,32 @@ public class SysConfigService extends BaseService<SysConfigMapper, SysConfig> {
     }
 
     /**
-     * 修改配置后刷新缓存
+     * 修改配置后刷新缓存；键名变更时同时删除旧键，避免旧键继续命中过期值。
      */
     @Override
     public boolean updateById(SysConfig entity) {
+        SysConfig old = entity.getId() != null ? getById(entity.getId()) : null;
         boolean result = super.updateById(entity);
-        if (result && StrUtil.isNotBlank(entity.getConfigKey())) {
+        if (!result) {
+            return false;
+        }
+        if (old != null && StrUtil.isNotBlank(old.getConfigKey())
+                && !old.getConfigKey().equals(entity.getConfigKey())) {
+            CONFIG_CACHE.remove(old.getConfigKey());
+        }
+        if (StrUtil.isNotBlank(entity.getConfigKey())) {
             CONFIG_CACHE.put(entity.getConfigKey(), entity.getConfigValue());
         }
-        return result;
+        return true;
+    }
+
+    /**
+     * 主动清理指定配置键的本地缓存。
+     */
+    public void evictCache(String configKey) {
+        if (StrUtil.isNotBlank(configKey)) {
+            CONFIG_CACHE.remove(configKey);
+        }
     }
 
     /**

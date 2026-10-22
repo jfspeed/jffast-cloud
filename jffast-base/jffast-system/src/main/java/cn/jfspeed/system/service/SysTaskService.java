@@ -38,11 +38,19 @@ public class SysTaskService extends BaseService<SysTaskMapper, SysTask> {
      * 异步任务分页列表
      */
     public PageRes<SysTask> page(SysTaskQueryRequest query) {
+        return page(query, null);
+    }
+
+    /**
+     * 异步任务分页列表（ownerId 非空时仅返回该用户创建的任务）
+     */
+    public PageRes<SysTask> page(SysTaskQueryRequest query, Long ownerId) {
         LambdaQueryWrapper<SysTask> queryWrapper = new LambdaQueryWrapper<>();
         queryWrapper.like(StrUtil.isNotBlank(query.getTitle()), SysTask::getTitle, query.getTitle());
         queryWrapper.eq(StrUtil.isNotBlank(query.getTaskType()), SysTask::getTaskType, query.getTaskType());
         queryWrapper.eq(StrUtil.isNotBlank(query.getBizType()), SysTask::getBizType, query.getBizType());
         queryWrapper.eq(query.getStatus() != null, SysTask::getStatus, query.getStatus());
+        queryWrapper.eq(ownerId != null, SysTask::getCreateBy, ownerId);
         queryWrapper.orderByDesc(SysTask::getCreateTime);
         Page<SysTask> page = this.page(query.getPage(), queryWrapper);
         return PageUtil.resultPageMp(page);

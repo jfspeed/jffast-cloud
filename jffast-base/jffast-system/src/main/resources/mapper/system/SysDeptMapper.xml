@@ -23,14 +23,10 @@
         ORDER BY `level`,parent_id,create_time ASC
     </select>
 
-    <select id="ancestorListById" resultType="cn.jfspeed.system.entity.SysDept">
-        SELECT b.id,b.parent_id, b.`dept_name`,b.`level`,b.create_time,b.update_time
-        FROM(
-            SELECT (SELECT @r := parent_id FROM sys_dept WHERE id = @r) AS id
-            FROM (SELECT @r := #{deptId}) a, sys_dept
-            WHERE @r &lt;&gt; 'ROOT'
-        ) a
-        JOIN sys_dept b ON a.id = b.id
+    <select id="selectTreeNodes" resultType="cn.jfspeed.system.entity.SysDept">
+        SELECT id, parent_id, `dept_name`
+        FROM sys_dept
+        ORDER BY id
     </select>
 
     <select id="childList" resultType="cn.jfspeed.system.entity.SysDept">

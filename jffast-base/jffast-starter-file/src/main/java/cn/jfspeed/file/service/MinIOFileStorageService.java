@@ -39,12 +39,14 @@ public class MinIOFileStorageService implements FileStorageService {
 
     private final MinioClient minioClient;
     private final FileStorageProperties.Minio minioProperties;
+    private final FileUploadValidator validator;
 
     private static final String SEPARATOR = "/";
 
     public MinIOFileStorageService(MinioClient minioClient, FileStorageProperties fileStorageProperties) {
         this.minioClient = minioClient;
         this.minioProperties = fileStorageProperties.getMinio();
+        this.validator = new FileUploadValidator(fileStorageProperties);
     }
 
     public String builderFilePath(String dirPath, String filename) {
@@ -60,46 +62,36 @@ public class MinIOFileStorageService implements FileStorageService {
 
     @Override
     public String uploadImgFile(String prefix, String filename, MultipartFile file) {
-        String filePath = builderFilePath(prefix, filename);
-        try {
-            PutObjectArgs putObjectArgs = PutObjectArgs.builder()
-                    .object(filePath)
-                    .contentType("image/jpg")
-                    .bucket(minioProperties.getBucketName())
-                    .stream(file.getInputStream(), file.getSize(), -1)
-                    .build();
-            minioClient.putObject(putObjectArgs);
-            StringBuilder urlPath = new StringBuilder();
-            urlPath.append(SEPARATOR).append(minioProperties.getBucketName());
-            urlPath.append(SEPARATOR);
-            urlPath.append(filePath);
-            return urlPath.toString();
-        } catch (Exception ex) {
-            log.error("上传图片失败", ex);
-            throw new BusinessException("上传文件失败");
-        }
+        validator.validateImage(file);
+        return putObject(prefix, filename, validator.resolveContentType(file), file);
     }
 
     @Override
     public String uploadFile(String prefix, String filename, MultipartFile file) {
+        validator.validate(file);
+        return putObject(prefix, filename, validator.resolveContentType(file), file);
+    }
+
+    private String putObject(String prefix, String filename, String contentType, MultipartFile file) {
         String filePath = builderFilePath(prefix, filename);
-        try {
+        try (InputStream in = file.getInputStream()) {
             PutObjectArgs putObjectArgs = PutObjectArgs.builder()
                     .object(filePath)
-                    .contentType(file.getContentType())
+                    .contentType(contentType)
                     .bucket(minioProperties.getBucketName())
-                    .stream(file.getInputStream(), file.getSize(), -1)
+                    .stream(in, file.getSize(), -1)
                     .build();
             minioClient.putObject(putObjectArgs);
-            StringBuilder urlPath = new StringBuilder();
-            urlPath.append(SEPARATOR).append(minioProperties.getBucketName());
-            urlPath.append(SEPARATOR);
-            urlPath.append(filePath);
-            return urlPath.toString();
+            return buildUrlPath(filePath);
         } catch (Exception ex) {
             log.error("上传文件失败", ex);
             throw new BusinessException("上传文件失败");
         }
+    }
+
+    /** 与其它存储实现一致：返回 /{bucket}/{objectKey} */
+    private String buildUrlPath(String filePath) {
+        return SEPARATOR + minioProperties.getBucketName() + SEPARATOR + filePath;
     }
 
     @Override
@@ -114,11 +106,7 @@ public class MinIOFileStorageService implements FileStorageService {
                     .stream(new ByteArrayInputStream(bytes), bytes.length, -1)
                     .build();
             minioClient.putObject(putObjectArgs);
-            StringBuilder urlPath = new StringBuilder();
-            urlPath.append(SEPARATOR).append(minioProperties.getBucketName());
-            urlPath.append(SEPARATOR);
-            urlPath.append(filePath);
-            return urlPath.toString();
+            return buildUrlPath(filePath);
         } catch (Exception ex) {
             log.error("上传文件失败", ex);
             throw new BusinessException("上传文件失败");
@@ -127,15 +115,9 @@ public class MinIOFileStorageService implements FileStorageService {
 
     @Override
     public void delete(String pathUrl) {
-        String endpoint = minioProperties.getEndpoint();
-        String key = pathUrl.replace(endpoint + SEPARATOR, "");
-        int index = key.indexOf(SEPARATOR);
-        if (index < 0) {
-            throw new BusinessException("无效的文件路径：" + pathUrl);
-        }
-        String bucket = key.substring(0, index);
-        String filePath = key.substring(index + 1);
-        RemoveObjectArgs removeObjectArgs = RemoveObjectArgs.builder().bucket(bucket).object(filePath).build();
+        ObjectKey objectKey = parseObjectKey(pathUrl);
+        RemoveObjectArgs removeObjectArgs = RemoveObjectArgs.builder()
+                .bucket(objectKey.bucket()).object(objectKey.key()).build();
         try {
             minioClient.removeObject(removeObjectArgs);
         } catch (Exception e) {
@@ -146,15 +128,9 @@ public class MinIOFileStorageService implements FileStorageService {
 
     @Override
     public byte[] downloadFile(String pathUrl) {
-        String endpoint = minioProperties.getEndpoint();
-        String key = pathUrl.replace(endpoint + SEPARATOR, "");
-        int index = key.indexOf(SEPARATOR);
-        if (index < 0) {
-            throw new BusinessException("无效的文件路径：" + pathUrl);
-        }
-        String bucket = key.substring(0, index);
-        String filePath = key.substring(index + 1);
-        try (InputStream inputStream = minioClient.getObject(GetObjectArgs.builder().bucket(bucket).object(filePath).build());
+        ObjectKey objectKey = parseObjectKey(pathUrl);
+        try (InputStream inputStream = minioClient.getObject(
+                GetObjectArgs.builder().bucket(objectKey.bucket()).object(objectKey.key()).build());
              ByteArrayOutputStream byteArrayOutputStream = new ByteArrayOutputStream()) {
             byte[] buff = new byte[4096];
             int rc;
@@ -166,5 +142,44 @@ public class MinIOFileStorageService implements FileStorageService {
             log.error("下载文件失败", e);
             throw new BusinessException("下载文件失败");
         }
+    }
+
+    /**
+     * 解析 /{bucket}/{key}：兼容带 endpoint 前缀、带 query/fragment 以及缺少前导斜杠的历史值。
+     */
+    private ObjectKey parseObjectKey(String pathUrl) {
+        return parseObjectKey(pathUrl, minioProperties.getEndpoint());
+    }
+
+    static ObjectKey parseObjectKey(String pathUrl, String endpoint) {
+        if (StrUtil.isBlank(pathUrl)) {
+            throw new BusinessException("无效的文件路径：空值");
+        }
+        String path = pathUrl.trim();
+        int queryIndex = path.indexOf('?');
+        if (queryIndex >= 0) {
+            path = path.substring(0, queryIndex);
+        }
+        int fragmentIndex = path.indexOf('#');
+        if (fragmentIndex >= 0) {
+            path = path.substring(0, fragmentIndex);
+        }
+        if (StrUtil.isNotEmpty(endpoint)) {
+            path = path.replace(StrUtil.removeSuffix(endpoint, SEPARATOR) + SEPARATOR, "");
+        }
+        path = StrUtil.removePrefix(path, SEPARATOR);
+        int index = path.indexOf(SEPARATOR);
+        if (index <= 0 || index == path.length() - 1) {
+            throw new BusinessException("无效的文件路径：" + pathUrl);
+        }
+        String bucket = path.substring(0, index);
+        String key = path.substring(index + 1);
+        if (key.contains("..")) {
+            throw new BusinessException("无效的文件路径：" + pathUrl);
+        }
+        return new ObjectKey(bucket, key);
+    }
+
+    record ObjectKey(String bucket, String key) {
     }
 }

@@ -20,15 +20,19 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 
+import cn.dev33.satoken.stp.StpUtil;
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.jfspeed.common.core.base.BaseConstant;
@@ -48,6 +52,7 @@ import cn.jfspeed.system.entity.SysRole;
 import cn.jfspeed.system.entity.SysUser;
 import cn.jfspeed.system.entity.SysUserDept;
 import cn.jfspeed.system.entity.SysUserRole;
+import cn.jfspeed.system.event.UserAuthorizationChangedEvent;
 import cn.jfspeed.system.mapper.SysUserDeptMapper;
 import cn.jfspeed.system.mapper.SysUserMapper;
 import cn.jfspeed.system.mapper.SysUserRoleMapper;
@@ -72,45 +77,258 @@ public class SysUserService extends BaseService<SysUserMapper, SysUser>{
     /** 初始密码（jffast.system.init-password）：导入用户写入的默认密码 */
     @Resource
     private JfFastSystemProperties jfFastSystemProperties;
+    /** 受数据权限约束的目标存在性查询（独立 Bean，保证 @DataPermission 切面生效） */
+    @Resource
+    private SysUserScopeQuery sysUserScopeQuery;
+    /** 用户授权字段变更事件：提交后由监听器撤销目标会话 */
+    @Resource
+    private ApplicationEventPublisher eventPublisher;
+
+    /** 单次导入行数上限（同步/异步共用） */
+    private static final int IMPORT_MAX_ROWS = 10000;
 
     @Transactional(rollbackFor = Exception.class)
     public void saveUser(SysUser user){
-        if (user.getRoleList() != null && !BaseConstant.SUPER_ADMIN.equals(user.getUserName())) {
-            user.setRoleId(joinRoleIds(user.getRoleList()));
+        saveUser(user, user.getRoleList() != null, user.getDeptList() != null);
+    }
+
+    /**
+     * 保存用户；syncRoles/syncDepts 显式承载「是否提交集合」的意图：
+     * null=不修改、[]=清空、非空=替换。role_id 缓存必须显式写入（含空串），
+     * 不能依赖全局 update-strategy=NOT_EMPTY。
+     */
+    @Transactional(rollbackFor = Exception.class)
+    public void saveUser(SysUser user, boolean syncRoles, boolean syncDepts) {
+        // N-20：非空 deptId 必须存在（含 0），sys_user.dept_id 无外键约束兜底
+        if (user.getDeptId() != null && sysDeptService.getById(user.getDeptId()) == null) {
+            throw new BusinessException("部门不存在");
         }
-        if(user.getId()==null){
+        boolean create = user.getId() == null;
+        boolean superAdmin = BaseConstant.SUPER_ADMIN.equals(user.getUserName());
+
+        String joinedRoleIds = null;
+        List<Long> requestedRoleIds = null;
+        if (syncRoles && !superAdmin) {
+            List<SysRole> roleList = user.getRoleList() == null ? new ArrayList<>() : user.getRoleList();
+            validateRoleIds(roleList);
+            requestedRoleIds = normalizeRoleIds(roleList);
+            joinedRoleIds = joinRoleIds(roleList);
+            user.setRoleId(joinedRoleIds);
+        }
+        List<Long> requestedDeptIds = null;
+        if (syncDepts) {
+            List<SysDept> deptList = user.getDeptList() == null ? new ArrayList<>() : user.getDeptList();
+            requestedDeptIds = deptList.stream()
+                    .filter(Objects::nonNull)
+                    .map(SysDept::getId)
+                    .filter(Objects::nonNull)
+                    .distinct()
+                    .collect(Collectors.toList());
+        }
+        // D1：创建路径只给归属部门时补一条绑定；否则 sys_user.dept_id 不产生可见性，
+        // 账号在自身范围内不可见、创建者也无法管理。更新路径保持 null=不改、[]=清空。
+        if (create && (requestedDeptIds == null || requestedDeptIds.isEmpty())
+                && user.getDeptId() != null) {
+            requestedDeptIds = List.of(user.getDeptId());
+        }
+
+        SysUser existing = null;
+        if (!create) {
+            existing = this.getById(user.getId());
+            if (existing == null) {
+                throw new BusinessException(SystemErrorCode.USER_NOT_FOUND);
+            }
+        }
+
+        // 事务内、写库前比较授权字段：集合等价与顺序无关
+        boolean rolesChanged = !create && requestedRoleIds != null
+                && !sameIdSet(listRoleIds(user.getId()), requestedRoleIds);
+        boolean deptsChanged = !create && requestedDeptIds != null
+                && !sameIdSet(listDeptIds(user.getId()), requestedDeptIds);
+        boolean deptIdChanged = !create && user.getDeptId() != null
+                && !Objects.equals(existing.getDeptId(), user.getDeptId());
+
+        if (create) {
             this.save(user);
-        } else {
-            this.updateById(user);
+        } else if (!this.updateById(user)) {
+            throw new BusinessException("用户更新失败");
         }
 
-        LambdaQueryWrapper<SysUserDept> deptLambdaQueryWrapper = new LambdaQueryWrapper<>();
-        deptLambdaQueryWrapper.eq(SysUserDept::getUserId, user.getId());
-        sysUserDeptMapper.delete(deptLambdaQueryWrapper);
-        if(CollUtil.isNotEmpty(user.getDeptList())) {
-            List<SysUserDept> sysUserDeptList = user.getDeptList().stream().map(dept -> {
-                SysUserDept sysUserDept = new SysUserDept();
-                sysUserDept.setUserId(user.getId());
-                sysUserDept.setDeptId(dept.getId());
-                return sysUserDept;
-            }).collect(Collectors.toList());
-            sysUserDeptMapper.insertBatch(sysUserDeptList);
+        if (joinedRoleIds != null) {
+            writeRoleIdCache(user.getId(), joinedRoleIds);
         }
-
-        if (!BaseConstant.SUPER_ADMIN.equals(user.getUserName())) {
+        if (requestedDeptIds != null) {
+            LambdaQueryWrapper<SysUserDept> deptLambdaQueryWrapper = new LambdaQueryWrapper<>();
+            deptLambdaQueryWrapper.eq(SysUserDept::getUserId, user.getId());
+            sysUserDeptMapper.delete(deptLambdaQueryWrapper);
+            if (!requestedDeptIds.isEmpty()) {
+                List<SysUserDept> sysUserDeptList = requestedDeptIds.stream().map(deptId -> {
+                    SysUserDept sysUserDept = new SysUserDept();
+                    sysUserDept.setUserId(user.getId());
+                    sysUserDept.setDeptId(deptId);
+                    return sysUserDept;
+                }).collect(Collectors.toList());
+                sysUserDeptMapper.insertBatch(sysUserDeptList);
+            }
+        }
+        if (requestedRoleIds != null) {
             LambdaQueryWrapper<SysUserRole> roleLambdaQueryWrapper = new LambdaQueryWrapper<>();
             roleLambdaQueryWrapper.eq(SysUserRole::getUserId, user.getId());
             sysUserRoleMapper.delete(roleLambdaQueryWrapper);
-            if(CollUtil.isNotEmpty(user.getRoleList())) {
-                List<SysUserRole> sysUserRoleList = user.getRoleList().stream().map(role -> {
+            if (!requestedRoleIds.isEmpty()) {
+                List<SysUserRole> sysUserRoleList = requestedRoleIds.stream().map(roleId -> {
                     SysUserRole sysUserRole = new SysUserRole();
                     sysUserRole.setUserId(user.getId());
-                    sysUserRole.setRoleId(role.getId());
+                    sysUserRole.setRoleId(roleId);
                     return sysUserRole;
                 }).collect(Collectors.toList());
                 sysUserRoleMapper.insertBatch(sysUserRoleList);
             }
+        }
 
+        // 仅更新路径发布；创建不存在「旧授权仍留在会话」的问题
+        if (!create && (rolesChanged || deptsChanged || deptIdChanged)) {
+            eventPublisher.publishEvent(new UserAuthorizationChangedEvent(user.getId()));
+        }
+    }
+
+    /**
+     * 数据权限范围内的目标用户：不存在或越权统一拒绝；
+     * 命中后校验角色/部门关系补全完整性，关系缺失时 fail-closed。
+     */
+    public SysUser getScopedUser(Long id) {
+        if (sysUserScopeQuery.findVisibleUser(id) == null) {
+            throw new BusinessException(403, "用户不存在或无权操作");
+        }
+        SysUser user = getUser(id, null, null);
+        Set<Long> roleIds = new HashSet<>(listRoleIds(id));
+        if (!roleIds.isEmpty()
+                && (user.getRoleList() == null || user.getRoleList().size() != roleIds.size())) {
+            throw new BusinessException(403, "用户角色关系不完整，拒绝操作");
+        }
+        Set<Long> deptIds = new HashSet<>(listDeptIds(id));
+        if (!deptIds.isEmpty()
+                && (user.getDeptList() == null || user.getDeptList().size() != deptIds.size())) {
+            throw new BusinessException(403, "用户部门关系不完整，拒绝操作");
+        }
+        return user;
+    }
+
+    /** 删除用户并清理角色/部门绑定；会话失效由调用方在事务提交后处理 */
+    @Transactional(rollbackFor = Exception.class)
+    public void deleteUser(Long userId) {
+        LambdaQueryWrapper<SysUserRole> roleQuery = new LambdaQueryWrapper<>();
+        roleQuery.eq(SysUserRole::getUserId, userId);
+        sysUserRoleMapper.delete(roleQuery);
+
+        LambdaQueryWrapper<SysUserDept> deptQuery = new LambdaQueryWrapper<>();
+        deptQuery.eq(SysUserDept::getUserId, userId);
+        sysUserDeptMapper.delete(deptQuery);
+
+        if (!this.removeById(userId)) {
+            throw new BusinessException(SystemErrorCode.USER_NOT_FOUND);
+        }
+    }
+
+    /** 撤销单个用户会话：失败只记录告警，不影响已提交的业务变更 */
+    public void kickoutUser(Long userId) {
+        if (userId == null) {
+            return;
+        }
+        try {
+            StpUtil.kickout(userId);
+        } catch (Exception e) {
+            log.warn("撤销用户会话失败，userId={}", userId, e);
+        }
+    }
+
+    /**
+     * 撤销绑定指定角色的全部用户会话：sys_user_role 与 sys_user.role_id 双源并查，
+     * 历史数据可能只写了缓存列；任一源失败不阻断另一源。
+     */
+    public void kickoutByRoleId(Long roleId) {
+        if (roleId == null) {
+            return;
+        }
+        Set<Long> userIds = new HashSet<>();
+        try {
+            QueryWrapper<SysUserRole> query = new QueryWrapper<>();
+            query.eq("role_id", roleId);
+            for (SysUserRole binding : sysUserRoleMapper.selectList(query)) {
+                if (binding.getUserId() != null) {
+                    userIds.add(binding.getUserId());
+                }
+            }
+        } catch (Exception e) {
+            log.warn("按角色查询绑定用户失败（sys_user_role），roleId={}", roleId, e);
+        }
+        try {
+            QueryWrapper<SysUser> query = new QueryWrapper<>();
+            query.apply("FIND_IN_SET({0},role_id)", roleId);
+            query.select("id");
+            for (SysUser user : baseMapper.selectList(query)) {
+                if (user.getId() != null) {
+                    userIds.add(user.getId());
+                }
+            }
+        } catch (Exception e) {
+            log.warn("按角色查询绑定用户失败（sys_user.role_id），roleId={}", roleId, e);
+        }
+        for (Long userId : userIds) {
+            kickoutUser(userId);
+        }
+    }
+
+    private List<Long> listRoleIds(Long userId) {
+        QueryWrapper<SysUserRole> query = new QueryWrapper<>();
+        query.eq("user_id", userId);
+        return sysUserRoleMapper.selectList(query).stream()
+                .map(SysUserRole::getRoleId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toList());
+    }
+
+    private List<Long> listDeptIds(Long userId) {
+        QueryWrapper<SysUserDept> query = new QueryWrapper<>();
+        query.eq("user_id", userId);
+        return sysUserDeptMapper.selectList(query).stream()
+                .map(SysUserDept::getDeptId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toList());
+    }
+
+    /** 显式写 role_id 缓存：空串也必须落库，不能被 NOT_EMPTY 策略跳过 */
+    private void writeRoleIdCache(Long userId, String roleIds) {
+        LambdaUpdateWrapper<SysUser> update = new LambdaUpdateWrapper<>();
+        update.eq(SysUser::getId, userId).set(SysUser::getRoleId, roleIds);
+        if (baseMapper.update(null, update) <= 0) {
+            throw new BusinessException("用户更新失败");
+        }
+    }
+
+    private static List<Long> normalizeRoleIds(List<SysRole> roleList) {
+        return roleList.stream()
+                .filter(role -> role != null && role.getId() != null)
+                .map(SysRole::getId)
+                .distinct()
+                .collect(Collectors.toList());
+    }
+
+    private static boolean sameIdSet(List<Long> current, List<Long> requested) {
+        return new HashSet<>(current).equals(new HashSet<>(requested));
+    }
+
+    private void validateRoleIds(List<SysRole> roleList) {
+        List<Long> roleIds = roleList.stream()
+                .filter(role -> role != null && role.getId() != null)
+                .map(SysRole::getId)
+                .distinct()
+                .collect(Collectors.toList());
+        if (roleIds.isEmpty()) {
+            return;
+        }
+        if (sysRoleService.listByIds(roleIds).size() != roleIds.size()) {
+            throw new BusinessException("角色不存在或已被删除");
         }
     }
 
@@ -266,6 +484,9 @@ public class SysUserService extends BaseService<SysUserMapper, SysUser>{
      */
     @Transactional(rollbackFor = Exception.class)
     public SysUserImportResult importUsers(List<SysUserExcel> rows, int rowOffset) {
+        if (rows.size() > IMPORT_MAX_ROWS) {
+            throw new BusinessException("单次导入不能超过 " + IMPORT_MAX_ROWS + " 行");
+        }
         SysUserImportResult result = new SysUserImportResult();
         result.setTotal(rows.size());
 
@@ -280,7 +501,7 @@ public class SysUserService extends BaseService<SysUserMapper, SysUser>{
         List<String> failures = new ArrayList<>();
         // 文件内去重：user:用户名 / phone:手机号
         Set<String> seen = new HashSet<>();
-        int successCount = 0;
+        List<PendingImportRow> pending = new ArrayList<>();
 
         for (int i = 0; i < rows.size(); i++) {
             SysUserExcel row = rows.get(i);
@@ -299,32 +520,64 @@ public class SysUserService extends BaseService<SysUserMapper, SysUser>{
                 failures.add("第" + rowNo + "行：手机号重复 " + phone);
                 continue;
             }
-
-            LambdaQueryWrapper<SysUser> existQuery = new LambdaQueryWrapper<>();
-            existQuery.eq(SysUser::getUserName, userName);
-            if (phone != null) {
-                existQuery.or(q -> q.eq(SysUser::getPhone, phone));
-            }
-            if (baseMapper.selectCount(existQuery) > 0) {
-                failures.add("第" + rowNo + "行：用户名或手机号已存在");
-                continue;
-            }
-
-            SysUser user = new SysUser();
-            user.setUserName(userName);
-            user.setRealName(StrUtil.trimToNull(row.getRealName()));
-            user.setPhone(phone);
-            user.setEmail(StrUtil.trimToNull(row.getEmail()));
-            user.setState(parseStateText(row.getStateText()));
-            user.setPassword(encryptedInitPassword);
-            saveUser(user);
-            successCount++;
+            pending.add(new PendingImportRow(rowNo, userName, phone,
+                    StrUtil.trimToNull(row.getRealName()), StrUtil.trimToNull(row.getEmail()),
+                    parseStateText(row.getStateText())));
         }
 
-        result.setSuccessCount(successCount);
+        // 一次查出库内已存在的用户名/手机号，避免逐行 selectCount
+        Set<String> existingNames = new HashSet<>();
+        Set<String> existingPhones = new HashSet<>();
+        if (!pending.isEmpty()) {
+            Set<String> names = pending.stream().map(PendingImportRow::userName).collect(Collectors.toSet());
+            Set<String> phones = pending.stream().map(PendingImportRow::phone)
+                    .filter(java.util.Objects::nonNull).collect(Collectors.toSet());
+            LambdaQueryWrapper<SysUser> existQuery = new LambdaQueryWrapper<>();
+            existQuery.select(SysUser::getUserName, SysUser::getPhone);
+            if (phones.isEmpty()) {
+                existQuery.in(SysUser::getUserName, names);
+            } else {
+                existQuery.and(w -> w.in(SysUser::getUserName, names)
+                        .or().in(SysUser::getPhone, phones));
+            }
+            for (SysUser existing : baseMapper.selectList(existQuery)) {
+                if (existing.getUserName() != null) {
+                    existingNames.add(existing.getUserName());
+                }
+                if (existing.getPhone() != null) {
+                    existingPhones.add(existing.getPhone());
+                }
+            }
+        }
+
+        List<SysUser> toInsert = new ArrayList<>(pending.size());
+        for (PendingImportRow row : pending) {
+            if (existingNames.contains(row.userName())
+                    || (row.phone() != null && existingPhones.contains(row.phone()))) {
+                failures.add("第" + row.rowNo() + "行：用户名或手机号已存在");
+                continue;
+            }
+            SysUser user = new SysUser();
+            user.setUserName(row.userName());
+            user.setRealName(row.realName());
+            user.setPhone(row.phone());
+            user.setEmail(row.email());
+            user.setState(row.state());
+            user.setPassword(encryptedInitPassword);
+            toInsert.add(user);
+        }
+        if (!toInsert.isEmpty()) {
+            saveBatch(toInsert);
+        }
+
+        result.setSuccessCount(toInsert.size());
         result.setFailureCount(failures.size());
         result.setFailures(failures);
         return result;
+    }
+
+    private record PendingImportRow(int rowNo, String userName, String phone,
+                                    String realName, String email, int state) {
     }
 
     /**
@@ -344,19 +597,33 @@ public class SysUserService extends BaseService<SysUserMapper, SysUser>{
         roleList = roleList == null ? new ArrayList<>() : roleList;
         List<Integer> collect = roleList.stream().map(t -> t.getDataScope()).collect(Collectors.toList());
 
-        if (collect.contains(1)) return;
+        // 全部数据：显式空 map（清掉对象复用时的陈旧值）
+        if (collect.contains(1)) {
+            user.setDataScope(new HashMap<>());
+            return;
+        }
 
-        if (collect.contains(2)){
+        // 本部门及以下：child 解析为空时不回落本部门，最终落 none
+        if (collect.contains(2) && user.getDeptId() != null) {
             Map<String, String> child = sysDeptService.getChildIdAndName(user.getDeptId());
-            if (child != null){
-                dataScope.put(BaseConstant.DATA_SCOPE_DEPT_PARENT_ID,child.get("id"));
-                dataScope.put(BaseConstant.DATA_SCOPE_DEPT_PARENT_NAME,child.get("name"));
+            if (child != null && StrUtil.isNotBlank(child.get("id"))) {
+                dataScope.put(BaseConstant.DATA_SCOPE_DEPT_PARENT_ID, child.get("id"));
+                dataScope.put(BaseConstant.DATA_SCOPE_DEPT_PARENT_NAME, child.get("name"));
             }
         }
-        if (collect.contains(4)){
-            dataScope.put(BaseConstant.DATA_SCOPE_SELF,user.getId());
+        // 本部门：只有消费本部门范围的角色且归属非空时才写 bmid/bmmc
+        if (collect.contains(3) && user.getDeptId() != null) {
+            dataScope.put(BaseConstant.DATA_SCOPE_DEPT_ID, String.valueOf(user.getDeptId()));
+            dataScope.put(BaseConstant.DATA_SCOPE_DEPT_NAME, user.getDeptName());
         }
-        if (collect.contains(5)){
+        if (collect.contains(4)) {
+            dataScope.put(BaseConstant.DATA_SCOPE_SELF, user.getId());
+            if (user.getDeptId() != null) {
+                dataScope.put(BaseConstant.DATA_SCOPE_DEPT_ID, String.valueOf(user.getDeptId()));
+                dataScope.put(BaseConstant.DATA_SCOPE_DEPT_NAME, user.getDeptName());
+            }
+        }
+        if (collect.contains(5)) {
             List<Long> allDeptIds = new ArrayList<>();
             List<String> allDeptNames = new ArrayList<>();
             for (int i = 0; i < collect.size(); i++) {
@@ -380,8 +647,10 @@ public class SysUserService extends BaseService<SysUserMapper, SysUser>{
                 dataScope.put(BaseConstant.DATA_SCOPE_CUSTOM_ID, StrUtil.join(",", allDeptIds));
             }
         }
-        dataScope.put(BaseConstant.DATA_SCOPE_DEPT_ID,String.valueOf(user.getDeptId()));
-        dataScope.put(BaseConstant.DATA_SCOPE_DEPT_NAME,user.getDeptName());
+        // 无角色 / 无可用范围：null 值不能出现在 map 里，统一落 none（fail-closed）
+        if (dataScope.isEmpty()) {
+            dataScope.put(BaseConstant.DATA_SCOPE_NONE, true);
+        }
         user.setDataScope(dataScope);
     }
 }

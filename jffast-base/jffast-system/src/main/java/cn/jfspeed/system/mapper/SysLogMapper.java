@@ -18,9 +18,12 @@ package cn.jfspeed.system.mapper;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import cn.jfspeed.system.entity.SysLog;
 import org.apache.ibatis.annotations.Mapper;
+import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
 
+import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 
 /**
  * @author jffast
@@ -30,4 +33,18 @@ public interface SysLogMapper extends BaseMapper<SysLog> {
 
     @Select("SELECT DISTINCT title FROM sys_log WHERE title IS NOT NULL AND title != '' ORDER BY title")
     List<String> selectTitleList();
+
+    /**
+     * 按天统计操作日志（总数 / 成功数），一次查询覆盖整个时间范围。
+     */
+    @Select("""
+            SELECT DATE_FORMAT(create_time, '%Y-%m-%d') AS d,
+                   COUNT(*) AS total,
+                   SUM(CASE WHEN state = '成功' THEN 1 ELSE 0 END) AS succ
+            FROM sys_log
+            WHERE create_time >= #{start}
+            GROUP BY DATE_FORMAT(create_time, '%Y-%m-%d')
+            ORDER BY d
+            """)
+    List<Map<String, Object>> selectDailyTrend(@Param("start") LocalDateTime start);
 }

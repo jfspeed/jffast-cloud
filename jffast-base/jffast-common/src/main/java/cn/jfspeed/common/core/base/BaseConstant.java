@@ -64,4 +64,8 @@ public interface BaseConstant {
     String DATA_SCOPE_SELF = "self";
     String DATA_SCOPE_CUSTOM_ID = "zdyid";
     String DATA_SCOPE_CUSTOM_NAME = "zdymc";
+    /**
+     * 受限用户无任何可用数据范围：SQL 片段固定为 {@code 1 = 0}（fail-closed）。
+     */
+    String DATA_SCOPE_NONE = "none";
 }

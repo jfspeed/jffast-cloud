@@ -24,12 +24,19 @@ import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
+import cn.jfspeed.common.core.context.AuditContext;
 import cn.jfspeed.file.config.FileStorageProperties;
+import cn.jfspeed.mybatis.config.DataScopeContext;
 import jakarta.annotation.PreDestroy;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 /**
- * 异步任务执行器：固定小线程池执行导入导出任务，队列满时由调用线程兜底执行
+ * 异步任务执行器：固定小线程池执行导入导出任务，队列满时由调用线程兜底执行。
+ * <p>
+ * 任务线程没有登录态：提交时通过 {@link SysTaskContext} 捕获的操作者与数据权限 SQL
+ * 会在线程内恢复，执行完再还原调用线程原有上下文（{@link ThreadPoolExecutor.CallerRunsPolicy}
+ * 会在调用线程直接执行任务，不还原会污染请求线程）。
  *
  * @author jffast
  */
@@ -40,11 +47,15 @@ public class SysTaskRunner {
 
     private final FileStorageProperties fileStorageProperties;
 
-    public SysTaskRunner(FileStorageProperties fileStorageProperties) {
+    public SysTaskRunner(FileStorageProperties fileStorageProperties,
+                         @Value("${jffast.system.task.queue-capacity:100}") int queueCapacity) {
+        if (queueCapacity <= 0) {
+            throw new IllegalStateException("jffast.system.task.queue-capacity 必须大于 0，当前值：" + queueCapacity);
+        }
         this.fileStorageProperties = fileStorageProperties;
         AtomicInteger threadIndex = new AtomicInteger(1);
         this.executor = new ThreadPoolExecutor(2, 2, 60, TimeUnit.SECONDS,
-                new ArrayBlockingQueue<>(100),
+                new ArrayBlockingQueue<>(queueCapacity),
                 runnable -> {
                     Thread thread = new Thread(runnable);
                     thread.setName("sys-task-" + threadIndex.getAndIncrement());
@@ -54,10 +65,38 @@ public class SysTaskRunner {
     }
 
     /**
-     * 提交任务
+     * 提交任务（不带任务上下文，供无数据权限/审计要求的场景使用）
      */
     public void submit(Runnable task) {
-        executor.execute(task);
+        submit(null, task);
+    }
+
+    /**
+     * 提交任务并在线程内恢复提交方捕获的操作者与数据权限快照
+     */
+    public void submit(SysTaskContext context, Runnable task) {
+        executor.execute(() -> {
+            String previousDataScope = DataScopeContext.get();
+            Long previousOperator = AuditContext.getUserId();
+            try {
+                if (context != null) {
+                    if (context.dataScopeSql() != null) {
+                        DataScopeContext.set(context.dataScopeSql());
+                    } else {
+                        DataScopeContext.clear();
+                    }
+                    AuditContext.setUserId(context.operatorId());
+                }
+                task.run();
+            } finally {
+                if (previousDataScope != null) {
+                    DataScopeContext.set(previousDataScope);
+                } else {
+                    DataScopeContext.clear();
+                }
+                AuditContext.setUserId(previousOperator);
+            }
+        });
     }
 
     /**

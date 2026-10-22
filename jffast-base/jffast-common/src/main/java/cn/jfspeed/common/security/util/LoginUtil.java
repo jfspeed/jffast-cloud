@@ -64,13 +64,18 @@ public class LoginUtil {
         }
     }
 
-    public static String login(Object user) {
+    /** 会话里的用户对象绝不携带密码/盐：任何写入会话的路径都必须先清空 */
+    private static void clearCredentials(Object user) {
         try {
             user.getClass().getMethod("setPassword", String.class).invoke(user, (String) null);
             user.getClass().getMethod("setSalt", String.class).invoke(user, (String) null);
         } catch (Exception e) {
             log.warn("Failed to clear password/salt", e);
         }
+    }
+
+    public static String login(Object user) {
+        clearCredentials(user);
         try {
             Object id = user.getClass().getMethod("getId").invoke(user);
             StpUtil.login(id);
@@ -236,48 +241,36 @@ public class LoginUtil {
         if (CollUtil.isNotEmpty(roleIdList)) {
             if (roleIdList.contains(BaseConstant.ROLE_ID_SUPER_ADMIN_LONG)) {
                 try {
+                    // 超管权限全集：SysMenuService 内部带 TTL 缓存，菜单变更时失效，
+                    // 避免每次鉴权都全表扫描 sys_menu
                     Class<?> serviceClass = Class.forName("cn.jfspeed.system.service.SysMenuService");
                     Object service = SpringUtil.getBean(serviceClass);
-                    List<?> menus = (List<?>) serviceClass.getMethod("selectMenuList", Map.class).invoke(service, new HashMap<>());
-                    for (Object menu : menus) {
-                        try {
-                            String type = (String) menu.getClass().getMethod("getType").invoke(menu);
-                            if ("F".equals(type)) {
-                                String perms = (String) menu.getClass().getMethod("getPerms").invoke(menu);
-                                permList.add(perms);
-                            }
-                        } catch (Exception e) {
-                            log.debug("Failed to extract perm from menu", e);
-                        }
-                    }
+                    List<String> perms = (List<String>) serviceClass.getMethod("listAllBtnPerm").invoke(service);
+                    permList.addAll(perms);
                 } catch (ClassNotFoundException e) {
                     log.warn("SysMenuService not available");
                 } catch (Exception e) {
                     log.error("Failed to get perm list", e);
                 }
             } else {
+                // 统一走 SysRoleMenuService 的带 TTL 缓存；旧的无 TTL 哈希路径已废弃，
+                // 否则角色绑定变更后权限会永久停留在旧值
                 for (Long roleId : roleIdList) {
-                    List<String> cached = redisHget(BaseConstant.CACHE_ROLE_PERM_LIST, roleId + "");
-                    if (cached != null) {
-                        permList.addAll(cached);
-                    } else {
-                        try {
-                            Class<?> serviceClass = Class.forName("cn.jfspeed.system.service.SysRoleMenuService");
-                            Object service = SpringUtil.getBean(serviceClass);
-                            List<String> perms = (List<String>) serviceClass.getMethod("listAllBtnPerm", Long.class).invoke(service, roleId);
-                            permList.addAll(perms);
-                            redisHset(BaseConstant.CACHE_ROLE_PERM_LIST, roleId + "", perms);
-                        } catch (ClassNotFoundException e) {
-                            log.warn("SysRoleMenuService not available");
-                        } catch (Exception e) {
-                            log.error("Failed to get perm list", e);
-                        }
+                    try {
+                        Class<?> serviceClass = Class.forName("cn.jfspeed.system.service.SysRoleMenuService");
+                        Object service = SpringUtil.getBean(serviceClass);
+                        List<String> perms = (List<String>) serviceClass.getMethod("listAllBtnPerm", Long.class).invoke(service, roleId);
+                        permList.addAll(perms);
+                    } catch (ClassNotFoundException e) {
+                        log.warn("SysRoleMenuService not available");
+                    } catch (Exception e) {
+                        log.error("Failed to get perm list", e);
                     }
                 }
             }
         }
 
-        return permList;
+        return permList.stream().filter(Objects::nonNull).distinct().collect(Collectors.toList());
     }
 
     @SuppressWarnings("unchecked")
@@ -322,7 +315,19 @@ public class LoginUtil {
                 .collect(Collectors.toList());
     }
 
+    /**
+     * 当前登录用户是否超级管理员（角色标识或内置角色 ID 命中其一即可）
+     */
+    public static boolean isSuperAdmin() {
+        if (getLoginSysUser() == null) {
+            return false;
+        }
+        return getRoleCodeList().contains(BaseConstant.SUPER_ADMIN)
+                || getRoleIdList().contains(BaseConstant.ROLE_ID_SUPER_ADMIN_LONG);
+    }
+
     public static void updateUser(Object user) {
+        clearCredentials(user);
         try {
             Object id = user.getClass().getMethod("getId").invoke(user);
             StpUtil.getSessionByLoginId(id).set("user", user);
@@ -374,6 +379,7 @@ public class LoginUtil {
             if (fresh != null) {
                 Object roleList = current.getClass().getMethod("getRoleList").invoke(current);
                 fresh.getClass().getMethod("setRoleList", List.class).invoke(fresh, roleList);
+                clearCredentials(fresh);
                 StpUtil.getSession().set("user", fresh);
             }
         } catch (ClassNotFoundException e) {

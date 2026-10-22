@@ -33,9 +33,11 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
-import static org.mockito.Mockito.when;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
@@ -59,7 +61,7 @@ import cn.jfspeed.system.mapper.SysUserRoleMapper;
  * SysUserService 单元测试。
  * <p>
  * 覆盖 checkUserNameAndPhone（唯一性校验）、getUser（查询 + BusinessException 异常）、
- * setDataScope（数据权限范围 1/2/4 三种场景）。@BeforeAll 初始化 SysUserRole/SysUserDept
+ * setDataScope（数据权限范围 1/2/4 三种场景）。@BeforeAll 初始化 SysUser/SysUserRole/SysUserDept
  * TableInfo 以支持 LambdaQueryWrapper 列名解析。
  *
  * @author jffast
@@ -78,14 +80,21 @@ class SysUserServiceTest {
     private SysUserDeptMapper sysUserDeptMapper;
     @Mock
     private SysUserRoleMapper sysUserRoleMapper;
+    @Mock
+    private SysUserScopeQuery sysUserScopeQuery;
+    @Mock
+    private org.springframework.context.ApplicationEventPublisher eventPublisher;
+    @Mock
+    private cn.jfspeed.common.core.config.JfFastSystemProperties jfFastSystemProperties;
 
     @InjectMocks
     private SysUserService service;
 
     @BeforeAll
     static void initTableInfo() {
-        // 初始化 SysUserRole/SysUserDept TableInfo，使 LambdaQueryWrapper 能解析列名
+        // 初始化 SysUser/SysUserRole/SysUserDept TableInfo，使 LambdaQueryWrapper 能解析列名
         MapperBuilderAssistant assistant = new MapperBuilderAssistant(new MybatisConfiguration(), "");
+        TableInfoHelper.initTableInfo(assistant, SysUser.class);
         TableInfoHelper.initTableInfo(assistant, SysUserRole.class);
         TableInfoHelper.initTableInfo(assistant, SysUserDept.class);
     }
@@ -94,6 +103,13 @@ class SysUserServiceTest {
     void injectBaseMapper() {
         // @InjectMocks 不注入父类继承字段，手动注入 ServiceImpl.baseMapper
         ReflectionTestUtils.setField(service, "baseMapper", baseMapper);
+        // N-20：非空 deptId 必须存在；默认放行测试使用的部门
+        cn.jfspeed.system.entity.SysDept dept = new cn.jfspeed.system.entity.SysDept();
+        dept.setId(10L);
+        dept.setDeptName("技术部");
+        when(sysDeptService.getById(any())).thenReturn(dept);
+        // role_id 缓存走显式 LambdaUpdateWrapper 写入
+        when(baseMapper.update(org.mockito.ArgumentMatchers.isNull(), any())).thenReturn(1);
     }
 
     private SysUser buildUser(Long id, String userName, Long deptId, String deptName) {
@@ -182,6 +198,7 @@ class SysUserServiceTest {
         void shouldJoinRoleIdsWhenCreate() {
             SysUser user = buildUser(null, "probe_ds_u1", 10L, "技术部");
             user.setRoleList(java.util.Arrays.asList(buildRole(2L, 3), buildRole(7L, 4)));
+            when(sysRoleService.listByIds(any())).thenReturn(user.getRoleList());
 
             service.saveUser(user);
 
@@ -200,10 +217,35 @@ class SysUserServiceTest {
         }
 
         @Test
+        @DisplayName("roleList 指向已删除角色时应拒绝创建")
+        void shouldRejectUnknownRoleWhenCreate() {
+            SysUser user = buildUser(null, "probe_ds_u4", 10L, "技术部");
+            user.setRoleList(Collections.singletonList(buildRole(99L, 3)));
+            when(sysRoleService.listByIds(any())).thenReturn(Collections.emptyList());
+
+            BusinessException ex = assertThrows(BusinessException.class, () -> service.saveUser(user));
+
+            assertTrue(ex.getMessage().contains("角色不存在"));
+        }
+
+        @Test
+        @DisplayName("更新不存在的用户应拒绝，避免静默成功")
+        void shouldRejectUpdateWhenUserMissing() {
+            SysUser user = buildUser(404L, "ghost", 10L, "技术部");
+            when(baseMapper.selectById(404L)).thenReturn(null);
+
+            BusinessException ex = assertThrows(BusinessException.class, () -> service.saveUser(user));
+
+            assertTrue(ex.getMessage().contains("用户不存在"));
+        }
+
+        @Test
         @DisplayName("roleList 为 null（请求未携带角色）不应改动 role_id")
         void shouldKeepRoleIdWhenRoleListAbsent() {
             SysUser user = buildUser(9L, "probe_ds_u3", 10L, "技术部");
             user.setRoleId("5");
+            when(baseMapper.selectById(9L)).thenReturn(user);
+            when(baseMapper.updateById(any(SysUser.class))).thenReturn(1);
 
             service.saveUser(user);
 
@@ -215,10 +257,31 @@ class SysUserServiceTest {
         void shouldNotTouchRoleIdForSuperAdmin() {
             SysUser user = buildUser(1L, BaseConstant.SUPER_ADMIN, 10L, "技术部");
             user.setRoleList(Collections.singletonList(buildRole(2L, 3)));
+            when(baseMapper.selectById(1L)).thenReturn(user);
+            when(baseMapper.updateById(any(SysUser.class))).thenReturn(1);
 
             service.saveUser(user);
 
             assertNull(user.getRoleId());
+        }
+
+        @Test
+        @DisplayName("创建仅给 deptId 时应派生 1 条部门绑定（D1-LOCK）")
+        void createWithDeptIdWritesOneDeptBinding() {
+            SysUser user = buildUser(null, "probe_ds_u5", 10L, "技术部");
+            when(baseMapper.insert(any(SysUser.class))).thenAnswer(invocation -> {
+                SysUser inserted = invocation.getArgument(0);
+                if (inserted.getId() == null) {
+                    inserted.setId(9001L);
+                }
+                return 1;
+            });
+
+            service.saveUser(user);
+
+            verify(sysUserDeptMapper).insertBatch(argThat(list -> list.size() == 1
+                    && list.get(0).getDeptId().equals(10L)
+                    && list.get(0).getUserId().equals(9001L)));
         }
     }
 
@@ -227,14 +290,15 @@ class SysUserServiceTest {
     class SetDataScope {
 
         @Test
-        @DisplayName("dataScope=1 全部数据应直接返回不设置 dataScope")
-        void shouldReturnDirectlyWhenAllDataScope() {
+        @DisplayName("dataScope=1 全部数据应写显式空 map（全量）")
+        void shouldUseEmptyMapWhenAllDataScope() {
             SysUser user = buildUser(1L, "admin", 10L, "技术部");
             user.setRoleList(Collections.singletonList(buildRole(2L, 1)));
 
             service.setDataScope(user);
 
-            assertNull(user.getDataScope());
+            assertNotNull(user.getDataScope());
+            assertTrue(user.getDataScope().isEmpty());
         }
 
         @Test
@@ -251,7 +315,7 @@ class SysUserServiceTest {
         }
 
         @Test
-        @DisplayName("dataScope=2 自定义部门应调用 getChildIdAndName 设置父部门")
+        @DisplayName("dataScope=2 自定义部门应设置父部门，且不写本部门条件")
         void shouldSetParentDeptWhenDataScopeIsCustom() {
             SysUser user = buildUser(1L, "admin", 10L, "技术部");
             user.setRoleList(Collections.singletonList(buildRole(2L, 2)));
@@ -265,6 +329,18 @@ class SysUserServiceTest {
             assertNotNull(user.getDataScope());
             assertEquals("5", user.getDataScope().get(BaseConstant.DATA_SCOPE_DEPT_PARENT_ID));
             assertEquals("研发中心", user.getDataScope().get(BaseConstant.DATA_SCOPE_DEPT_PARENT_NAME));
+            assertFalse(user.getDataScope().containsKey(BaseConstant.DATA_SCOPE_DEPT_ID));
+        }
+
+        @Test
+        @DisplayName("无角色应落 none（fail-closed）")
+        void shouldFallToNoneWhenNoRoles() {
+            SysUser user = buildUser(1L, "admin", 10L, "技术部");
+            user.setRoleList(null);
+
+            service.setDataScope(user);
+
+            assertEquals(Boolean.TRUE, user.getDataScope().get(BaseConstant.DATA_SCOPE_NONE));
         }
     }
 }

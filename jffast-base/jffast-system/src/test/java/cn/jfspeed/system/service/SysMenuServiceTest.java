@@ -17,6 +17,7 @@ package cn.jfspeed.system.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import cn.jfspeed.common.core.base.BaseConstant;
+import cn.jfspeed.redis.util.RedisUtil;
 import cn.jfspeed.system.domain.dto.RouterVo;
 import cn.jfspeed.system.entity.SysMenu;
 import cn.jfspeed.system.mapper.SysMenuMapper;
@@ -26,8 +27,10 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.MockedStatic;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
@@ -35,13 +38,18 @@ import org.springframework.test.util.ReflectionTestUtils;
 
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mockStatic;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
@@ -73,6 +81,7 @@ class SysMenuServiceTest {
     void injectBaseMapper() {
         // @InjectMocks 不注入父类继承字段，手动注入 ServiceImpl.baseMapper
         ReflectionTestUtils.setField(service, "baseMapper", baseMapper);
+        ReflectionTestUtils.setField(service, "sysRoleMenuService", sysRoleMenuService);
     }
 
     private SysMenu buildMenu(Long id, Long parentId, String name, String path, String url,
@@ -252,6 +261,128 @@ class SysMenuServiceTest {
         void shouldReturnFalseWhenNoChild() {
             when(baseMapper.selectCount(any(QueryWrapper.class))).thenReturn(0L);
             assertFalse(service.hasChildByMenuId(1L));
+        }
+    }
+
+    @Nested
+    @DisplayName("selectMenuListByRoleIds：多角色菜单并集")
+    class SelectMenuListByRoleIds {
+
+        @Test
+        @DisplayName("roleIds 为 null 应返回空列表且不查库")
+        void shouldReturnEmptyWhenRoleIdsNull() {
+            assertTrue(service.selectMenuListByRoleIds(null).isEmpty());
+            verify(baseMapper, never()).selectMenuListByRoleIds(any());
+        }
+
+        @Test
+        @DisplayName("roleIds 为空应返回空列表且不查库")
+        void shouldReturnEmptyWhenRoleIdsEmpty() {
+            assertTrue(service.selectMenuListByRoleIds(Collections.emptyList()).isEmpty());
+            verify(baseMapper, never()).selectMenuListByRoleIds(any());
+        }
+
+        @Test
+        @DisplayName("非空 roleIds 应原样传给 mapper")
+        @SuppressWarnings("unchecked")
+        void shouldPassRoleIdsToMapper() {
+            List<Long> roleIds = List.of(2L, 3L);
+            List<SysMenu> menus = List.of(buildMenu(1L, 0L, "系统", "system", "Layout", "M", false, 1));
+            when(baseMapper.selectMenuListByRoleIds(any())).thenReturn(menus);
+
+            assertEquals(menus, service.selectMenuListByRoleIds(roleIds));
+
+            ArgumentCaptor<Map<String, Object>> captor = ArgumentCaptor.forClass(Map.class);
+            verify(baseMapper).selectMenuListByRoleIds(captor.capture());
+            assertEquals(roleIds, captor.getValue().get("roleIds"));
+        }
+    }
+
+    @Nested
+    @DisplayName("listAllBtnPerm：超管按钮权限缓存")
+    class ListAllBtnPerm {
+
+        private static final String CACHE_KEY = "jffast:menu:allBtnPerm";
+
+        @Test
+        @DisplayName("缓存命中应直接返回且不查库")
+        void shouldReturnCachedWithoutQuery() {
+            List<String> cached = List.of("system:user:add");
+            try (MockedStatic<RedisUtil> redis = mockStatic(RedisUtil.class)) {
+                redis.when(() -> RedisUtil.get(CACHE_KEY)).thenReturn((Object) cached);
+
+                assertSame(cached, service.listAllBtnPerm());
+                verify(baseMapper, never()).selectList(any());
+            }
+        }
+
+        @Test
+        @DisplayName("缓存未命中应只保留 F 类型权限、去重并按 TTL 回填")
+        void shouldFilterButtonsDedupeAndCacheWithTtl() {
+            SysMenu add = buildMenu(10L, 1L, "新增", "add", null, "F", false, 1);
+            add.setPerms("system:user:add");
+            SysMenu addAgain = buildMenu(11L, 1L, "新增（重复）", "addAgain", null, "F", false, 2);
+            addAgain.setPerms("system:user:add");
+            SysMenu list = buildMenu(12L, 1L, "查询", "list", null, "F", false, 3);
+            list.setPerms("system:user:list");
+            SysMenu page = buildMenu(13L, 0L, "用户", "user", "system/user/index", "C", false, 4);
+            page.setPerms("system:user:view");
+            SysMenu blank = buildMenu(14L, 1L, "空权限", "blank", null, "F", false, 5);
+            blank.setPerms("  ");
+            when(baseMapper.selectList(any())).thenReturn(List.of(add, addAgain, list, page, blank));
+
+            List<String> perms;
+            try (MockedStatic<RedisUtil> redis = mockStatic(RedisUtil.class)) {
+                redis.when(() -> RedisUtil.get(CACHE_KEY)).thenReturn(null);
+
+                perms = service.listAllBtnPerm();
+
+                redis.verify(() -> RedisUtil.set(CACHE_KEY, perms, 3600L));
+            }
+            assertEquals(List.of("system:user:add", "system:user:list"), perms);
+        }
+    }
+
+    @Nested
+    @DisplayName("菜单变更：权限缓存失效")
+    class ClearPermissionCachesOnMutation {
+
+        private static final String CACHE_KEY = "jffast:menu:allBtnPerm";
+
+        @Test
+        @DisplayName("save 成功应清理角色权限缓存与超管按钮缓存")
+        void shouldClearCachesOnSave() {
+            when(baseMapper.insert(any(SysMenu.class))).thenReturn(1);
+            try (MockedStatic<RedisUtil> redis = mockStatic(RedisUtil.class)) {
+                assertTrue(service.save(buildMenu(20L, 0L, "新增菜单", "newMenu", "Layout", "M", false, 1)));
+
+                verify(sysRoleMenuService).clearAllRoleCache();
+                redis.verify(() -> RedisUtil.del(CACHE_KEY));
+            }
+        }
+
+        @Test
+        @DisplayName("updateById 成功应清理角色权限缓存与超管按钮缓存")
+        void shouldClearCachesOnUpdate() {
+            when(baseMapper.updateById(any(SysMenu.class))).thenReturn(1);
+            try (MockedStatic<RedisUtil> redis = mockStatic(RedisUtil.class)) {
+                assertTrue(service.updateById(buildMenu(20L, 0L, "改名", "newMenu", "Layout", "M", false, 1)));
+
+                verify(sysRoleMenuService).clearAllRoleCache();
+                redis.verify(() -> RedisUtil.del(CACHE_KEY));
+            }
+        }
+
+        @Test
+        @DisplayName("removeById 成功应清理角色权限缓存与超管按钮缓存")
+        void shouldClearCachesOnRemove() {
+            when(baseMapper.deleteById(any(java.io.Serializable.class))).thenReturn(1);
+            try (MockedStatic<RedisUtil> redis = mockStatic(RedisUtil.class)) {
+                assertTrue(service.removeById(20L));
+
+                verify(sysRoleMenuService).clearAllRoleCache();
+                redis.verify(() -> RedisUtil.del(CACHE_KEY));
+            }
         }
     }
 }

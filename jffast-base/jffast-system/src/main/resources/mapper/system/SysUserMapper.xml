@@ -87,6 +87,9 @@
             left join sys_user_dept sud on u.id = sud.user_id
             left join sys_dept d on sud.dept_id = d.id
         <where>
+            <if test="params.id != null">
+                AND u.id = #{params.id}
+            </if>
             <if test="params.userName != null and params.userName != '' ">
                 AND u.user_name like concat('%', #{params.userName}, '%')
             </if>

@@ -44,10 +44,12 @@ public class TencentCosFileStorageService implements FileStorageService {
 
     private final COSClient cosClient;
     private final FileStorageProperties.TencentCos cosProperties;
+    private final FileUploadValidator validator;
 
     public TencentCosFileStorageService(COSClient cosClient, FileStorageProperties fileStorageProperties) {
         this.cosClient = cosClient;
         this.cosProperties = fileStorageProperties.getTencentCos();
+        this.validator = new FileUploadValidator(fileStorageProperties);
     }
 
     public String builderFilePath(String dirPath, String filename) {
@@ -63,12 +65,14 @@ public class TencentCosFileStorageService implements FileStorageService {
 
     @Override
     public String uploadImgFile(String prefix, String filename, MultipartFile file) {
-        return upload(prefix, filename, "image/jpg", file);
+        validator.validateImage(file);
+        return upload(prefix, filename, validator.resolveContentType(file), file);
     }
 
     @Override
     public String uploadFile(String prefix, String filename, MultipartFile file) {
-        return upload(prefix, filename, file.getContentType(), file);
+        validator.validate(file);
+        return upload(prefix, filename, validator.resolveContentType(file), file);
     }
 
     @Override
@@ -89,11 +93,11 @@ public class TencentCosFileStorageService implements FileStorageService {
 
     private String upload(String prefix, String filename, String contentType, MultipartFile file) {
         String filePath = builderFilePath(prefix, filename);
-        try {
+        try (InputStream in = file.getInputStream()) {
             ObjectMetadata metadata = new ObjectMetadata();
             metadata.setContentType(contentType);
             metadata.setContentLength(file.getSize());
-            cosClient.putObject(cosProperties.getBucketName(), filePath, file.getInputStream(), metadata);
+            cosClient.putObject(cosProperties.getBucketName(), filePath, in, metadata);
             return buildUrlPath(filePath);
         } catch (Exception ex) {
             log.error("上传文件失败", ex);

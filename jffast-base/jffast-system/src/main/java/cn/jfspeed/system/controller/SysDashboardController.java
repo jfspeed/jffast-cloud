@@ -73,30 +73,32 @@ public class SysDashboardController extends BaseController<SysUserService, SysUs
     @SaCheckPermission(orRole = BaseConstant.ROLE_SUPER_ADMIN, value = "system:log:view")
     @Operation(summary = "获取最近7天操作日志趋势")
     public R logTrend() {
-        List<Map<String, Object>> trend = new ArrayList<>();
         LocalDate today = LocalDate.now();
+        LocalDate startDate = today.minusDays(6);
+        Map<String, long[]> grouped = new HashMap<>();
+        for (Map<String, Object> row : sysLogService.dailyTrend(startDate.atStartOfDay())) {
+            Object date = row.get("d");
+            if (date == null) {
+                continue;
+            }
+            grouped.put(String.valueOf(date), new long[]{toLong(row.get("total")), toLong(row.get("succ"))});
+        }
+
+        List<Map<String, Object>> trend = new ArrayList<>(7);
         for (int i = 6; i >= 0; i--) {
-            LocalDate date = today.minusDays(i);
-            LocalDateTime start = date.atStartOfDay();
-            LocalDateTime end = date.atTime(LocalTime.MAX);
-            QueryWrapper<SysLog> qw = new QueryWrapper<>();
-            qw.ge("create_time", start);
-            qw.le("create_time", end);
-            long count = sysLogService.count(qw);
-
-            QueryWrapper<SysLog> successQw = new QueryWrapper<>();
-            successQw.ge("create_time", start);
-            successQw.le("create_time", end);
-            successQw.eq("state", "成功");
-            long successCount = sysLogService.count(successQw);
-
-            Map<String, Object> item = new HashMap<>();
-            item.put("date", date.toString());
-            item.put("count", count);
-            item.put("successCount", successCount);
+            String date = today.minusDays(i).toString();
+            long[] values = grouped.getOrDefault(date, new long[]{0L, 0L});
+            Map<String, Object> item = new HashMap<>(3);
+            item.put("date", date);
+            item.put("count", values[0]);
+            item.put("successCount", values[1]);
             trend.add(item);
         }
         return R.success(trend);
+    }
+
+    private static long toLong(Object value) {
+        return value instanceof Number number ? number.longValue() : 0L;
     }
 
     @GetMapping("/recentLogs")

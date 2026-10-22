@@ -16,16 +16,19 @@
 package cn.jfspeed.flow.controller;
 
 import cn.dev33.satoken.annotation.SaCheckPermission;
+import cn.hutool.core.util.StrUtil;
 import cn.jfspeed.common.core.base.BaseConstant;
-import cn.jfspeed.common.security.util.LoginUtil;
+import cn.jfspeed.common.core.exception.BusinessException;
 import cn.jfspeed.common.web.domain.dto.R;
 import cn.jfspeed.flow.domain.dto.WfCompleteTaskRequest;
 import cn.jfspeed.flow.domain.vo.WfHistoricTaskVO;
 import cn.jfspeed.flow.domain.vo.WfTaskVO;
+import cn.jfspeed.flow.service.FlowAccessService;
 import cn.jfspeed.flowable.service.FlowService;
 import cn.jfspeed.log.annotation.SLog;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
 import org.flowable.task.api.Task;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -51,9 +54,11 @@ import java.util.Map;
 public class WfTaskController {
 
     private final FlowService flowService;
+    private final FlowAccessService flowAccessService;
 
-    public WfTaskController(FlowService flowService) {
+    public WfTaskController(FlowService flowService, FlowAccessService flowAccessService) {
         this.flowService = flowService;
+        this.flowAccessService = flowAccessService;
     }
 
     @GetMapping("/todo/page")
@@ -61,7 +66,7 @@ public class WfTaskController {
     @Operation(summary = "我的待办任务（分页）")
     public R todoPage(@RequestParam(defaultValue = "1") Integer pageNo,
                       @RequestParam(defaultValue = "10") Integer pageSize) {
-        String userId = String.valueOf(LoginUtil.getLoginUserId());
+        String userId = flowAccessService.currentUserId();
         long total = flowService.countTodoTasks(userId);
         List<WfTaskVO> list = toTaskVOs(flowService.listTodoTasks(userId, (pageNo - 1) * pageSize, pageSize));
         Map<String, Object> result = new HashMap<>(4);
@@ -75,7 +80,7 @@ public class WfTaskController {
     @Operation(summary = "我的候选任务（任务池，未签收）")
     public R candidatePage(@RequestParam(defaultValue = "1") Integer pageNo,
                            @RequestParam(defaultValue = "10") Integer pageSize) {
-        String userId = String.valueOf(LoginUtil.getLoginUserId());
+        String userId = flowAccessService.currentUserId();
         long total = flowService.countCandidateTasks(userId);
         List<WfTaskVO> list = toTaskVOs(flowService.listCandidateTasks(userId, (pageNo - 1) * pageSize, pageSize));
         Map<String, Object> result = new HashMap<>(4);
@@ -89,7 +94,9 @@ public class WfTaskController {
     @SaCheckPermission(orRole = BaseConstant.ROLE_SUPER_ADMIN, value = "flow:task:claim")
     @Operation(summary = "签收任务（任务池模式：从候选变为指定办理人）")
     public R claim(@PathVariable("taskId") String taskId) {
-        String userId = String.valueOf(LoginUtil.getLoginUserId());
+        String userId = flowAccessService.currentUserId();
+        Task task = requireTask(taskId);
+        flowAccessService.checkClaimable(task, userId);
         flowService.claimTask(taskId, userId);
         return R.success();
     }
@@ -98,8 +105,10 @@ public class WfTaskController {
     @PostMapping("/complete")
     @SaCheckPermission(orRole = BaseConstant.ROLE_SUPER_ADMIN, value = "flow:task:complete")
     @Operation(summary = "完成任务（审批）")
-    public R complete(@RequestBody WfCompleteTaskRequest request) {
-        String userId = String.valueOf(LoginUtil.getLoginUserId());
+    public R complete(@RequestBody @Valid WfCompleteTaskRequest request) {
+        String userId = flowAccessService.currentUserId();
+        Task task = requireTask(request.getTaskId());
+        flowAccessService.checkOperable(task, userId);
         flowService.completeTask(request.getTaskId(), userId, request.getComment(), request.getVariables());
         return R.success();
     }
@@ -110,6 +119,11 @@ public class WfTaskController {
     @Operation(summary = "转办任务")
     public R delegate(@PathVariable("taskId") String taskId,
                       @RequestParam("toUserId") String toUserId) {
+        if (StrUtil.isBlank(toUserId)) {
+            throw new BusinessException("转办目标用户不能为空");
+        }
+        Task task = requireTask(taskId);
+        flowAccessService.checkDelegable(task, flowAccessService.currentUserId());
         flowService.delegateTask(taskId, toUserId);
         return R.success();
     }
@@ -122,6 +136,7 @@ public class WfTaskController {
         if (task == null) {
             return R.success(null);
         }
+        flowAccessService.checkTaskReadable(task, flowAccessService.currentUserId());
         return R.success(WfTaskVO.from(task, flowService.getProcessDefinitionName(task.getProcessDefinitionId())));
     }
 
@@ -129,10 +144,19 @@ public class WfTaskController {
     @SaCheckPermission(orRole = BaseConstant.ROLE_SUPER_ADMIN, value = "flow:task:view")
     @Operation(summary = "任务审批历史（按流程实例）")
     public R taskHistory(@PathVariable("processInstanceId") String processInstanceId) {
+        flowAccessService.checkProcessReadable(processInstanceId, flowAccessService.currentUserId());
         // 同 WfHistoryController：历史任务必须映射为 VO，不能直接把 Flowable 实体交给 Jackson
         List<WfHistoricTaskVO> list = flowService.listProcessHistory(processInstanceId)
                 .stream().map(WfHistoricTaskVO::from).toList();
         return R.success(list);
+    }
+
+    private Task requireTask(String taskId) {
+        Task task = flowService.getTask(taskId);
+        if (task == null) {
+            throw new BusinessException("任务不存在或已完成");
+        }
+        return task;
     }
 
     /**

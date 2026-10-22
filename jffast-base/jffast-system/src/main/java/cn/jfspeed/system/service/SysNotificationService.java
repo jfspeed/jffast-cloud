@@ -16,7 +16,7 @@
 package cn.jfspeed.system.service;
 
 import java.time.LocalDateTime;
-import java.util.Arrays;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
@@ -31,6 +31,8 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 
@@ -154,15 +156,10 @@ public class SysNotificationService extends BaseService<SysNotificationMapper, S
             baseMapper.insert(notification);
         }
 
-        Set<Long> recipientUserIds = getRecipientUsers(notification).stream()
-                .map(SysUser::getId)
-                .filter(Objects::nonNull)
-                .collect(Collectors.toCollection(LinkedHashSet::new));
+        Set<Long> recipientUserIds = resolveRecipientUserIds(notification);
 
         createRecords(notification.getId(), recipientUserIds);
-        pushToUsers(recipientUserIds, notification);
-        notificationChannelDispatcher.dispatch(recipientUserIds, notification.getTitle(),
-                notification.getContent(), notification.getChannels());
+        dispatchAfterCommit(recipientUserIds, notification);
     }
 
     // ────────────────────────────────────────────────────────────────
@@ -211,10 +208,8 @@ public class SysNotificationService extends BaseService<SysNotificationMapper, S
      */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public Long sendToAll(String title, String content, String type, String level) {
-        Set<Long> targets = sysUserMapper.selectList(new LambdaQueryWrapper<>()).stream()
-                .map(SysUser::getId)
-                .filter(Objects::nonNull)
-                .collect(Collectors.toCollection(LinkedHashSet::new));
+        Set<Long> targets = toUserIdSet(sysUserMapper.selectList(
+                new LambdaQueryWrapper<SysUser>().select(SysUser::getId)));
         if (targets.isEmpty()) {
             log.debug("全员广播跳过：系统内无用户，title={}", title);
             return null;
@@ -251,8 +246,38 @@ public class SysNotificationService extends BaseService<SysNotificationMapper, S
         baseMapper.insert(notification);
 
         createRecords(notification.getId(), targets);
-        pushToUsers(targets, notification);
+        dispatchAfterCommit(targets, notification);
         return notification.getId();
+    }
+
+    /**
+     * 外部投递（WebSocket / 邮件 / 短信）推迟到事务提交后执行：
+     * 避免回滚后接收人已收到通知，也避免在事务内做网络 IO 拉长锁持有时间。
+     */
+    private void dispatchAfterCommit(Collection<Long> userIds, SysNotification notification) {
+        Set<Long> targets = normalizeUserIds(userIds);
+        if (targets.isEmpty()) {
+            return;
+        }
+        Runnable dispatch = () -> {
+            pushToUsers(targets, notification);
+            try {
+                notificationChannelDispatcher.dispatch(targets, notification.getTitle(),
+                        notification.getContent(), notification.getChannels());
+            } catch (Exception e) {
+                log.error("通知外部通道投递失败，notificationId={}", notification.getId(), e);
+            }
+        };
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    dispatch.run();
+                }
+            });
+        } else {
+            dispatch.run();
+        }
     }
 
     private void applyDefaults(SysNotification notification) {
@@ -280,13 +305,15 @@ public class SysNotificationService extends BaseService<SysNotificationMapper, S
         if (notificationId == null || userIds == null || userIds.isEmpty()) {
             return;
         }
+        List<SysNotificationRecord> records = new ArrayList<>(userIds.size());
         for (Long userId : userIds) {
             SysNotificationRecord record = new SysNotificationRecord();
             record.setNotificationId(notificationId);
             record.setUserId(userId);
             record.setIsRead(NotificationConstant.UNREAD);
-            sysNotificationRecordService.save(record);
+            records.add(record);
         }
+        sysNotificationRecordService.saveBatch(records, 500);
     }
 
     private void pushToUsers(Collection<Long> userIds, SysNotification notification) {
@@ -313,29 +340,26 @@ public class SysNotificationService extends BaseService<SysNotificationMapper, S
     }
 
     /**
-     * 解析通知的接收人。
+     * 解析通知的接收人 ID 集合。
      * <p>
      * recipientType 为空或 all → 全体用户；role/dept → 关联表解析；user → recipientIds 直接作为用户 ID。
+     * 只查询 id 列，避免把整张用户表加载进内存。
      */
-    private List<SysUser> getRecipientUsers(SysNotification notification) {
+    private Set<Long> resolveRecipientUserIds(SysNotification notification) {
         String recipientType = notification.getRecipientType();
         if (StrUtil.isBlank(recipientType) || NotificationConstant.RECIPIENT_ALL.equals(recipientType)) {
-            return sysUserMapper.selectList(new LambdaQueryWrapper<>());
+            return toUserIdSet(sysUserMapper.selectList(new LambdaQueryWrapper<SysUser>().select(SysUser::getId)));
         }
 
         String recipientIds = notification.getRecipientIds();
         if (StrUtil.isBlank(recipientIds)) {
-            return List.of();
+            return new LinkedHashSet<>();
         }
 
-        Set<Long> idSet = Arrays.stream(recipientIds.split(","))
-                .map(String::trim)
-                .filter(StrUtil::isNotBlank)
-                .map(Long::valueOf)
-                .collect(Collectors.toSet());
+        Set<Long> idSet = parseRecipientIds(recipientIds);
 
         if (idSet.isEmpty()) {
-            return List.of();
+            return new LinkedHashSet<>();
         }
 
         Set<Long> userIds;
@@ -354,14 +378,42 @@ public class SysNotificationService extends BaseService<SysNotificationMapper, S
                 userIds = idSet;
                 break;
             default:
-                return List.of();
+                return new LinkedHashSet<>();
         }
 
         if (userIds.isEmpty()) {
-            return List.of();
+            return new LinkedHashSet<>();
         }
 
-        return sysUserMapper.selectList(new LambdaQueryWrapper<SysUser>().in(SysUser::getId, userIds));
+        return toUserIdSet(sysUserMapper.selectList(new LambdaQueryWrapper<SysUser>()
+                .select(SysUser::getId)
+                .in(SysUser::getId, userIds)));
+    }
+
+    private Set<Long> toUserIdSet(List<SysUser> users) {
+        return users.stream()
+                .map(SysUser::getId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toCollection(LinkedHashSet::new));
+    }
+
+    /**
+     * 解析逗号分隔的接收人 ID；非数字项视为非法输入返回 400，而不是抛 NumberFormatException 变 500。
+     */
+    private Set<Long> parseRecipientIds(String recipientIds) {
+        Set<Long> ids = new LinkedHashSet<>();
+        for (String raw : recipientIds.split(",")) {
+            String value = raw.trim();
+            if (value.isEmpty()) {
+                continue;
+            }
+            try {
+                ids.add(Long.valueOf(value));
+            } catch (NumberFormatException e) {
+                throw new BusinessException(400, "接收人 ID 格式不正确：" + value);
+            }
+        }
+        return ids;
     }
 
     public SysNotification copyNotification(Long id) {

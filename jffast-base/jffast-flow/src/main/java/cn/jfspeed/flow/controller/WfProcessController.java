@@ -17,13 +17,15 @@ package cn.jfspeed.flow.controller;
 
 import cn.dev33.satoken.annotation.SaCheckPermission;
 import cn.jfspeed.common.core.base.BaseConstant;
-import cn.jfspeed.common.security.util.LoginUtil;
+import cn.jfspeed.common.core.exception.BusinessException;
 import cn.jfspeed.common.web.domain.dto.R;
 import cn.jfspeed.flow.domain.dto.WfDeployRequest;
 import cn.jfspeed.flow.domain.vo.WfProcessDefinitionVO;
 import cn.jfspeed.flow.domain.vo.WfProcessInstanceVO;
 import cn.jfspeed.flow.domain.dto.WfStartProcessRequest;
+import cn.jfspeed.flow.service.FlowAccessService;
 import cn.jfspeed.flowable.service.FlowService;
+import org.flowable.engine.history.HistoricProcessInstance;
 import cn.jfspeed.log.annotation.SLog;
 import cn.jfspeed.security.annotation.RateLimit;
 import io.swagger.v3.oas.annotations.Operation;
@@ -57,9 +59,11 @@ import java.util.Map;
 public class WfProcessController {
 
     private final FlowService flowService;
+    private final FlowAccessService flowAccessService;
 
-    public WfProcessController(FlowService flowService) {
+    public WfProcessController(FlowService flowService, FlowAccessService flowAccessService) {
         this.flowService = flowService;
+        this.flowAccessService = flowAccessService;
     }
 
     // ─── 流程部署 ──────────────────────────────────────
@@ -151,7 +155,7 @@ public class WfProcessController {
     @SaCheckPermission(orRole = BaseConstant.ROLE_SUPER_ADMIN, value = "flow:process:start")
     @Operation(summary = "发起流程实例")
     public R startInstance(@RequestBody WfStartProcessRequest request) {
-        String initiatorUserId = String.valueOf(LoginUtil.getLoginUserId());
+        String initiatorUserId = flowAccessService.currentUserId();
         return R.success(flowService.startProcess(request.getProcessKey(), request.getBusinessKey(),
                 initiatorUserId, request.getVariables()).getId());
     }
@@ -163,6 +167,10 @@ public class WfProcessController {
                           @RequestParam(required = false) String initiatorUserId,
                           @RequestParam(defaultValue = "1") Integer pageNo,
                           @RequestParam(defaultValue = "10") Integer pageSize) {
+        // 非超管只能看本人发起的实例，忽略前端传入的任意发起人
+        if (!flowAccessService.isSuperAdmin()) {
+            initiatorUserId = flowAccessService.currentUserId();
+        }
         long total = flowService.countProcessInstances(processKey, initiatorUserId);
         // 同 definitionPage：必须映射为 VO，否则运行中实例存在时序列化 Flowable 实体会 NPE → 500。
         // 坑在于"没有实例时这个接口是好的"，所以只有真的跑起流程才会暴露。
@@ -180,6 +188,11 @@ public class WfProcessController {
     @Operation(summary = "取消流程实例")
     public R cancelInstance(@PathVariable("processInstanceId") String processInstanceId,
                             @RequestParam(required = false) String reason) {
+        HistoricProcessInstance instance = flowService.getHistoricProcessInstance(processInstanceId);
+        if (instance == null || instance.getEndTime() != null) {
+            throw new BusinessException("流程实例不存在或已结束");
+        }
+        flowAccessService.checkProcessCancelable(processInstanceId, flowAccessService.currentUserId());
         flowService.cancelProcessInstance(processInstanceId, reason);
         return R.success();
     }

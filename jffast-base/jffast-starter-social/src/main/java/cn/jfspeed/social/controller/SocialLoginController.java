@@ -20,10 +20,11 @@ import cn.jfspeed.log.annotation.SLog;
 import cn.jfspeed.security.annotation.RateLimit;
 import cn.jfspeed.social.domain.SocialBind;
 import cn.jfspeed.social.domain.SocialLoginResult;
-import cn.jfspeed.social.domain.SocialUser;
+import cn.jfspeed.social.domain.dto.SocialBindRequest;
 import cn.jfspeed.social.service.SocialLoginService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.web.bind.annotation.*;
@@ -59,11 +60,11 @@ public class SocialLoginController {
     }
 
     @PostMapping("/bind")
-    @Operation(summary = "绑定社交账号", description = "将社交账号绑定到当前登录用户")
+    @Operation(summary = "绑定社交账号", description = "提交回调返回的 bindTicket，服务端验签后绑定到当前登录用户")
     @SLog(title = "社交账号-绑定")
     @RateLimit(value = "default")
-    public R<Void> bind(@RequestBody SocialUser socialUser) {
-        socialLoginService.bind(socialUser);
+    public R<Void> bind(@RequestBody @Valid SocialBindRequest request) {
+        socialLoginService.bind(request.getTicket());
         return R.success();
     }
 

@@ -27,6 +27,7 @@ import org.springframework.web.context.request.ServletRequestAttributes;
 
 import cn.hutool.core.util.StrUtil;
 import cn.hutool.crypto.SecureUtil;
+import cn.jfspeed.common.core.exception.BusinessException;
 import cn.jfspeed.common.security.util.LoginUtil;
 import cn.jfspeed.redis.util.RedisUtil;
 import cn.jfspeed.security.annotation.Idempotent;
@@ -60,7 +61,8 @@ public class IdempotentAspect {
         String requestId = "1";
         boolean acquired = RedisUtil.tryLock(redisKey, requestId, idempotent.expire() * 1000L, 0);
         if (!acquired) {
-            throw new RuntimeException(idempotent.message());
+            // 裸 RuntimeException 会被兜底处理器映射成 500，重复提交应显式表达为 409
+            throw new BusinessException(409, idempotent.message());
         }
 
         try {

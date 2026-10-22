@@ -91,6 +91,19 @@ class CodeGeneratorTest {
     }
 
     @Test
+    @DisplayName("生成实体：@IgnoreBaseField 取 common.core.annotation，不得引用废弃的 mybatis 注解（R-05）")
+    void entityIgnoreAnnotationUsesCommonPackage() throws Exception {
+        for (String genType : List.of("crud", "tree")) {
+            CodeGenerator.GeneratedCode code = newGenerator()
+                    .generate(TABLE, PKG, "jffast", false, genType, null, null, null, null, null);
+            assertTrue(code.entity().contains("import cn.jfspeed.common.core.annotation.IgnoreBaseField;"),
+                    genType + " 实体必须导入 common.core.annotation.IgnoreBaseField");
+            assertFalse(code.entity().contains("cn.jfspeed.mybatis.annotation.IgnoreBaseField"),
+                    genType + " 实体不得再引用已废弃的 mybatis 注解");
+        }
+    }
+
+    @Test
     @DisplayName("crud：includeDto=true 时额外生成 QueryRequest")
     void queryRequestGeneratedWhenIncludeDto() throws Exception {
         CodeGenerator.GeneratedCode code = newGenerator().generate(TABLE, PKG, "jffast", true);

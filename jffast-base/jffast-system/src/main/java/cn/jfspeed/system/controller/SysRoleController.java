@@ -27,10 +27,7 @@ import cn.jfspeed.common.core.util.page.PageReq;
 import cn.jfspeed.common.core.util.page.PageRes;
 import cn.jfspeed.system.domain.dto.SysRoleRequest;
 import cn.jfspeed.system.entity.SysRole;
-import cn.jfspeed.system.entity.SysUser;
-import cn.jfspeed.system.service.SysMenuService;
 import cn.jfspeed.system.service.SysRoleService;
-import cn.jfspeed.system.service.SysUserService;
 import cn.jfspeed.log.annotation.SLog;
 import cn.jfspeed.security.annotation.DistributedLock;
 import cn.jfspeed.security.annotation.Idempotent;
@@ -52,11 +49,6 @@ import java.util.Map;
 @RequestMapping("/sys/role")
 @Tag(name = "角色管理")
 public class SysRoleController extends BaseController<SysRoleService,SysRole> {
-
-    @Resource
-    private SysUserService sysUserService;
-    @Resource
-    private SysMenuService sysMenuService;
 
     @GetMapping("/page")
     @SaCheckPermission(orRole = BaseConstant.ROLE_SUPER_ADMIN, value = "system:role:view")
@@ -90,12 +82,17 @@ public class SysRoleController extends BaseController<SysRoleService,SysRole> {
     @Operation(summary = "新增角色")
     public R insert(@RequestBody @Valid SysRoleRequest req) {
         SysRole role = BeanUtil.copyProperties(req, SysRole.class);
+        // 先落新 ID 再查重：排除自身时不会误排除掉客户端传入的同名角色 ID
+        role.setId(IdUtils.snowflakeShort());
         String conflict = service.checkRoleNameAndKey(role.getRoleName(), role.getRoleKey(), role.getId());
         if (conflict != null) {
             return R.error(conflict);
         }
-        role.setId(IdUtils.snowflakeShort());
-        service.saveRole(role);
+        SysRoleService.EffectiveRole effective = service.resolveEffectiveRole(req, null);
+        service.validateRoleWrite(req, null, effective);
+        role.setRoleKey(effective.roleKey());
+        role.setDataScope(effective.dataScope());
+        service.createRole(role);
         return R.success();
     }
 
@@ -106,12 +103,23 @@ public class SysRoleController extends BaseController<SysRoleService,SysRole> {
     @Idempotent(expire = 5)
     @Operation(summary = "修改角色")
     public R update(@RequestBody @Valid SysRoleRequest req) {
+        if (req.getId() == null) {
+            return R.error("角色不存在");
+        }
+        SysRole existing = service.getById(req.getId());
+        if (existing == null) {
+            return R.error("角色不存在");
+        }
         SysRole role = BeanUtil.copyProperties(req, SysRole.class);
         String conflict = service.checkRoleNameAndKey(role.getRoleName(), role.getRoleKey(), role.getId());
         if (conflict != null) {
             return R.error(conflict);
         }
-        service.saveRole(role);
+        SysRoleService.EffectiveRole effective = service.resolveEffectiveRole(req, existing);
+        service.validateRoleWrite(req, existing, effective);
+        role.setRoleKey(effective.roleKey());
+        role.setDataScope(effective.dataScope());
+        service.updateRole(role, req.getMenuIds() != null, req.getDeptIds() != null);
         return R.success();
     }
 
@@ -120,24 +128,8 @@ public class SysRoleController extends BaseController<SysRoleService,SysRole> {
     @SaCheckPermission(orRole = BaseConstant.ROLE_SUPER_ADMIN, value = "system:role:delete")
     @Operation(summary = "删除角色")
     public R delete(@PathVariable("id") Long [] id) {
-        for (Long roleId : id) {
-            SysRole role = service.getById(roleId);
-            if (BaseConstant.ROLE_ID_SUPER_ADMIN.equals(String.valueOf(roleId))) {
-                return R.error("超级管理员角色禁止删除");
-            }
-            QueryWrapper<SysUser> queryWrapper = new QueryWrapper<>();
-            queryWrapper.apply("FIND_IN_SET({0},role_id)", roleId);
-            long count = sysUserService.count(queryWrapper);
-            if (count>0){
-                return R.error(String.format("%1$s已分配，不能删除", role.getRoleName()));
-            }else {
-                service.removeById(roleId);
-            }
-            service.insertRoleMenu(roleId,new Long[0]);
-            sysMenuService.deleteRolePerm(roleId);
-            service.insertRoleDept(roleId,new Long[0]);
-        }
-        return R.success();
+        String error = service.deleteRoles(id);
+        return error == null ? R.success() : R.error(error);
     }
 
     @GetMapping("/roleSelect")

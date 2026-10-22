@@ -15,13 +15,16 @@
  */
 package cn.jfspeed.social.domain;
 
+import cn.hutool.core.util.StrUtil;
 import cn.hutool.json.JSONUtil;
+import cn.jfspeed.common.core.enums.FrameworkErrorCode;
+import cn.jfspeed.common.core.exception.BusinessException;
+import cn.jfspeed.social.util.SignedStateUtil;
 import lombok.Data;
 
-import java.nio.charset.StandardCharsets;
-import java.util.Base64;
-
 /**
+ * OAuth 授权 state：携带平台、前端回跳地址与过期时间，并做 HMAC 签名。
+ *
  * @author jffast
  */
 @Data
@@ -33,13 +36,28 @@ public class SocialState {
 
     private String targetUri;
 
-    public String encode() {
-        String json = JSONUtil.toJsonStr(this);
-        return Base64.getUrlEncoder().withoutPadding().encodeToString(json.getBytes(StandardCharsets.UTF_8));
+    /** 过期时间（epoch millis），签发时写入，回调时必须校验 */
+    private Long expiresAt;
+
+    public String encode(String secret) {
+        return SignedStateUtil.sign(JSONUtil.toJsonStr(this), secret);
     }
 
-    public static SocialState decode(String encoded) {
-        String json = new String(Base64.getUrlDecoder().decode(encoded), StandardCharsets.UTF_8);
-        return JSONUtil.toBean(json, SocialState.class);
+    public static SocialState decode(String encoded, String secret) {
+        SocialState state;
+        try {
+            state = JSONUtil.toBean(SignedStateUtil.verifyAndGetPayload(encoded, secret), SocialState.class);
+        } catch (BusinessException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new BusinessException(FrameworkErrorCode.PARAM_ERROR.getCode(), "state 解析失败");
+        }
+        if (StrUtil.isBlank(state.getProvider())) {
+            throw new BusinessException(FrameworkErrorCode.PARAM_ERROR.getCode(), "state 缺少平台标识");
+        }
+        if (state.getExpiresAt() == null || state.getExpiresAt() < System.currentTimeMillis()) {
+            throw new BusinessException(FrameworkErrorCode.PARAM_ERROR.getCode(), "state 已过期，请重新发起授权");
+        }
+        return state;
     }
 }

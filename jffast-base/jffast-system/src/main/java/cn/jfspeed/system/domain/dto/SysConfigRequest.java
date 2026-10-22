@@ -45,9 +45,6 @@ public class SysConfigRequest {
     @Schema(description = "参数键值")
     private String configValue;
 
-    @Schema(description = "系统内置：0-否，1-是（内置不可删除）")
-    private Integer systemBuiltin;
-
     @Schema(description = "备注")
     private String remark;
 }

@@ -20,10 +20,11 @@ import tools.jackson.databind.SerializationContext;
 import tools.jackson.databind.ValueSerializer;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.module.SimpleModule;
-import cn.jfspeed.common.security.util.LoginUtil;
 import cn.jfspeed.flow.domain.dto.WfDeployRequest;
 import cn.jfspeed.flow.domain.dto.WfStartProcessRequest;
+import cn.jfspeed.flow.service.FlowAccessService;
 import cn.jfspeed.flowable.service.FlowService;
+import org.flowable.engine.history.HistoricProcessInstance;
 import org.flowable.engine.repository.Deployment;
 import org.flowable.engine.repository.ProcessDefinition;
 import org.flowable.engine.runtime.ProcessInstance;
@@ -33,7 +34,6 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
-import org.mockito.MockedStatic;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
@@ -65,6 +65,8 @@ class WfProcessControllerTest {
 
     @Mock
     private FlowService flowService;
+    @Mock
+    private FlowAccessService flowAccessService;
 
     private MockMvc mockMvc;
     private JsonMapper objectMapper;
@@ -72,7 +74,8 @@ class WfProcessControllerTest {
     @BeforeEach
     void setUp() {
         // MockitoExtension 在 @BeforeEach 才初始化 @Mock，不能在构造函数中使用 flowService
-        WfProcessController controller = new WfProcessController(flowService);
+        when(flowAccessService.currentUserId()).thenReturn("100");
+        WfProcessController controller = new WfProcessController(flowService, flowAccessService);
         // 注册 ProcessDefinition 自定义序列化器，只输出业务字段，
         // 避免 Jackson 序列化 Mockito mock 内部（ByteBuddyCrossClassLoaderSerializationSupport）失败
         SimpleModule module = new SimpleModule();
@@ -241,22 +244,38 @@ class WfProcessControllerTest {
             vars.put("days", 3);
             req.setVariables(vars);
 
-            // mock 静态方法 LoginUtil.getLoginUserId()
-            try (MockedStatic<LoginUtil> mocked = mockStatic(LoginUtil.class)) {
-                mocked.when(LoginUtil::getLoginUserId).thenReturn(100L);
+            mockMvc.perform(post("/flow/process/instance/start")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(objectMapper.writeValueAsString(req)))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.code").value(200))
+                    .andExpect(jsonPath("$.data").value("pi-1"));
+        }
 
-                mockMvc.perform(post("/flow/process/instance/start")
-                                .contentType(MediaType.APPLICATION_JSON)
-                                .content(objectMapper.writeValueAsString(req)))
-                        .andExpect(status().isOk())
-                        .andExpect(jsonPath("$.code").value(200))
-                        .andExpect(jsonPath("$.data").value("pi-1"));
-            }
+        @Test
+        @DisplayName("GET /instance/page 非超管只能按本人发起人过滤")
+        void shouldForceSelfInitiatorForNonSuperAdmin() throws Exception {
+            when(flowAccessService.isSuperAdmin()).thenReturn(false);
+            when(flowService.countProcessInstances("leave", "100")).thenReturn(0L);
+            when(flowService.listProcessInstances("leave", "100", 0, 10))
+                    .thenReturn(Collections.emptyList());
+
+            mockMvc.perform(get("/flow/process/instance/page")
+                            .param("processKey", "leave")
+                            .param("initiatorUserId", "999")
+                            .param("pageNo", "1")
+                            .param("pageSize", "10"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.code").value(200))
+                    .andExpect(jsonPath("$.data.total").value(0));
+
+            verify(flowService).countProcessInstances("leave", "100");
         }
 
         @Test
         @DisplayName("GET /instance/page 应返回分页结构")
         void shouldReturnInstancePage() throws Exception {
+            when(flowAccessService.isSuperAdmin()).thenReturn(true);
             when(flowService.countProcessInstances(null, null)).thenReturn(0L);
             when(flowService.listProcessInstances(isNull(), isNull(), eq(0), eq(10)))
                     .thenReturn(Collections.emptyList());
@@ -272,10 +291,15 @@ class WfProcessControllerTest {
         @Test
         @DisplayName("DELETE /instance/{id} 应取消并支持 reason 参数")
         void shouldCancelInstanceWithReason() throws Exception {
+            HistoricProcessInstance instance = mock(HistoricProcessInstance.class);
+            when(instance.getEndTime()).thenReturn(null);
+            when(flowService.getHistoricProcessInstance("pi-1")).thenReturn(instance);
+
             mockMvc.perform(delete("/flow/process/instance/pi-1").param("reason", "用户取消"))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.code").value(200));
 
+            verify(flowAccessService).checkProcessCancelable("pi-1", "100");
             verify(flowService).cancelProcessInstance("pi-1", "用户取消");
         }
     }

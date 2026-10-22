@@ -17,11 +17,14 @@ package cn.jfspeed.flow.controller;
 
 import cn.dev33.satoken.annotation.SaCheckPermission;
 import cn.jfspeed.common.core.base.BaseConstant;
+import cn.jfspeed.common.core.exception.BusinessException;
 import cn.jfspeed.common.security.util.LoginUtil;
 import cn.jfspeed.common.web.domain.dto.R;
 import cn.jfspeed.flow.domain.vo.WfHistoricProcessInstanceVO;
 import cn.jfspeed.flow.domain.vo.WfHistoricTaskVO;
+import cn.jfspeed.flow.service.FlowAccessService;
 import cn.jfspeed.flowable.service.FlowService;
+import org.flowable.engine.history.HistoricProcessInstance;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -45,9 +48,11 @@ import java.util.Map;
 public class WfHistoryController {
 
     private final FlowService flowService;
+    private final FlowAccessService flowAccessService;
 
-    public WfHistoryController(FlowService flowService) {
+    public WfHistoryController(FlowService flowService, FlowAccessService flowAccessService) {
         this.flowService = flowService;
+        this.flowAccessService = flowAccessService;
     }
 
     @GetMapping("/done/page")
@@ -81,6 +86,10 @@ public class WfHistoryController {
                           @RequestParam(required = false) String initiatorUserId,
                           @RequestParam(defaultValue = "1") Integer pageNo,
                           @RequestParam(defaultValue = "10") Integer pageSize) {
+        // 非超管只能看本人发起的实例，忽略前端传入的任意发起人
+        if (!flowAccessService.isSuperAdmin()) {
+            initiatorUserId = flowAccessService.currentUserId();
+        }
         long total = flowService.countHistoricProcessInstances(processKey, initiatorUserId);
         // 这里原先返回的是引擎内部结构（revision / originalPersistentState），必须映射为 VO
         List<WfHistoricProcessInstanceVO> list = flowService.listHistoricProcessInstances(processKey, initiatorUserId,
@@ -96,6 +105,7 @@ public class WfHistoryController {
     @SaCheckPermission(orRole = BaseConstant.ROLE_SUPER_ADMIN, value = "flow:process:view")
     @Operation(summary = "流程实例审批历史（任务列表）")
     public R instanceHistory(@PathVariable("processInstanceId") String processInstanceId) {
+        flowAccessService.checkProcessReadable(processInstanceId, flowAccessService.currentUserId());
         // 审批历史抽屉用的就是这份数据，同样必须映射为 VO
         List<WfHistoricTaskVO> list = flowService.listProcessHistory(processInstanceId)
                 .stream().map(WfHistoricTaskVO::from).toList();
@@ -106,6 +116,11 @@ public class WfHistoryController {
     @SaCheckPermission(orRole = BaseConstant.ROLE_SUPER_ADMIN, value = "flow:process:view")
     @Operation(summary = "历史流程实例详情")
     public R instanceDetail(@PathVariable("processInstanceId") String processInstanceId) {
-        return R.success(WfHistoricProcessInstanceVO.from(flowService.getHistoricProcessInstance(processInstanceId)));
+        HistoricProcessInstance instance = flowService.getHistoricProcessInstance(processInstanceId);
+        if (instance == null) {
+            throw new BusinessException("流程实例不存在");
+        }
+        flowAccessService.checkProcessReadable(processInstanceId, flowAccessService.currentUserId());
+        return R.success(WfHistoricProcessInstanceVO.from(instance));
     }
 }

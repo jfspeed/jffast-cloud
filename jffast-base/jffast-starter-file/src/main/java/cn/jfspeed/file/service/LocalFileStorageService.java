@@ -30,8 +30,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.time.LocalDateTime;
-import java.util.Locale;
-import java.util.Set;
 
 /**
  * @author jffast
@@ -40,30 +38,24 @@ import java.util.Set;
 public class LocalFileStorageService implements FileStorageService {
 
     private final FileStorageProperties properties;
+    private final FileUploadValidator validator;
 
     public LocalFileStorageService(FileStorageProperties properties) {
         this.properties = properties;
+        this.validator = new FileUploadValidator(properties);
     }
 
     private static final String SEPARATOR = "/";
 
-    /**
-     * 禁止用户上传的主动内容扩展名：这些文件一旦被同源内联访问，浏览器会执行其中的脚本，
-     * 构成存储型 XSS。仅作用于用户上传（{@link #validateFile}）；{@link #uploadHtmlFile}
-     * 用于服务端生成的报告/模板，不受此限制。
-     */
-    private static final Set<String> DANGEROUS_EXTENSIONS = Set.of(
-            "html", "htm", "xhtml", "shtml", "svg", "xml", "js", "mjs", "jsx", "swf", "htc", "xsl", "xslt");
-
     @Override
     public String uploadFile(String prefix, String filename, MultipartFile file) {
-        validateFile(file);
+        validator.validate(file);
         return doUpload(prefix, filename, file);
     }
 
     @Override
     public String uploadImgFile(String prefix, String filename, MultipartFile file) {
-        validateFile(file);
+        validator.validateImage(file);
         return doUpload(prefix, filename, file);
     }
 
@@ -103,61 +95,6 @@ public class LocalFileStorageService implements FileStorageService {
             log.error("下载文件失败", e);
             throw new BusinessException("下载文件失败");
         }
-    }
-
-    /**
-     * 验证文件
-     */
-    private void validateFile(MultipartFile file) {
-        // 验证文件大小
-        if (file.getSize() > properties.getMaxSize()) {
-            throw new BusinessException("文件大小超过限制，最大允许 " + (properties.getMaxSize() / 1024 / 1024) + "MB");
-        }
-
-        // 验证扩展名：拒绝主动内容（html/svg/js 等），防止上传后被同源内联访问触发存储型 XSS
-        String originalName = file.getOriginalFilename();
-        if (StrUtil.isNotBlank(originalName)) {
-            String normalized = originalName.replace("\\", "/");
-            int dot = normalized.lastIndexOf('.');
-            if (dot >= 0 && dot < normalized.length() - 1) {
-                String ext = normalized.substring(dot + 1).toLowerCase(Locale.ROOT);
-                if (DANGEROUS_EXTENSIONS.contains(ext)) {
-                    throw new BusinessException("不允许上传该类型文件: " + ext);
-                }
-            }
-        }
-
-        // 验证 MIME 类型（客户端可伪造，仅作辅助校验；真正的防护靠上面的扩展名拒绝 + 响应头 nosniff/CSP）
-        if (properties.getAllowedTypes() != null && !properties.getAllowedTypes().isEmpty()) {
-            String contentType = file.getContentType();
-            if (contentType == null || !isAllowedType(contentType)) {
-                throw new BusinessException("文件类型不允许: " + contentType);
-            }
-        }
-    }
-
-    /**
-     * 检查文件类型是否允许
-     */
-    private boolean isAllowedType(String contentType) {
-        for (String allowedType : properties.getAllowedTypes()) {
-            if (allowedType.endsWith("/*")) {
-                // 通配符匹配，如 image/*
-                String prefix = allowedType.substring(0, allowedType.length() - 2);
-                if (contentType.startsWith(prefix + "/")) {
-                    return true;
-                }
-            } else if (allowedType.contains("*")) {
-                // 通配符匹配，如 application/vnd.openxmlformats-officedocument.*
-                String prefix = allowedType.substring(0, allowedType.indexOf("*"));
-                if (contentType.startsWith(prefix)) {
-                    return true;
-                }
-            } else if (allowedType.equals(contentType)) {
-                return true;
-            }
-        }
-        return false;
     }
 
     private String doUpload(String prefix, String filename, MultipartFile file) {

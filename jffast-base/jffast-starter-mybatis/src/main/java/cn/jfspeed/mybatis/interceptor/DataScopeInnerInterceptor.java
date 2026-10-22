@@ -16,6 +16,7 @@
 package cn.jfspeed.mybatis.interceptor;
 
 import cn.jfspeed.common.core.annotation.IgnoreBaseField;
+import cn.jfspeed.common.core.exception.BusinessException;
 import cn.jfspeed.mybatis.config.DataScopeContext;
 import com.baomidou.mybatisplus.core.metadata.TableInfo;
 import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
@@ -68,8 +69,11 @@ public class DataScopeInnerInterceptor extends JsqlParserSupport implements Inne
                 return;
             }
             mpBs.sql(parserSingle(sql, null));
+        } catch (BusinessException e) {
+            throw e;
         } catch (Exception e) {
-            log.warn("DataScope interceptor failed, running without data scope: {}", e.getMessage());
+            log.error("DataScope interceptor failed, query rejected", e);
+            throw new BusinessException(403, "数据权限校验失败，已拒绝查询");
         }
     }
 
@@ -137,7 +141,8 @@ public class DataScopeInnerInterceptor extends JsqlParserSupport implements Inne
                 plainSelect.setWhere(new AndExpression(where, condition));
             }
         } catch (Exception e) {
-            log.warn("Failed to inject dataScope condition: {}", e.getMessage());
+            log.error("Failed to inject dataScope condition, query rejected", e);
+            throw new BusinessException(403, "数据权限校验失败，已拒绝查询");
         }
     }
 }

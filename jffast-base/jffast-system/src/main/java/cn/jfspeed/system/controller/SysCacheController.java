@@ -16,7 +16,9 @@
 package cn.jfspeed.system.controller;
 
 import cn.dev33.satoken.annotation.SaCheckPermission;
+import cn.hutool.core.util.StrUtil;
 import cn.jfspeed.common.core.base.BaseConstant;
+import cn.jfspeed.common.core.exception.BusinessException;
 import cn.jfspeed.common.web.domain.dto.R;
 import cn.jfspeed.system.domain.vo.CacheInfo;
 import cn.jfspeed.system.domain.vo.RedisInfo;
@@ -30,6 +32,7 @@ import org.springframework.data.redis.core.ScanOptions;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.*;
+import java.util.regex.Pattern;
 
 /**
  * 缓存管理
@@ -41,8 +44,34 @@ import java.util.*;
 @RequestMapping("/sys/cache")
 public class SysCacheController {
 
+    /**
+     * 应用缓存命名空间：缓存管理只允许触碰 jffast: 下的键，
+     * 避免通过通配符或任意 key 读取/删除 Sa-Token 会话、分布式锁等基础设施键。
+     */
+    private static final String APP_CACHE_PREFIX = BaseConstant.CACHE_PREFIX;
+    private static final Pattern SAFE_SEGMENT = Pattern.compile("^[A-Za-z0-9_.-]+$");
+
     @Resource
     private RedisTemplate<String, Object> redisTemplate;
+
+    private String requireCacheName(String cacheName) {
+        if (StrUtil.isBlank(cacheName) || !SAFE_SEGMENT.matcher(cacheName).matches()) {
+            throw new BusinessException("非法缓存名称");
+        }
+        String fullPrefix = cacheName.endsWith(":") ? cacheName : cacheName + ":";
+        if (!fullPrefix.startsWith(APP_CACHE_PREFIX)) {
+            throw new BusinessException("只允许操作应用缓存（" + APP_CACHE_PREFIX + "*）");
+        }
+        return cacheName.endsWith(":") ? cacheName.substring(0, cacheName.length() - 1) : cacheName;
+    }
+
+    private String requireKey(String key) {
+        if (StrUtil.isBlank(key) || key.indexOf('*') >= 0 || key.indexOf('?') >= 0
+                || key.indexOf('[') >= 0 || key.indexOf(']') >= 0) {
+            throw new BusinessException("非法缓存键名");
+        }
+        return key;
+    }
 
     @SaCheckPermission(orRole = BaseConstant.ROLE_SUPER_ADMIN, value = "system:cache:view")
     @Operation(summary = "获取 Redis 信息")
@@ -82,7 +111,7 @@ public class SysCacheController {
     @GetMapping("/names")
     public R<List<String>> getCacheNames() {
         Set<String> cacheNames = new TreeSet<>();
-        ScanOptions options = ScanOptions.scanOptions().match("*").count(1000).build();
+        ScanOptions options = ScanOptions.scanOptions().match(APP_CACHE_PREFIX + "*").count(1000).build();
         redisTemplate.execute((RedisCallback<Void>) conn -> {
             try (var cursor = conn.scan(options)) {
                 while (cursor.hasNext()) {
@@ -102,6 +131,7 @@ public class SysCacheController {
     @Operation(summary = "根据缓存名称获取键列表")
     @GetMapping("/keys/{cacheName}")
     public R<CacheInfo> getCacheKeys(@PathVariable String cacheName) {
+        cacheName = requireCacheName(cacheName);
         CacheInfo cacheInfo = new CacheInfo();
         cacheInfo.setCacheName(cacheName);
 
@@ -125,7 +155,7 @@ public class SysCacheController {
     @Operation(summary = "根据缓存名和键名获取缓存值")
     @GetMapping("/value")
     public R<Object> getCacheValue(@RequestParam String cacheName, @RequestParam String key) {
-        String fullKey = cacheName + ":" + key;
+        String fullKey = requireCacheName(cacheName) + ":" + requireKey(key);
         Object value = redisTemplate.opsForValue().get(fullKey);
         return R.success(value);
     }
@@ -134,7 +164,7 @@ public class SysCacheController {
     @Operation(summary = "根据键名删除缓存")
     @DeleteMapping("/delete")
     public R<Void> deleteCache(@RequestParam String cacheName, @RequestParam String key) {
-        String fullKey = cacheName + ":" + key;
+        String fullKey = requireCacheName(cacheName) + ":" + requireKey(key);
         Boolean result = redisTemplate.delete(fullKey);
         return result != null && result ? R.success() : R.error("删除失败");
     }
@@ -143,6 +173,7 @@ public class SysCacheController {
     @Operation(summary = "清空指定缓存名称")
     @DeleteMapping("/clear/{cacheName}")
     public R<Void> clearCacheName(@PathVariable String cacheName) {
+        cacheName = requireCacheName(cacheName);
         List<String> keys = new ArrayList<>();
         ScanOptions options = ScanOptions.scanOptions().match(cacheName + ":*").count(1000).build();
         redisTemplate.execute((RedisCallback<Void>) conn -> {
@@ -164,7 +195,8 @@ public class SysCacheController {
     @DeleteMapping("/clearAll")
     public R<Void> clearAll() {
         List<String> keys = new ArrayList<>();
-        ScanOptions options = ScanOptions.scanOptions().match("*").count(1000).build();
+        // 只清应用缓存命名空间；"*" 会连 Sa-Token 会话、登录失败计数、分布式锁一起删掉
+        ScanOptions options = ScanOptions.scanOptions().match(APP_CACHE_PREFIX + "*").count(1000).build();
         redisTemplate.execute((RedisCallback<Void>) conn -> {
             try (var cursor = conn.scan(options)) {
                 while (cursor.hasNext()) {

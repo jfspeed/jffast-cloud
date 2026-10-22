@@ -15,7 +15,7 @@
  */
 package cn.jfspeed.flow.controller;
 
-import cn.jfspeed.common.security.util.LoginUtil;
+import cn.jfspeed.flow.service.FlowAccessService;
 import cn.jfspeed.flowable.service.FlowService;
 import tools.jackson.databind.json.JsonMapper;
 import org.flowable.task.api.Task;
@@ -26,7 +26,6 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
-import org.mockito.MockedStatic;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
@@ -56,13 +55,16 @@ class WfTaskControllerTest {
 
     @Mock
     private FlowService flowService;
+    @Mock
+    private FlowAccessService flowAccessService;
 
     private MockMvc mockMvc;
 
     @BeforeEach
     void setUp() {
         // MockitoExtension 在 @BeforeEach 才初始化 @Mock
-        WfTaskController controller = new WfTaskController(flowService);
+        when(flowAccessService.currentUserId()).thenReturn("100");
+        WfTaskController controller = new WfTaskController(flowService, flowAccessService);
         JsonMapper objectMapper = JsonMapper.builder().build();
         JacksonJsonHttpMessageConverter converter = new JacksonJsonHttpMessageConverter(objectMapper);
         mockMvc = MockMvcBuilders.standaloneSetup(controller)
@@ -93,20 +95,16 @@ class WfTaskControllerTest {
             when(flowService.listTodoTasks("100", 0, 10)).thenReturn(List.of(task));
             when(flowService.getProcessDefinitionName("pd-1")).thenReturn("请假流程");
 
-            try (MockedStatic<LoginUtil> mocked = mockStatic(LoginUtil.class)) {
-                mocked.when(LoginUtil::getLoginUserId).thenReturn(100L);
-
-                mockMvc.perform(get("/flow/task/todo/page").param("pageNo", "1").param("pageSize", "10"))
-                        .andExpect(status().isOk())
-                        .andExpect(jsonPath("$.code").value(200))
-                        .andExpect(jsonPath("$.data.total").value(1))
-                        .andExpect(jsonPath("$.data.list[0].id").value("t-1"))
-                        .andExpect(jsonPath("$.data.list[0].name").value("主管审批"))
-                        .andExpect(jsonPath("$.data.list[0].processDefinitionName").value("请假流程"))
-                        // 引擎聚合属性不应出现在响应里
-                        .andExpect(jsonPath("$.data.list[0].processVariables").doesNotExist())
-                        .andExpect(jsonPath("$.data.list[0].identityLinks").doesNotExist());
-            }
+            mockMvc.perform(get("/flow/task/todo/page").param("pageNo", "1").param("pageSize", "10"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.code").value(200))
+                    .andExpect(jsonPath("$.data.total").value(1))
+                    .andExpect(jsonPath("$.data.list[0].id").value("t-1"))
+                    .andExpect(jsonPath("$.data.list[0].name").value("主管审批"))
+                    .andExpect(jsonPath("$.data.list[0].processDefinitionName").value("请假流程"))
+                    // 引擎聚合属性不应出现在响应里
+                    .andExpect(jsonPath("$.data.list[0].processVariables").doesNotExist())
+                    .andExpect(jsonPath("$.data.list[0].identityLinks").doesNotExist());
         }
 
         @Test
@@ -117,15 +115,11 @@ class WfTaskControllerTest {
             when(flowService.listCandidateTasks("100", 0, 10)).thenReturn(List.of(task));
             when(flowService.getProcessDefinitionName("pd-1")).thenReturn("请假流程");
 
-            try (MockedStatic<LoginUtil> mocked = mockStatic(LoginUtil.class)) {
-                mocked.when(LoginUtil::getLoginUserId).thenReturn(100L);
-
-                mockMvc.perform(get("/flow/task/candidate/page").param("pageNo", "1").param("pageSize", "10"))
-                        .andExpect(status().isOk())
-                        .andExpect(jsonPath("$.code").value(200))
-                        .andExpect(jsonPath("$.data.list[0].id").value("t-1"))
-                        .andExpect(jsonPath("$.data.list[0].assignee").value("100"));
-            }
+            mockMvc.perform(get("/flow/task/candidate/page").param("pageNo", "1").param("pageSize", "10"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.code").value(200))
+                    .andExpect(jsonPath("$.data.list[0].id").value("t-1"))
+                    .andExpect(jsonPath("$.data.list[0].assignee").value("100"));
         }
     }
 

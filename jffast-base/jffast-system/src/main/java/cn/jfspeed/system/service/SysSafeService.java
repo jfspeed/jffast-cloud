@@ -15,7 +15,6 @@
  */
 package cn.jfspeed.system.service;
 
-import cn.hutool.core.date.LocalDateTimeUtil;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import cn.jfspeed.common.data.base.BaseService;
 import cn.jfspeed.system.entity.SysSafe;
@@ -24,6 +23,7 @@ import org.springframework.stereotype.Service;
 
 import java.time.Duration;
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Map;
 
 
@@ -37,17 +37,19 @@ public class SysSafeService extends BaseService<SysSafeMapper, SysSafe> {
      * 设置密码是否过了有效*
      */
     public void getPwdCycle(Map<String,Object> map, LocalDateTime updatePwdTime){
-        SysSafe safe = baseMapper.selectList(Wrappers.emptyWrapper()).get(0);
-        //获取密码更改周期
+        List<SysSafe> safeList = baseMapper.selectList(Wrappers.emptyWrapper());
+        if (safeList.isEmpty()) {
+            // 未配置安全策略：按「未过期」处理，避免登录被误判为密码过期
+            map.put("pwdCycle", false);
+            map.put("idleTimeSetting", null);
+            return;
+        }
+        SysSafe safe = safeList.get(0);
         Integer pwdCycle = safe.getPwdCycle();
-        //密码有效期，转为天数
         if (updatePwdTime != null){
-            Duration between = LocalDateTimeUtil.between(LocalDateTime.now(), updatePwdTime);
-            //密码是否过了有效*
-            map.put("pwdCycle",false);
-            if (pwdCycle!=0 && between.toDays()>=pwdCycle){
-                map.put("pwdCycle",true);
-            }
+            // 方向必须是从上次改密时间到现在；反过来会得到负值，永远不会判定过期
+            long days = Duration.between(updatePwdTime, LocalDateTime.now()).toDays();
+            map.put("pwdCycle", pwdCycle != null && pwdCycle > 0 && days >= pwdCycle);
         }else {
             map.put("pwdCycle",true);
         }

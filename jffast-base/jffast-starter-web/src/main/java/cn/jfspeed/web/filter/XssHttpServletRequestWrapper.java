@@ -29,8 +29,11 @@ import java.io.InputStreamReader;
 import java.io.UncheckedIOException;
 import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Enumeration;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
@@ -39,7 +42,7 @@ import java.util.Set;
  * XSS请求包装类，用于过滤请求参数与 JSON 请求体中的XSS攻击代码。
  *
  * <ul>
- *   <li>form/query 参数、请求头：直接清洗取值（见 {@link XssUtil#clean}）；</li>
+ *   <li>form/query 参数、请求头（{@code getHeader} / {@code getHeaders}）：直接清洗取值（见 {@link XssUtil#clean}）；</li>
  *   <li>JSON 请求体（Content-Type 含 {@code json}）：解析后递归清洗所有字符串值，
  *       {@code jsonSkipFields} 豁免的属性（如携带代码/模板的 bpmnXml、contentTemplate）跳过清洗。</li>
  * </ul>
@@ -177,5 +180,18 @@ public class XssHttpServletRequestWrapper extends HttpServletRequestWrapper {
     public String getHeader(String name) {
         String value = super.getHeader(name);
         return XssUtil.clean(value);
+    }
+
+    @Override
+    public Enumeration<String> getHeaders(String name) {
+        Enumeration<String> values = super.getHeaders(name);
+        if (values == null) {
+            return null;
+        }
+        List<String> cleanedValues = new ArrayList<>();
+        while (values.hasMoreElements()) {
+            cleanedValues.add(XssUtil.clean(values.nextElement()));
+        }
+        return Collections.enumeration(cleanedValues);
     }
 }

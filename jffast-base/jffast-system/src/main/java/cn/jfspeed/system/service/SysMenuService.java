@@ -33,6 +33,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import jakarta.annotation.Resource;
+import java.io.Serializable;
 import java.util.*;
 
 /**
@@ -40,6 +41,10 @@ import java.util.*;
  */
 @Service
 public class SysMenuService extends BaseService<SysMenuMapper, SysMenu>{
+
+    /** 超管全量按钮权限缓存（菜单定义变更时失效） */
+    private static final String CACHE_ALL_BTN_PERM = BaseConstant.CACHE_PREFIX + "menu:allBtnPerm";
+    private static final long ALL_BTN_PERM_TTL = 3600;
 
     @Resource
     private SysRoleMenuService sysRoleMenuService;
@@ -67,6 +72,65 @@ public class SysMenuService extends BaseService<SysMenuMapper, SysMenu>{
             menuList = baseMapper.selectMenuListByRoleId(map);
         }
         return menuList;
+    }
+
+    /** 按多个角色取菜单并集（同一菜单只返回一次） */
+    public List<SysMenu> selectMenuListByRoleIds(List<Long> roleIds) {
+        if (roleIds == null || roleIds.isEmpty()) {
+            return new ArrayList<>();
+        }
+        Map<String, Object> map = new HashMap<>();
+        map.put("roleIds", roleIds);
+        return baseMapper.selectMenuListByRoleIds(map);
+    }
+
+    /** 超管按钮权限全集（带 TTL 缓存，避免每次鉴权都全表查询） */
+    @SuppressWarnings("unchecked")
+    public List<String> listAllBtnPerm() {
+        Object cached = RedisUtil.get(CACHE_ALL_BTN_PERM);
+        if (cached instanceof List) {
+            return (List<String>) cached;
+        }
+        List<String> perms = selectMenuList(new HashMap<>()).stream()
+                .filter(menu -> "F".equals(menu.getType()))
+                .map(SysMenu::getPerms)
+                .filter(StrUtil::isNotBlank)
+                .distinct()
+                .collect(java.util.stream.Collectors.toList());
+        RedisUtil.set(CACHE_ALL_BTN_PERM, perms, ALL_BTN_PERM_TTL);
+        return perms;
+    }
+
+    private void clearPermissionCaches() {
+        sysRoleMenuService.clearAllRoleCache();
+        RedisUtil.del(CACHE_ALL_BTN_PERM);
+    }
+
+    @Override
+    public boolean save(SysMenu entity) {
+        boolean result = super.save(entity);
+        if (result) {
+            clearPermissionCaches();
+        }
+        return result;
+    }
+
+    @Override
+    public boolean updateById(SysMenu entity) {
+        boolean result = super.updateById(entity);
+        if (result) {
+            clearPermissionCaches();
+        }
+        return result;
+    }
+
+    @Override
+    public boolean removeById(Serializable id) {
+        boolean result = super.removeById(id);
+        if (result) {
+            clearPermissionCaches();
+        }
+        return result;
     }
 
     public List<SysMenu> selectMenuListFullPath(Map<String,Object> map) {
@@ -195,31 +259,14 @@ public class SysMenuService extends BaseService<SysMenuMapper, SysMenu>{
         return routerPath;
     }
 
+    /**
+     * 角色-菜单绑定变更后失效该角色的权限/菜单缓存。
+     * <p>不再写入无 TTL 的 {@code CACHE_ROLE_PERM_LIST} 哈希：旧实现先读 1h 缓存
+     * 再写入永不失效的哈希，绑定变了权限也永远停在旧值。读取端统一走带 TTL
+     * 的 {@code jffast:role:perms:{roleId}}。</p>
+     */
     public void updateRolePerm(Long roleId){
-        List<String> permList  = sysRoleMenuService.listAllBtnPerm(roleId);
-        RedisUtil.hset(BaseConstant.CACHE_ROLE_PERM_LIST,roleId+"",permList);
-
-        List<Long> menuids = sysRoleMenuService.listAllMenuIdList(roleId);
-        RedisUtil.hset(BaseConstant.CACHE_ALL_MENU_ID_LIST,roleId+"",menuids);
-    }
-
-    public void updatePerm(String oldPerm,String newPerm){
-        Map<String, Object> map = RedisUtil.hmget(BaseConstant.CACHE_ROLE_PERM_LIST);
-        for (String key : map.keySet()) {
-            List<String> permList = (List<String>) map.get(key);
-            int index = permList.indexOf(oldPerm);
-            if (index != -1){
-                permList.set(index,newPerm);
-            }
-        }
-        RedisUtil.hmset(BaseConstant.CACHE_ROLE_PERM_LIST,map);
-    }
-
-    public void deleteRolePerm(Long roleId){
-        // 写入端(L200)用 `roleId + ""` 的 String 形式；用 Long 直接当 key 会
-        // 被 StringRedisSerializer 拒(ClassCastException)并让整个删除接口 500
-        //（2026-10-17 浏览器实测回归：删除角色弹「服务器繁忙」且行不消失）。
-        RedisUtil.hdel(BaseConstant.CACHE_ROLE_PERM_LIST, String.valueOf(roleId));
+        sysRoleMenuService.clearRoleCache(roleId);
     }
 
     @Transactional(rollbackFor = Exception.class)

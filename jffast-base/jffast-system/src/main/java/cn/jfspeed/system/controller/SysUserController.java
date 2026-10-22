@@ -17,6 +17,7 @@ package cn.jfspeed.system.controller;
 
 
 import cn.dev33.satoken.annotation.SaCheckPermission;
+import cn.dev33.satoken.stp.StpUtil;
 import cn.hutool.core.convert.Convert;
 import cn.hutool.core.util.StrUtil;
 import cn.jfspeed.common.security.spi.LoginPolicyProvider;
@@ -27,6 +28,7 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import cn.jfspeed.system.entity.SysLog;
 import cn.jfspeed.system.service.SysLogService;
 import cn.jfspeed.system.domain.dto.SysPasswordRequest;
+import cn.jfspeed.system.domain.dto.SysResetPasswordRequest;
 import cn.jfspeed.system.domain.dto.SysUserExcel;
 import cn.jfspeed.system.domain.dto.SysUserImportResult;
 import cn.jfspeed.system.domain.dto.SysUserProfileRequest;
@@ -36,13 +38,19 @@ import cn.jfspeed.system.entity.SysRole;
 import cn.jfspeed.system.entity.SysTask;
 import cn.jfspeed.common.core.base.BaseConstant;
 import cn.jfspeed.common.core.config.JfFastSystemProperties;
+import cn.jfspeed.common.core.exception.BusinessException;
 import cn.jfspeed.redis.util.RedisUtil;
 import cn.jfspeed.common.data.base.BaseController;
 import cn.jfspeed.common.security.util.LoginUtil;
 import cn.jfspeed.common.core.util.page.PageReq;
 import cn.jfspeed.system.entity.SysUser;
 import cn.jfspeed.file.service.FileStorageService;
+import cn.jfspeed.security.util.DataPermissionSqlBuilder;
+import cn.jfspeed.system.service.SysDeptScopeQuery;
+import cn.jfspeed.system.service.SysDeptService;
+import cn.jfspeed.system.service.SysRoleService;
 import cn.jfspeed.system.service.SysSafeService;
+import cn.jfspeed.system.service.SysTaskContext;
 import cn.jfspeed.system.service.SysTaskRunner;
 import cn.jfspeed.system.service.SysTaskService;
 import cn.jfspeed.system.service.SysUserService;
@@ -75,8 +83,11 @@ import java.security.spec.InvalidKeySpecException;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
@@ -97,6 +108,9 @@ public class SysUserController extends BaseController<SysUserService,SysUser> {
     /** 异步处理批大小（分批转 Excel / 分批入库并回报进度） */
     private static final int ASYNC_BATCH_SIZE = 500;
 
+    /** 单次导入行数上限：同步/异步共用，防止超大文件拖垮内存与数据库 */
+    private static final int IMPORT_MAX_ROWS = 10000;
+
     @Resource
     private SysSafeService sysSafeService;
     @Resource
@@ -107,6 +121,12 @@ public class SysUserController extends BaseController<SysUserService,SysUser> {
     private SysTaskService sysTaskService;
     @Resource
     private SysTaskRunner sysTaskRunner;
+    @Resource
+    private SysRoleService sysRoleService;
+    @Resource
+    private SysDeptService sysDeptService;
+    @Resource
+    private SysDeptScopeQuery sysDeptScopeQuery;
     /** 初始密码（jffast.system.init-password）：重置密码写入值 + 新密码禁用值的比对基准 */
     @Resource
     private JfFastSystemProperties jfFastSystemProperties;
@@ -133,6 +153,9 @@ public class SysUserController extends BaseController<SysUserService,SysUser> {
         } else {
             if (user.getUpdatePwdTime() == null){
                 SysUser byId = service.getById(user.getId());
+                if (byId == null) {
+                    return R.error("用户不存在");
+                }
                 user.setUpdatePwdTime(byId.getUpdatePwdTime());
             }
             sysSafeService.getPwdCycle(map,user.getUpdatePwdTime());
@@ -193,8 +216,13 @@ public class SysUserController extends BaseController<SysUserService,SysUser> {
     @SaCheckPermission(orRole = BaseConstant.ROLE_SUPER_ADMIN, value = "system:user:add")
     @Operation(summary = "导入用户Excel（密码为初始密码）")
     public R<SysUserImportResult> importExcel(@RequestParam("file") MultipartFile file) throws IOException {
-        List<SysUserExcel> rows = ExcelUtil.read(file.getInputStream(), SysUserExcel.class);
-        return R.success(service.importUsers(rows));
+        try (InputStream in = file.getInputStream()) {
+            List<SysUserExcel> rows = ExcelUtil.read(in, SysUserExcel.class);
+            if (rows.size() > IMPORT_MAX_ROWS) {
+                return R.error("单次导入不能超过 " + IMPORT_MAX_ROWS + " 行");
+            }
+            return R.success(service.importUsers(rows));
+        }
     }
 
     @PostMapping("/export-async")
@@ -203,8 +231,12 @@ public class SysUserController extends BaseController<SysUserService,SysUser> {
     @Idempotent(expire = 5)
     @Operation(summary = "异步导出用户Excel")
     public R exportAsync(@RequestParam Map<String, Object> map) {
+        // 异步线程没有登录态：提交前按注解元数据固化数据权限片段，解析失败即中止且不创建任务
+        String dataScopeSql = DataPermissionSqlBuilder.resolve(
+                SysUserService.class, "listForExport", Map.class, int.class);
+        Long operatorId = LoginUtil.getLoginUserId();
         SysTask task = sysTaskService.createTask("export", "user", "用户异步导出");
-        sysTaskRunner.submit(() -> {
+        sysTaskRunner.submit(new SysTaskContext(operatorId, dataScopeSql), () -> {
             sysTaskService.markRunning(task.getId());
             try {
                 List<SysUser> list = service.listForExport(map, ASYNC_EXPORT_MAX_ROWS);
@@ -246,7 +278,7 @@ public class SysUserController extends BaseController<SysUserService,SysUser> {
         SysTask task = sysTaskService.createTask("import", "user", "用户异步导入");
         Path temp = sysTaskRunner.taskDir().resolve("import-" + task.getId() + ".xlsx");
         file.transferTo(temp.toFile());
-        sysTaskRunner.submit(() -> {
+        sysTaskRunner.submit(new SysTaskContext(LoginUtil.getLoginUserId(), null), () -> {
             sysTaskService.markRunning(task.getId());
             try {
                 List<SysUserExcel> rows;
@@ -290,11 +322,14 @@ public class SysUserController extends BaseController<SysUserService,SysUser> {
     @SaCheckPermission(orRole = BaseConstant.ROLE_SUPER_ADMIN, value = "system:user:view")
     @Operation(summary = "根据id获取用户")
     public R<SysUser> getById(@PathVariable("id")Long id) {
-        SysUser user = service.getUser(id, null, null);
-        if (user != null) {
-            user.setPassword(null);
-            user.setSalt(null);
+        SysUser user;
+        try {
+            user = service.getScopedUser(id);
+        } catch (BusinessException e) {
+            return R.error(e.getCode(), e.getMessage());
         }
+        user.setPassword(null);
+        user.setSalt(null);
         return R.success(user);
     }
 
@@ -305,14 +340,39 @@ public class SysUserController extends BaseController<SysUserService,SysUser> {
     @Idempotent(expire = 5, message = "请勿重复提交新增用户请求")
     @Operation(summary = "新增用户")
     public R insert(@RequestBody @Validated SysUserSaveRequest req) throws NoSuchAlgorithmException, InvalidKeySpecException {
+        if (req.getId() != null) {
+            return R.error("新增用户不允许指定用户ID");
+        }
+        if (StrUtil.isBlank(req.getPassword())) {
+            return R.error("密码不能为空");
+        }
+        String authError = validateCreateAuthorization(req);
+        if (authError != null) {
+            return R.error(403, authError);
+        }
+        if (isCurrentSuperAdmin()) {
+            if (req.getDeptId() != null && sysDeptService.getById(req.getDeptId()) == null) {
+                return R.error(400, "部门不存在");
+            }
+        } else {
+            if (req.getDeptId() == null) {
+                return R.error(403, "请指定数据范围内的部门");
+            }
+            if (sysDeptScopeQuery.findVisibleDept(req.getDeptId()) == null) {
+                return R.error(403, "部门不存在或无权使用该部门");
+            }
+        }
+        if (BaseConstant.SUPER_ADMIN.equals(req.getUserName()) && !isCurrentSuperAdmin()) {
+            return R.error(403, "无权创建超级管理员账号");
+        }
         SysUser user = toUser(req);
-        if (service.checkUserNameAndPhone(user.getUserName(), user.getPhone(), user.getId())) {
+        if (service.checkUserNameAndPhone(user.getUserName(), user.getPhone(), null)) {
             return R.error("用户名或手机号码已存在");
         }
         String password = RSAUtil.decryptPwdWithTimestamp(req.getPassword());
         password = EncryptionUtil.getEncryptPassword(password);
         user.setPassword(password);
-        service.saveUser(user);
+        service.saveUser(user, req.getRoleList() != null, req.getDeptList() != null);
         return R.success();
     }
 
@@ -323,12 +383,39 @@ public class SysUserController extends BaseController<SysUserService,SysUser> {
     @Idempotent(expire = 5)
     @Operation(summary = "修改用户")
     public R update(@RequestBody @Validated SysUserSaveRequest req) {
+        if (req.getId() == null) {
+            return R.error("用户ID不能为空");
+        }
+        SysUser target;
+        try {
+            target = service.getScopedUser(req.getId());
+        } catch (BusinessException e) {
+            return R.error(e.getCode(), e.getMessage());
+        }
+        String manageError = validateManageable(target);
+        if (manageError != null) {
+            return R.error(403, manageError);
+        }
+        String authError = validateUpdateAuthorization(target, req);
+        if (authError != null) {
+            return R.error(403, authError);
+        }
+        if (isCurrentSuperAdmin() && req.getDeptId() != null
+                && sysDeptService.getById(req.getDeptId()) == null) {
+            return R.error(400, "部门不存在");
+        }
+        if (BaseConstant.SUPER_ADMIN.equals(req.getUserName())
+                && !BaseConstant.SUPER_ADMIN.equals(target.getUserName())
+                && !isCurrentSuperAdmin()) {
+            return R.error(403, "无权使用超级管理员用户名");
+        }
         SysUser user = toUser(req);
         if (service.checkUserNameAndPhone(user.getUserName(), user.getPhone(), user.getId())) {
             return R.error("用户名或手机号码已存在");
         }
-        service.saveUser(user);
+        service.saveUser(user, req.getRoleList() != null, req.getDeptList() != null);
         if (user.getId().equals(loginId())) {
+            // 自我更新已禁止改角色/部门/deptId，此处只刷新非授权字段
             SysUser userById = service.getUser(user.getId(), null, null);
             service.setDataScope(userById);
             LoginUtil.updateUser(userById);
@@ -341,11 +428,21 @@ public class SysUserController extends BaseController<SysUserService,SysUser> {
     @SaCheckPermission(orRole = BaseConstant.ROLE_SUPER_ADMIN, value = "system:user:delete")
     @Operation(summary = "删除用户")
     public R delete(@PathVariable("id") Long id) {
-        SysUser user = service.getById(id);
-        if (user != null && BaseConstant.SUPER_ADMIN.equals(user.getUserName())) {
-            return R.error("admin用户禁止删除");
+        if (id.equals(loginId())) {
+            return R.error(403, "不能删除当前登录用户");
         }
-        service.removeById(id);
+        SysUser user;
+        try {
+            user = service.getScopedUser(id);
+        } catch (BusinessException e) {
+            return R.error(e.getCode(), e.getMessage());
+        }
+        String manageError = validateManageable(user);
+        if (manageError != null) {
+            return R.error(403, manageError);
+        }
+        service.deleteUser(id);
+        kickoutQuietly(id);
         return R.success();
     }
 
@@ -356,11 +453,8 @@ public class SysUserController extends BaseController<SysUserService,SysUser> {
     @Idempotent(expire = 5)
     @Operation(summary = "修改密码")
     public R updatePassword(@RequestBody @Validated SysPasswordRequest passwordDto) throws InvalidKeySpecException, NoSuchAlgorithmException {
-        // 仅允许修改当前登录用户本人的密码（目标始终为 loginId，请求体 userId 可选且必须一致）
+        // 仅允许修改当前登录用户本人的密码（目标始终为登录态，不接受请求体指定用户）
         Long currentId = loginId();
-        if (passwordDto.getUserId() != null && !passwordDto.getUserId().equals(currentId)) {
-            return R.error("只能修改本人密码");
-        }
         String oldPassword = RSAUtil.decryptPwdWithTimestamp(passwordDto.getOldPassword());
         String newPassword = RSAUtil.decryptPwdWithTimestamp(passwordDto.getNewPassword());
         if (StrUtil.isEmpty(oldPassword) || StrUtil.isEmpty(newPassword)){
@@ -401,13 +495,16 @@ public class SysUserController extends BaseController<SysUserService,SysUser> {
     @PostMapping("/resetPassword")
     @Idempotent(expire = 5)
     @Operation(summary = "重置密码（生成随机强口令并在响应中一次性返回）")
-    public R resetPassword(@RequestBody @Validated SysPasswordRequest passwordDto) {
-        if (passwordDto.getUserId() == null) {
-            return R.error("用户ID不能为空");
+    public R resetPassword(@RequestBody @Validated SysResetPasswordRequest req) {
+        SysUser user;
+        try {
+            user = service.getScopedUser(req.getUserId());
+        } catch (BusinessException e) {
+            return R.error(e.getCode(), e.getMessage());
         }
-        SysUser user = service.getById(passwordDto.getUserId());
-        if (user == null){
-            return R.error("用户不存在");
+        String manageError = validateManageable(user);
+        if (manageError != null) {
+            return R.error(403, manageError);
         }
         // 重置一律生成随机强口令，不再写入 init-password：
         // 否则所有被重置的账号会共用同一个（可能已随仓库公开的）口令，
@@ -418,9 +515,16 @@ public class SysUserController extends BaseController<SysUserService,SysUser> {
         updateWrapper.set("password", password);
         updateWrapper.set("update_pwd_time", LocalDateTime.now());
         updateWrapper.eq("id",user.getId());
-        service.update(updateWrapper);
+        if (!service.update(updateWrapper)) {
+            return R.error("密码重置失败");
+        }
+        kickoutQuietly(user.getId());
         // 一次性返回明文，供操作者转告用户；DB 只存加密值
-        return R.success(rawPassword);
+        Map<String, Object> data = new HashMap<>();
+        data.put("userId", user.getId());
+        data.put("userName", user.getUserName());
+        data.put("password", rawPassword);
+        return R.success(data);
     }
 
     @SLog(title = "解锁账号")
@@ -428,9 +532,15 @@ public class SysUserController extends BaseController<SysUserService,SysUser> {
     @PostMapping("/unlock")
     @Operation(summary = "解锁账号（清除登录失败计数）")
     public R unlock(@RequestParam Long userId) {
-        SysUser user = service.getById(userId);
-        if (user == null) {
-            return R.error("用户不存在");
+        SysUser user;
+        try {
+            user = service.getScopedUser(userId);
+        } catch (BusinessException e) {
+            return R.error(e.getCode(), e.getMessage());
+        }
+        String manageError = validateManageable(user);
+        if (manageError != null) {
+            return R.error(403, manageError);
         }
         RedisUtil.del(BaseConstant.CACHE_ERROR_COUNT + user.getUserName());
         return R.success("账号解锁成功");
@@ -453,6 +563,137 @@ public class SysUserController extends BaseController<SysUserService,SysUser> {
         return hasUpper && hasLower && hasDigit && hasSpecial;
     }
 
+    /** 当前登录用户是否为超级管理员（角色码或内置超管角色 ID 任一命中） */
+    private boolean isCurrentSuperAdmin() {
+        return LoginUtil.getRoleCodeList().contains(BaseConstant.ROLE_SUPER_ADMIN)
+                || LoginUtil.getRoleIdList().contains(BaseConstant.ROLE_ID_SUPER_ADMIN_LONG);
+    }
+
+    /** 目标用户是否为超级管理员：内置用户名或超管角色 */
+    private boolean isSuperAdminUser(SysUser user) {
+        if (BaseConstant.SUPER_ADMIN.equals(user.getUserName())) {
+            return true;
+        }
+        return user.getRoleList() != null && user.getRoleList().stream()
+                .anyMatch(role -> role != null && BaseConstant.ROLE_ID_SUPER_ADMIN_LONG.equals(role.getId()));
+    }
+
+    /**
+     * 非超管不得修改/删除/重置/解锁超级管理员账号，且只能操作角色与数据范围均不高于自己的目标
+     */
+    private String validateManageable(SysUser target) {
+        if (isSuperAdminUser(target) && !isCurrentSuperAdmin()) {
+            return "无权操作超级管理员账号";
+        }
+        if (isCurrentSuperAdmin()) {
+            return null;
+        }
+        SysRoleService.OperatorContext operator = sysRoleService.loadOperatorContext();
+        List<SysRole> targetRoles = target.getRoleList() == null ? List.of() : target.getRoleList();
+        Set<Long> targetRoleIds = targetRoles.stream()
+                .filter(Objects::nonNull)
+                .map(SysRole::getId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+        if (!new HashSet<>(operator.roleIds()).containsAll(targetRoleIds)) {
+            return "无权操作该用户";
+        }
+        int targetRank = targetRoles.stream()
+                .filter(Objects::nonNull)
+                .mapToInt(role -> SysRoleService.roleRank(role.getDataScope()))
+                .max().orElse(0);
+        if (targetRank > operator.rank()) {
+            return "无权操作该用户";
+        }
+        return null;
+    }
+
+    /** 创建：非超管不得分配任何角色/部门（null 与 [] 等价空） */
+    private String validateCreateAuthorization(SysUserSaveRequest req) {
+        if (isCurrentSuperAdmin()) {
+            return null;
+        }
+        if (hasAnyId(req.getRoleList()) || hasAnyId(req.getDeptList())) {
+            return "无权分配角色或部门";
+        }
+        return null;
+    }
+
+    /** 更新：自我改集合一律拒绝；非超管改他人集合一律拒绝；admin 账号的角色不可改 */
+    private String validateUpdateAuthorization(SysUser target, SysUserSaveRequest req) {
+        boolean self = target.getId().equals(loginId());
+        boolean superAdmin = isCurrentSuperAdmin();
+
+        if (req.getRoleList() != null && !sameRoleSet(req.getRoleList(), target.getRoleList())) {
+            if (self) {
+                return "不能修改自己的角色或部门";
+            }
+            if (!superAdmin) {
+                return "无权分配角色或部门";
+            }
+            if (BaseConstant.SUPER_ADMIN.equals(target.getUserName())) {
+                return "内置超管账号的角色不允许修改";
+            }
+        }
+        if (req.getDeptList() != null && !sameDeptSet(req.getDeptList(), target.getDeptList())) {
+            if (self) {
+                return "不能修改自己的角色或部门";
+            }
+            if (!superAdmin) {
+                return "无权分配角色或部门";
+            }
+        }
+        if (req.getDeptId() != null && !Objects.equals(req.getDeptId(), target.getDeptId())) {
+            if (self) {
+                return "不能修改自己的部门";
+            }
+            if (!superAdmin) {
+                return "无权修改该用户部门";
+            }
+        }
+        return null;
+    }
+
+    private static boolean hasAnyId(List<SysUserSaveRequest.IdRef> list) {
+        return list != null && list.stream().anyMatch(item -> item != null && item.getId() != null);
+    }
+
+    private static boolean sameRoleSet(List<SysUserSaveRequest.IdRef> requested, List<SysRole> current) {
+        Set<Long> requestedIds = idRefIds(requested);
+        Set<Long> currentIds = current == null ? new HashSet<>() : current.stream()
+                .filter(Objects::nonNull).map(SysRole::getId).filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+        return requestedIds.equals(currentIds);
+    }
+
+    private static boolean sameDeptSet(List<SysUserSaveRequest.IdRef> requested, List<SysDept> current) {
+        Set<Long> requestedIds = idRefIds(requested);
+        Set<Long> currentIds = current == null ? new HashSet<>() : current.stream()
+                .filter(Objects::nonNull).map(SysDept::getId).filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+        return requestedIds.equals(currentIds);
+    }
+
+    private static Set<Long> idRefIds(List<SysUserSaveRequest.IdRef> refs) {
+        if (refs == null) {
+            return new HashSet<>();
+        }
+        return refs.stream()
+                .filter(Objects::nonNull)
+                .map(SysUserSaveRequest.IdRef::getId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+    }
+
+    /** 删除/重置后踢下线：失败不回滚业务，只记录告警 */
+    private void kickoutQuietly(Long userId) {
+        try {
+            StpUtil.kickout(userId);
+        } catch (Exception e) {
+            log.warn("踢下线失败，userId={}", userId, e);
+        }
+    }
+
     /** DTO → 实体：只映射白名单字段，不暴露 salt/createBy/dataScope 等 */
     private SysUser toUser(SysUserSaveRequest req) {
         SysUser user = new SysUser();
@@ -468,9 +709,11 @@ public class SysUserController extends BaseController<SysUserService,SysUser> {
         if (req.getRoleList() != null) {
             user.setRoleList(req.getRoleList().stream()
                     .filter(r -> r != null && r.getId() != null)
-                    .map(r -> {
+                    .map(SysUserSaveRequest.IdRef::getId)
+                    .distinct()
+                    .map(roleId -> {
                         SysRole role = new SysRole();
-                        role.setId(r.getId());
+                        role.setId(roleId);
                         return role;
                     })
                     .collect(Collectors.toList()));
@@ -478,9 +721,11 @@ public class SysUserController extends BaseController<SysUserService,SysUser> {
         if (req.getDeptList() != null) {
             user.setDeptList(req.getDeptList().stream()
                     .filter(d -> d != null && d.getId() != null)
-                    .map(d -> {
+                    .map(SysUserSaveRequest.IdRef::getId)
+                    .distinct()
+                    .map(deptId -> {
                         SysDept dept = new SysDept();
-                        dept.setId(d.getId());
+                        dept.setId(deptId);
                         return dept;
                     })
                     .collect(Collectors.toList()));
@@ -525,10 +770,10 @@ public class SysUserController extends BaseController<SysUserService,SysUser> {
     public R updateProfile(@RequestBody @Validated SysUserProfileRequest req) {
         Long currentId = loginId();
         if (req.getId() == null || !req.getId().equals(currentId)) {
-            return R.error("只能修改本人资料");
+            return R.error(403, "只能修改本人资料");
         }
         if (StrUtil.isNotBlank(req.getPhone()) && service.checkUserNameAndPhone(null, req.getPhone(), currentId)) {
-            return R.error("手机号码已被占用");
+            return R.error(400, "手机号码已被占用");
         }
         SysUser update = new SysUser();
         update.setId(currentId);

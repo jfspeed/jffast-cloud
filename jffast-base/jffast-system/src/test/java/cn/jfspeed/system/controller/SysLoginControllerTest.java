@@ -49,6 +49,8 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mockStatic;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -190,7 +192,7 @@ class SysLoginControllerTest {
                 mocked.when(LoginUtil::getRoleIdList).thenReturn(roleIdList);
                 mocked.when(() -> LoginUtil.getPermList(any())).thenReturn(Arrays.asList("system:user:view"));
 
-                when(sysMenuService.selectMenuList(any())).thenReturn(new ArrayList<>());
+                when(sysMenuService.selectMenuListByRoleIds(roleIdList)).thenReturn(new ArrayList<>());
                 when(sysMenuService.buildMenus(any())).thenReturn(new ArrayList<>());
 
                 mockMvc.perform(get("/sys/getUserInfo"))
@@ -198,6 +200,69 @@ class SysLoginControllerTest {
                         .andExpect(jsonPath("$.code").value(200))
                         .andExpect(jsonPath("$.data.user.userName").value("admin"))
                         .andExpect(jsonPath("$.data.permissions[0]").value("system:user:view"));
+
+                verify(sysMenuService).selectMenuListByRoleIds(roleIdList);
+            }
+        }
+
+        @Test
+        @DisplayName("无角色应返回空菜单且不按角色查询菜单")
+        void shouldReturnEmptyMenusWhenNoRoles() throws Exception {
+            SysUser user = buildUser(2L, "norole");
+            try (MockedStatic<LoginUtil> mocked = mockStatic(LoginUtil.class)) {
+                mocked.when(LoginUtil::getLoginSysUser).thenReturn(user);
+                mocked.when(LoginUtil::getRoleIdList).thenReturn(Collections.emptyList());
+                mocked.when(() -> LoginUtil.getPermList(any())).thenReturn(Collections.emptyList());
+                when(sysMenuService.buildMenus(any())).thenReturn(new ArrayList<>());
+
+                mockMvc.perform(get("/sys/getUserInfo"))
+                        .andExpect(status().isOk())
+                        .andExpect(jsonPath("$.code").value(200))
+                        .andExpect(jsonPath("$.data.menuRoutes").isEmpty());
+
+                verify(sysMenuService, never()).selectMenuListByRoleIds(any());
+                verify(sysMenuService, never()).selectMenuList(any());
+            }
+        }
+
+        @Test
+        @DisplayName("多角色应按全部角色查询菜单并集")
+        void shouldQueryMenusByAllRoleIds() throws Exception {
+            SysUser user = buildUser(3L, "multi");
+            try (MockedStatic<LoginUtil> mocked = mockStatic(LoginUtil.class)) {
+                mocked.when(LoginUtil::getLoginSysUser).thenReturn(user);
+                List<Long> roleIdList = Arrays.asList(2L, 3L);
+                mocked.when(LoginUtil::getRoleIdList).thenReturn(roleIdList);
+                mocked.when(() -> LoginUtil.getPermList(any())).thenReturn(Collections.emptyList());
+                when(sysMenuService.selectMenuListByRoleIds(roleIdList)).thenReturn(new ArrayList<>());
+                when(sysMenuService.buildMenus(any())).thenReturn(new ArrayList<>());
+
+                mockMvc.perform(get("/sys/getUserInfo"))
+                        .andExpect(status().isOk())
+                        .andExpect(jsonPath("$.code").value(200));
+
+                verify(sysMenuService).selectMenuListByRoleIds(roleIdList);
+            }
+        }
+
+        @Test
+        @DisplayName("超管应走全量菜单查询而不是角色并集")
+        void shouldQueryAllMenusForSuperAdmin() throws Exception {
+            SysUser user = buildUser(1L, "admin");
+            try (MockedStatic<LoginUtil> mocked = mockStatic(LoginUtil.class)) {
+                mocked.when(LoginUtil::getLoginSysUser).thenReturn(user);
+                List<Long> roleIdList = Collections.singletonList(BaseConstant.ROLE_ID_SUPER_ADMIN_LONG);
+                mocked.when(LoginUtil::getRoleIdList).thenReturn(roleIdList);
+                mocked.when(() -> LoginUtil.getPermList(any())).thenReturn(Collections.emptyList());
+                when(sysMenuService.selectMenuList(any())).thenReturn(new ArrayList<>());
+                when(sysMenuService.buildMenus(any())).thenReturn(new ArrayList<>());
+
+                mockMvc.perform(get("/sys/getUserInfo"))
+                        .andExpect(status().isOk())
+                        .andExpect(jsonPath("$.code").value(200));
+
+                verify(sysMenuService).selectMenuList(any());
+                verify(sysMenuService, never()).selectMenuListByRoleIds(any());
             }
         }
     }

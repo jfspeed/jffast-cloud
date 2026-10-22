@@ -17,6 +17,7 @@ package cn.jfspeed.system.service;
 
 import cn.hutool.core.util.StrUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import cn.jfspeed.common.core.exception.BusinessException;
 import cn.jfspeed.system.domain.dto.SysLogExcel;
 import cn.jfspeed.system.domain.dto.SysLogQueryRequest;
 import cn.jfspeed.common.data.base.BaseService;
@@ -119,9 +120,20 @@ public class SysLogService extends BaseService<SysLogMapper, SysLog>{
     }
 
     /**
+     * 按天统计日志趋势（总数 / 成功数）。
+     */
+    public List<Map<String, Object>> dailyTrend(LocalDateTime start) {
+        return baseMapper.selectDailyTrend(start);
+    }
+
+    /**
      * 清理指定天数前的日志
      */
     public int cleanLogs(int days) {
+        if (days < 1) {
+            // minusDays(0)/minusDays(负数) 会命中全部日志，属于不可恢复的误删
+            throw new BusinessException("清理天数必须大于 0");
+        }
         LocalDateTime before = LocalDateTime.now().minusDays(days);
         return baseMapper.delete(new LambdaQueryWrapper<SysLog>()
                 .lt(SysLog::getCreateTime, before));

@@ -455,6 +455,26 @@ public class FlowService {
         return taskService.createTaskQuery().taskId(taskId).singleResult();
     }
 
+    /**
+     * 指定用户是否为该任务的候选人（任务池模式）。
+     */
+    public boolean isTaskCandidate(String taskId, String userId) {
+        return taskService.createTaskQuery()
+                .taskId(taskId)
+                .taskCandidateUser(userId)
+                .count() > 0;
+    }
+
+    /**
+     * 指定用户是否参与过该流程实例（任一历史任务的办理人）。
+     */
+    public boolean isProcessParticipant(String processInstanceId, String userId) {
+        return historyService.createHistoricTaskInstanceQuery()
+                .processInstanceId(processInstanceId)
+                .taskAssignee(userId)
+                .count() > 0;
+    }
+
     // ─── 历史 ──────────────────────────────────────────
 
     /**

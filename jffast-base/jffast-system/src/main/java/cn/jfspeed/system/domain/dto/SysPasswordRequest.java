@@ -31,6 +31,4 @@ public class SysPasswordRequest implements Serializable {
     private String oldPassword;
     @NotBlank(message = "新密码不能为空")
     private String newPassword;
-    /** 仅重置密码必填；本人改密可不传，服务端始终以登录态为准 */
-    private Long userId;
 }

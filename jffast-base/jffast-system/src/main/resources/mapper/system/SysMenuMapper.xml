@@ -28,6 +28,21 @@
         </if>
         order by parent_id,sort
     </select>
+    <select id="selectMenuListByRoleIds" resultType="cn.jfspeed.system.entity.SysMenu">
+        <include refid="selectMenuList"/>
+        where b.role_id in
+        <foreach collection="roleIds" item="roleId" open="(" separator="," close=")">
+            #{roleId}
+        </foreach>
+        <if test="name != null and name != ''">
+            AND name like concat('%', #{name}, '%')
+        </if>
+        <if test="state != null and state != ''">
+            AND state = #{state}
+        </if>
+        GROUP BY a.id
+        order by parent_id,sort
+    </select>
     <select id="selectMenuListByPermList" resultType="cn.jfspeed.system.entity.SysMenu">
         select a.id,parent_id,name,type,url,path,state,ifnull(perms,'') as perms,icon, sort,visible,active_menu
         from sys_menu a

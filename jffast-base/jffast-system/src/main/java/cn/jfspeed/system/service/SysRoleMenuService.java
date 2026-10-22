@@ -15,8 +15,11 @@
  */
 package cn.jfspeed.system.service;
 
+import cn.hutool.core.util.StrUtil;
+import com.baomidou.mybatisplus.core.conditions.Wrapper;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import cn.jfspeed.common.core.base.BaseConstant;
 import cn.jfspeed.redis.util.RedisUtil;
 import cn.jfspeed.system.domain.dto.SysRoleMenuResponse;
 import cn.jfspeed.system.entity.SysRoleMenu;
@@ -25,6 +28,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
+import java.util.Objects;
 import java.util.stream.Collectors;
 
 /**
@@ -60,7 +64,11 @@ public class SysRoleMenuService extends ServiceImpl<SysRoleMenuMapper, SysRoleMe
         }
 
         List<SysRoleMenuResponse> sysRoleMenuDTOS = baseMapper.listAllBtnPerm(roleId);
-        List<String> perms = sysRoleMenuDTOS.stream().map(SysRoleMenuResponse::getPerms).collect(Collectors.toList());
+        List<String> perms = sysRoleMenuDTOS.stream()
+                .map(SysRoleMenuResponse::getPerms)
+                .filter(StrUtil::isNotBlank)
+                .distinct()
+                .collect(Collectors.toList());
         RedisUtil.set(cacheKey, perms, CACHE_TTL);
         return perms;
     }
@@ -76,27 +84,60 @@ public class SysRoleMenuService extends ServiceImpl<SysRoleMenuMapper, SysRoleMe
     }
 
     /**
-     * 清除角色权限缓存
+     * 清除角色权限缓存：TTL 缓存键 + 历史无 TTL 哈希字段 + 全量菜单 ID 哈希字段。
+     * <p>历史版本把权限写进无 TTL 的 hash，角色绑定变更后旧值永久命中；
+     * 这里一并删除，保证升级后旧缓存自然失效。</p>
      */
-    public void clearRolePermsCache(Long roleId) {
+    public void clearRoleCache(Long roleId) {
+        if (roleId == null) {
+            return;
+        }
         RedisUtil.del(CACHE_ROLE_PERMS + roleId);
+        RedisUtil.hdel(BaseConstant.CACHE_ROLE_PERM_LIST, String.valueOf(roleId));
+        RedisUtil.hdel(BaseConstant.CACHE_ALL_MENU_ID_LIST, String.valueOf(roleId));
+    }
+
+    /** 兼容旧调用名 */
+    public void clearRolePermsCache(Long roleId) {
+        clearRoleCache(roleId);
     }
 
     /**
-     * 清除所有角色权限缓存
+     * 清除所有角色权限缓存（菜单定义变更时调用）
      */
-    public void clearAllRolePermsCache() {
+    public void clearAllRoleCache() {
         String[] keys = RedisUtil.allKey(CACHE_ROLE_PERMS + "*");
         if (keys != null && keys.length > 0) {
             RedisUtil.del(keys);
         }
+        RedisUtil.del(BaseConstant.CACHE_ROLE_PERM_LIST);
+        RedisUtil.del(BaseConstant.CACHE_ALL_MENU_ID_LIST);
+    }
+
+    public void clearAllRolePermsCache() {
+        clearAllRoleCache();
     }
 
     @Override
     public boolean save(SysRoleMenu entity) {
         boolean result = super.save(entity);
         if (result && entity.getRoleId() != null) {
-            clearRolePermsCache(entity.getRoleId());
+            clearRoleCache(entity.getRoleId());
+        }
+        return result;
+    }
+
+    @Override
+    public boolean remove(Wrapper<SysRoleMenu> queryWrapper) {
+        // 先取出受影响角色，删除后逐个失效；覆盖 remove(wrapper) 这条批量删除路径
+        List<Long> roleIds = list(queryWrapper).stream()
+                .map(SysRoleMenu::getRoleId)
+                .filter(Objects::nonNull)
+                .distinct()
+                .collect(Collectors.toList());
+        boolean result = super.remove(queryWrapper);
+        if (result) {
+            roleIds.forEach(this::clearRoleCache);
         }
         return result;
     }
@@ -106,7 +147,7 @@ public class SysRoleMenuService extends ServiceImpl<SysRoleMenuMapper, SysRoleMe
         SysRoleMenu roleMenu = getById(id);
         boolean result = super.removeById(id);
         if (result && roleMenu != null && roleMenu.getRoleId() != null) {
-            clearRolePermsCache(roleMenu.getRoleId());
+            clearRoleCache(roleMenu.getRoleId());
         }
         return result;
     }

@@ -167,13 +167,18 @@ public class SysLoginController {
         List<Long> roleIdList = LoginUtil.getRoleIdList();
         map.put("permissions", LoginUtil.getPermList(roleIdList));
 
-        Map<String,Object> menuMap = new HashMap<>();
         boolean isSuperAdmin = roleIdList != null && roleIdList.stream()
                 .anyMatch(id -> id.equals(BaseConstant.ROLE_ID_SUPER_ADMIN_LONG));
-        if (!isSuperAdmin && roleIdList != null && !roleIdList.isEmpty()) {
-            menuMap.put("id", roleIdList.get(0));
+        List<SysMenu> menuList;
+        if (isSuperAdmin) {
+            menuList = sysMenuService.selectMenuList(new HashMap<>());
+        } else if (roleIdList == null || roleIdList.isEmpty()) {
+            // 无角色 = 无菜单（fail-closed）
+            menuList = List.of();
+        } else {
+            // 多角色取并集
+            menuList = sysMenuService.selectMenuListByRoleIds(roleIdList);
         }
-        List<SysMenu> menuList = sysMenuService.selectMenuList(menuMap);
         menuList = menuList.stream()
                 .filter(m -> !"F".equals(m.getType()))
                 .collect(Collectors.toList());

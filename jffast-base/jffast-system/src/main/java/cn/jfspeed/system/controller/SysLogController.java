@@ -74,6 +74,9 @@ public class SysLogController extends BaseController<SysLogService, SysLog> {
     @Operation(summary = "清理指定天数前的日志")
     @DeleteMapping("/clean")
     public R<Integer> clean(@RequestParam(defaultValue = "90") int days) {
+        if (days < 1) {
+            return R.error("清理天数必须大于 0");
+        }
         int count = service.cleanLogs(days);
         return R.success(count);
     }

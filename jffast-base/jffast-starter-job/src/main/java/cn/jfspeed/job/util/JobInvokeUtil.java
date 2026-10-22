@@ -29,9 +29,6 @@ import java.util.List;
  */
 public class JobInvokeUtil {
 
-    /** 未配置 {@code jffast.job.invoke.allowed-packages} 时的兜底允许包前缀 */
-    static final String DEFAULT_ALLOWED_PACKAGE = "cn.jfspeed";
-
     public static void invokeMethod(String invokeTarget) throws Exception {
         if (StrUtil.isBlank(invokeTarget)) {
             throw new IllegalArgumentException("调用目标不能为空");
@@ -84,8 +81,8 @@ public class JobInvokeUtil {
     /**
      * 调用目标白名单（收敛 RCE 面：拿到任务管理权限不能借此调任意 Bean 的任意方法）。
      * <p>只允许：① 标注 {@code @JfFastJob} 的任务方法（任意包）；
-     * ② 声明在允许包前缀内的方法（默认 {@code cn.jfspeed}，
-     * 业务 Bean 在其它包时用 {@code jffast.job.invoke.allowed-packages} 追加）。
+     * ② 声明在允许包前缀内的方法（默认无允许包，只认 {@code @JfFastJob}；
+     * 确有非注解任务时用 {@code jffast.job.invoke.allowed-packages} 显式追加）。
      * Object / 框架类上声明的 {@code toString}、{@code close}、{@code destroy} 等一律拒绝。
      */
     static void checkInvokeAllowed(Object bean, Method method, String invokeTarget) {
@@ -99,8 +96,8 @@ public class JobInvokeUtil {
             }
         }
         throw new IllegalArgumentException("调用目标不在白名单内，禁止执行: " + invokeTarget
-                + "（仅允许 @JfFastJob 声明的方法或允许包内的方法，"
-                + "可通过 jffast.job.invoke.allowed-packages 配置允许包）");
+                + "（仅允许 @JfFastJob 声明的方法；确有非注解任务时通过 "
+                + "jffast.job.invoke.allowed-packages 配置允许包）");
     }
 
     /** 被 CGLIB / JDK 代理时方法注解要到目标类上找（代理类覆盖方法不带注解） */
@@ -116,6 +113,6 @@ public class JobInvokeUtil {
     private static List<String> allowedPackages() {
         JobProperties properties = SpringContextHolder.tryGetBean(JobProperties.class);
         List<String> packages = properties == null ? null : properties.getInvoke().getAllowedPackages();
-        return (packages == null || packages.isEmpty()) ? List.of(DEFAULT_ALLOWED_PACKAGE) : packages;
+        return packages == null ? List.of() : packages;
     }
 }

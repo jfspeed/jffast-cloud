@@ -23,7 +23,6 @@ import org.junit.jupiter.api.Test;
 import java.lang.reflect.Method;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
-import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -31,7 +30,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * 定时任务调用目标解析与白名单校验单元测试。
  *
  * <p>无 Spring 上下文：{@code SpringContextHolder.tryGetBean} 返回 null，
- * 白名单回退到默认允许包 {@code cn.jfspeed}。
+ * 白名单回退为空（只允许 {@code @JfFastJob} 声明的方法）。
  *
  * @author jffast
  */
@@ -62,16 +61,12 @@ class JobInvokeUtilTest {
     class InvokeWhitelist {
 
         @Test
-        @DisplayName("默认允许包为 cn.jfspeed")
-        void shouldExposeDefaultAllowedPackage() {
-            assertEquals("cn.jfspeed", JobInvokeUtil.DEFAULT_ALLOWED_PACKAGE);
-        }
-
-        @Test
-        @DisplayName("允许包内声明的方法放行")
-        void shouldAllowMethodInAllowedPackage() throws Exception {
+        @DisplayName("默认未配置允许包：允许包内的非注解方法也被拒绝")
+        void shouldRejectUnannotatedMethodInDefaultPackage() throws Exception {
             Method method = SelfBean.class.getMethod("task");
-            assertDoesNotThrow(() -> JobInvokeUtil.checkInvokeAllowed(new SelfBean(), method, "selfBean.task"));
+            IllegalArgumentException ex = assertThrows(IllegalArgumentException.class,
+                    () -> JobInvokeUtil.checkInvokeAllowed(new SelfBean(), method, "selfBean.task"));
+            assertTrue(ex.getMessage().contains("白名单"));
         }
 
         @Test
@@ -102,7 +97,7 @@ class JobInvokeUtilTest {
         }
     }
 
-    /** 允许包（cn.jfspeed.*）内的示例 Bean。 */
+    /** 未标注 @JfFastJob 的示例 Bean（默认白名单为空，应被拒绝）。 */
     static class SelfBean {
 
         public void task() {

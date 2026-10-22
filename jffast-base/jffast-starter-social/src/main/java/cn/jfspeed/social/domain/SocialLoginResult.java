@@ -25,8 +25,11 @@ import lombok.Data;
 @Schema(title = "社交登录结果")
 public class SocialLoginResult {
 
-    @Schema(title = "社交用户信息")
+    @Schema(title = "社交用户信息（仅用于展示，绑定必须使用 bindTicket）")
     private SocialUser socialUser;
+
+    @Schema(title = "绑定票据：调用 /social/bind 时提交，服务端验签后绑定")
+    private String bindTicket;
 
     @Schema(title = "系统 Token（登录成功时返回")
     private String token;

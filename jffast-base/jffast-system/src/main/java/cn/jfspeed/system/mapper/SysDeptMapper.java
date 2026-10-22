@@ -33,7 +33,10 @@ public interface SysDeptMapper extends BaseMapper<SysDept> {
 
     List<SysDept> list(Map<String,Object> map);
 
-    List<SysDept> ancestorListById(@Param("deptId") Long deptId);
-
     List<SysDept> childList(@Param("parentId") Long parentId);
+
+    /**
+     * 部门/用户树节点：只取 id / parent_id / dept_name，避免拉取部门全字段。
+     */
+    List<SysDept> selectTreeNodes();
 }

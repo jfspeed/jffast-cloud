@@ -52,17 +52,10 @@ public class SysDeptService extends BaseService<SysDeptMapper, SysDept>{
         List<SysDept> result = baseMapper.list(map);
         Object deptName = map.get("deptName");
         if (deptName != null && StrUtil.isNotBlank(deptName.toString()) && !result.isEmpty()) {
+            Map<Long, SysDept> allDepts = loadDeptIndex();
             Set<Long> existingIds = result.stream().map(SysDept::getId).collect(Collectors.toSet());
             for (SysDept dept : new ArrayList<>(result)) {
-                if (!"ROOT".equals(dept.getParentId()) && !existingIds.contains(dept.getParentId())) {
-                    List<SysDept> ancestors = baseMapper.ancestorListById(dept.getId());
-                    for (SysDept ancestor : ancestors) {
-                        if (!existingIds.contains(ancestor.getId())) {
-                            result.add(ancestor);
-                            existingIds.add(ancestor.getId());
-                        }
-                    }
-                }
+                appendAncestors(dept, allDepts, existingIds, result);
             }
             result.sort((a, b) -> {
                 int levelCompare = a.getLevel().compareTo(b.getLevel());
@@ -71,6 +64,28 @@ public class SysDeptService extends BaseService<SysDeptMapper, SysDept>{
             });
         }
         return result;
+    }
+
+    /**
+     * 一次性载入部门索引，沿 parentId 链在内存中补全祖先，避免按行查询祖先。
+     */
+    private Map<Long, SysDept> loadDeptIndex() {
+        QueryWrapper<SysDept> queryWrapper = new QueryWrapper<>();
+        queryWrapper.select("id", "parent_id", "dept_name", "level", "create_time");
+        return baseMapper.selectList(queryWrapper).stream()
+                .collect(Collectors.toMap(SysDept::getId, dept -> dept, (a, b) -> a));
+    }
+
+    private void appendAncestors(SysDept dept, Map<Long, SysDept> allDepts, Set<Long> existingIds, List<SysDept> result) {
+        Long cursor = dept.getParentId();
+        while (cursor != null && existingIds.add(cursor)) {
+            SysDept ancestor = allDepts.get(cursor);
+            if (ancestor == null) {
+                return;
+            }
+            result.add(ancestor);
+            cursor = ancestor.getParentId();
+        }
     }
 
     /**
@@ -172,12 +187,13 @@ public class SysDeptService extends BaseService<SysDeptMapper, SysDept>{
     }
 
     public List<Map<String, Object>> deptUserTree() {
-        List<SysDept> deptList = baseMapper.list(new HashMap<>());
+        List<SysDept> deptList = baseMapper.selectTreeNodes();
         Map<String, Map<String, Object>> nodeMap = new LinkedHashMap<>();
         for (SysDept dept : deptList) {
             Map<String, Object> node = new HashMap<>();
             node.put("id", "dept_" + dept.getId());
-            node.put("parentId", "ROOT".equals(dept.getParentId()) ? null : "dept_" + dept.getParentId());
+            Long parentId = dept.getParentId();
+            node.put("parentId", parentId == null || parentId == 0L ? null : "dept_" + parentId);
             node.put("label", dept.getDeptName());
             node.put("nodeType", "dept");
             node.put("value", dept.getId());

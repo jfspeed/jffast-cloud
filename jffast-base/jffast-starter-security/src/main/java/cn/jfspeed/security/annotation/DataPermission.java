@@ -52,7 +52,9 @@ public @interface DataPermission {
     String userField() default "";
 
     /**
-     * 是否使用ID进行过滤，默认true
+     * 是否使用ID进行过滤，默认true。
+     * <p>{@code useId=false} 时按部门名称拼接，仅适用于名称来自可信配置的场景；
+     * 名称中的反斜杠与单引号会被转义，但任意名称仍不应直接暴露给终端用户填写。</p>
      */
     boolean useId() default true;
 }

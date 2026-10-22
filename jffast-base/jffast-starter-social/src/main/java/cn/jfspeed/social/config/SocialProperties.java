@@ -48,6 +48,12 @@ public class SocialProperties {
     /** 是否启用社交登录，默认 false */
     private boolean enabled = false;
 
+    /**
+     * OAuth state / 绑定票据的 HMAC 密钥；为空时由各 provider 的 client-secret 派生。
+     * 多实例部署请显式配置成同一值。
+     */
+    private String stateSecret;
+
     /** 第三方平台配置，key 为平台名称（如 github/gitee） */
     private Map<String, ProviderConfig> providers = new HashMap<>();
 

@@ -33,6 +33,7 @@ public interface SysMenuMapper extends BaseMapper<SysMenu> {
     List<SysMenu> selectPermsByRoleId(Map<String,Object> params);
 
     List<SysMenu> selectMenuListByRoleId(Map<String,Object> params);
+    List<SysMenu> selectMenuListByRoleIds(Map<String,Object> params);
     List<SysMenu> selectMenuListByPermList(Map<String,Object> params);
 
     List<SysMenu> selectMenuTreeByRoleId(Map<String,Object> params);
