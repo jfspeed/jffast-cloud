@@ -187,12 +187,11 @@ class SysUserRoleAssignmentTest {
     }
 
     @Test
-    @DisplayName("deptList=[]：清空 sys_user_dept")
-    void emptyDeptListClearsBinding() {
+    @DisplayName("deptList=[] 且当前绑定为空：空到空放行，不写绑定")
+    void emptyDeptListOnEmptyBindingIsNoOp() {
         SysUser user = requestUser();
         user.setDeptList(Collections.emptyList());
-        when(sysUserDeptMapper.selectList(any()))
-                .thenReturn(Collections.singletonList(new SysUserDept(9L, 3L)));
+        when(sysUserDeptMapper.selectList(any())).thenReturn(Collections.emptyList());
         when(sysUserRoleMapper.selectList(any())).thenReturn(Collections.emptyList());
 
         service.saveUser(user);
@@ -202,10 +201,28 @@ class SysUserRoleAssignmentTest {
     }
 
     @Test
-    @DisplayName("非空 deptList：替换 sys_user_dept")
+    @DisplayName("deptList=[] 且当前绑定非空：拒绝清空（INV-1）")
+    void emptyDeptListOnNonEmptyBindingIsRejected() {
+        SysUser user = requestUser();
+        user.setDeptList(Collections.emptyList());
+        when(sysUserDeptMapper.selectList(any()))
+                .thenReturn(Collections.singletonList(new SysUserDept(9L, 10L)));
+        when(sysUserRoleMapper.selectList(any())).thenReturn(Collections.emptyList());
+
+        BusinessException ex = assertThrows(BusinessException.class, () -> service.saveUser(user));
+
+        assertEquals(403, ex.getCode());
+        assertEquals("部门绑定不能为空", ex.getMessage());
+        verify(sysUserDeptMapper, never()).delete(any());
+        verify(sysUserDeptMapper, never()).insertBatch(anyList());
+        verify(baseMapper, never()).updateById(any(SysUser.class));
+    }
+
+    @Test
+    @DisplayName("非空 deptList：替换 sys_user_dept（含归属部门）")
     void nonEmptyDeptListReplacesBinding() {
         SysUser user = requestUser();
-        user.setDeptList(Arrays.asList(dept(3L), dept(4L)));
+        user.setDeptList(Arrays.asList(dept(3L), dept(4L), dept(10L)));
         when(sysUserDeptMapper.selectList(any())).thenReturn(Collections.emptyList());
         when(sysUserRoleMapper.selectList(any())).thenReturn(Collections.emptyList());
 

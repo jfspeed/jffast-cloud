@@ -45,7 +45,7 @@ import cn.jfspeed.common.data.util.page.PageUtil;
 import cn.jfspeed.common.security.util.EncryptionUtil;
 import cn.jfspeed.security.annotation.DataPermission;
 import cn.jfspeed.system.constant.SystemErrorCode;
-import cn.jfspeed.system.domain.dto.SysUserExcel;
+import cn.jfspeed.system.domain.dto.SysUserImportExcel;
 import cn.jfspeed.system.domain.dto.SysUserImportResult;
 import cn.jfspeed.system.entity.SysDept;
 import cn.jfspeed.system.entity.SysRole;
@@ -132,6 +132,10 @@ public class SysUserService extends BaseService<SysUserMapper, SysUser>{
             requestedDeptIds = List.of(user.getDeptId());
         }
 
+        // 事务内、写库前比较授权字段：集合等价与顺序无关
+        boolean rolesChanged = !create && requestedRoleIds != null
+                && !sameIdSet(listRoleIds(user.getId()), requestedRoleIds);
+
         SysUser existing = null;
         if (!create) {
             existing = this.getById(user.getId());
@@ -140,13 +144,31 @@ public class SysUserService extends BaseService<SysUserMapper, SysUser>{
             }
         }
 
-        // 事务内、写库前比较授权字段：集合等价与顺序无关
-        boolean rolesChanged = !create && requestedRoleIds != null
-                && !sameIdSet(listRoleIds(user.getId()), requestedRoleIds);
+        // currentDeptIds 只查一次，供变化判定与不变量校验共用
+        List<Long> currentDeptIds = create ? new ArrayList<>() : listDeptIds(user.getId());
+        // INV-1：更新时不得把非空绑定提交为空（对所有操作者一致）
+        if (!create && syncDepts && requestedDeptIds != null && requestedDeptIds.isEmpty()
+                && !currentDeptIds.isEmpty()) {
+            throw new BusinessException(403, "部门绑定不能为空");
+        }
         boolean deptsChanged = !create && requestedDeptIds != null
-                && !sameIdSet(listDeptIds(user.getId()), requestedDeptIds);
+                && !sameIdSet(currentDeptIds, requestedDeptIds);
         boolean deptIdChanged = !create && user.getDeptId() != null
                 && !Objects.equals(existing.getDeptId(), user.getDeptId());
+
+        // INV-2：更新后归属部门必须落在生效绑定集合内（含仅改 deptId、未带 deptList 的直连更新）
+        List<Long> effectiveDeptIds = requestedDeptIds != null ? requestedDeptIds : currentDeptIds;
+        Long effectiveDeptId = user.getDeptId() != null ? user.getDeptId()
+                : (create ? null : existing.getDeptId());
+        if (!create && (deptIdChanged || deptsChanged) && effectiveDeptId != null
+                && !effectiveDeptIds.contains(effectiveDeptId)) {
+            throw new BusinessException(403, "归属部门须包含在部门绑定中");
+        }
+        // INV-3：创建时显式绑定集合非空，必须包含提交的归属部门
+        if (create && requestedDeptIds != null && !requestedDeptIds.isEmpty()
+                && user.getDeptId() != null && !requestedDeptIds.contains(user.getDeptId())) {
+            throw new BusinessException(403, "归属部门须包含在部门绑定中");
+        }
 
         if (create) {
             this.save(user);
@@ -470,20 +492,22 @@ public class SysUserService extends BaseService<SysUserMapper, SysUser>{
     }
 
     /**
-     * 导入用户：逐行校验（用户名必填、文件内不重复、不与库内冲突），坏行跳过并记录原因；
-     * 新用户密码统一写入初始密码（jffast.system.init-password）
+     * 导入用户：逐行校验（用户名必填、文件内不重复、不与库内冲突、归属部门可解析），
+     * 坏行跳过并记录原因；新用户密码统一写入初始密码（jffast.system.init-password），
+     * 归属部门非空时同时写一条 sys_user_dept 绑定
      */
     @Transactional(rollbackFor = Exception.class)
-    public SysUserImportResult importUsers(List<SysUserExcel> rows) {
-        return importUsers(rows, 0);
+    public SysUserImportResult importUsers(List<SysUserImportExcel> rows, SysUserImportContext ctx) {
+        return importUsers(rows, 0, ctx);
     }
 
     /**
      * 导入用户（带行号偏移）：分批导入时 rowOffset 为前面已处理的行数，
-     * 行号 = rowOffset + i + 2（含表头行）；校验与写库逻辑同单批导入
+     * 行号 = rowOffset + i + 2（含表头行）；校验与写库逻辑同单批导入。
+     * ctx 必须由请求线程的 {@link SysUserImportContextFactory} 预先构造，worker 内只读。
      */
     @Transactional(rollbackFor = Exception.class)
-    public SysUserImportResult importUsers(List<SysUserExcel> rows, int rowOffset) {
+    public SysUserImportResult importUsers(List<SysUserImportExcel> rows, int rowOffset, SysUserImportContext ctx) {
         if (rows.size() > IMPORT_MAX_ROWS) {
             throw new BusinessException("单次导入不能超过 " + IMPORT_MAX_ROWS + " 行");
         }
@@ -504,7 +528,7 @@ public class SysUserService extends BaseService<SysUserMapper, SysUser>{
         List<PendingImportRow> pending = new ArrayList<>();
 
         for (int i = 0; i < rows.size(); i++) {
-            SysUserExcel row = rows.get(i);
+            SysUserImportExcel row = rows.get(i);
             int rowNo = rowOffset + i + 2; // 表头占第 1 行
             String userName = StrUtil.trimToNull(row.getUserName());
             if (userName == null) {
@@ -522,7 +546,7 @@ public class SysUserService extends BaseService<SysUserMapper, SysUser>{
             }
             pending.add(new PendingImportRow(rowNo, userName, phone,
                     StrUtil.trimToNull(row.getRealName()), StrUtil.trimToNull(row.getEmail()),
-                    parseStateText(row.getStateText())));
+                    parseStateText(row.getStateText()), row.getDeptText()));
         }
 
         // 一次查出库内已存在的用户名/手机号，避免逐行 selectCount
@@ -557,17 +581,31 @@ public class SysUserService extends BaseService<SysUserMapper, SysUser>{
                 failures.add("第" + row.rowNo() + "行：用户名或手机号已存在");
                 continue;
             }
+            SysUserImportContext.DeptResolution deptResolution = ctx.resolveDeptId(row.deptText());
+            if (!deptResolution.ok()) {
+                failures.add("第" + row.rowNo() + "行：" + deptResolution.message());
+                continue;
+            }
             SysUser user = new SysUser();
             user.setUserName(row.userName());
             user.setRealName(row.realName());
             user.setPhone(row.phone());
             user.setEmail(row.email());
             user.setState(row.state());
+            user.setDeptId(deptResolution.deptId());
             user.setPassword(encryptedInitPassword);
             toInsert.add(user);
         }
         if (!toInsert.isEmpty()) {
             saveBatch(toInsert);
+            List<SysUserDept> bindings = toInsert.stream()
+                    .filter(user -> user.getId() != null && user.getDeptId() != null)
+                    .map(user -> new SysUserDept(user.getId(), user.getDeptId()))
+                    .collect(Collectors.toList());
+            // 超管整批留空归属时不产生绑定，避免空集合批次
+            if (!bindings.isEmpty()) {
+                sysUserDeptMapper.insertBatch(bindings);
+            }
         }
 
         result.setSuccessCount(toInsert.size());
@@ -577,7 +615,7 @@ public class SysUserService extends BaseService<SysUserMapper, SysUser>{
     }
 
     private record PendingImportRow(int rowNo, String userName, String phone,
-                                    String realName, String email, int state) {
+                                    String realName, String email, int state, String deptText) {
     }
 
     /**

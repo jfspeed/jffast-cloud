@@ -157,7 +157,9 @@ class SysUserSessionInvalidationTest {
         SysUser request = request(10L);
         SysDept dept = new SysDept();
         dept.setId(3L);
-        request.setDeptList(Collections.singletonList(dept));
+        SysDept ownerDept = new SysDept();
+        ownerDept.setId(10L);
+        request.setDeptList(Arrays.asList(dept, ownerDept));
         when(sysUserRoleMapper.selectList(any())).thenReturn(Collections.emptyList());
         when(sysUserDeptMapper.selectList(any())).thenReturn(Collections.emptyList());
 
@@ -167,13 +169,16 @@ class SysUserSessionInvalidationTest {
     }
 
     @Test
-    @DisplayName("deptId 变化：发布事件")
+    @DisplayName("deptId 变化：带含新归属的绑定集合时发布事件")
     void changedDeptIdPublishes() {
         existing(10L);
         SysDept dept = new SysDept();
         dept.setId(11L);
         when(sysDeptService.getById(11L)).thenReturn(dept);
         SysUser request = request(11L);
+        request.setDeptList(Collections.singletonList(dept));
+        when(sysUserDeptMapper.selectList(any()))
+                .thenReturn(Collections.singletonList(new SysUserDept(9L, 10L)));
 
         service.saveUser(request);
 

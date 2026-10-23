@@ -30,12 +30,14 @@ import cn.jfspeed.system.service.SysLogService;
 import cn.jfspeed.system.domain.dto.SysPasswordRequest;
 import cn.jfspeed.system.domain.dto.SysResetPasswordRequest;
 import cn.jfspeed.system.domain.dto.SysUserExcel;
+import cn.jfspeed.system.domain.dto.SysUserImportExcel;
 import cn.jfspeed.system.domain.dto.SysUserImportResult;
 import cn.jfspeed.system.domain.dto.SysUserProfileRequest;
 import cn.jfspeed.system.domain.dto.SysUserSaveRequest;
 import cn.jfspeed.system.entity.SysDept;
 import cn.jfspeed.system.entity.SysRole;
 import cn.jfspeed.system.entity.SysTask;
+import cn.jfspeed.system.handler.SysUserImportTemplateHandler;
 import cn.jfspeed.common.core.base.BaseConstant;
 import cn.jfspeed.common.core.config.JfFastSystemProperties;
 import cn.jfspeed.common.core.exception.BusinessException;
@@ -53,6 +55,8 @@ import cn.jfspeed.system.service.SysSafeService;
 import cn.jfspeed.system.service.SysTaskContext;
 import cn.jfspeed.system.service.SysTaskRunner;
 import cn.jfspeed.system.service.SysTaskService;
+import cn.jfspeed.system.service.SysUserImportContext;
+import cn.jfspeed.system.service.SysUserImportContextFactory;
 import cn.jfspeed.system.service.SysUserService;
 import cn.jfspeed.excel.util.ExcelUtil;
 import cn.jfspeed.log.annotation.SLog;
@@ -127,6 +131,8 @@ public class SysUserController extends BaseController<SysUserService,SysUser> {
     private SysDeptService sysDeptService;
     @Resource
     private SysDeptScopeQuery sysDeptScopeQuery;
+    @Resource
+    private SysUserImportContextFactory sysUserImportContextFactory;
     /** 初始密码（jffast.system.init-password）：重置密码写入值 + 新密码禁用值的比对基准 */
     @Resource
     private JfFastSystemProperties jfFastSystemProperties;
@@ -207,7 +213,8 @@ public class SysUserController extends BaseController<SysUserService,SysUser> {
     @SaCheckPermission(orRole = BaseConstant.ROLE_SUPER_ADMIN, value = "system:user:add")
     @Operation(summary = "导入模板下载")
     public void importTemplate(HttpServletResponse response) {
-        ExcelUtil.export(response, "用户导入模板.xlsx", List.of(), SysUserExcel.class);
+        ExcelUtil.export(response, "用户导入模板.xlsx", List.of(), SysUserImportExcel.class,
+                new SysUserImportTemplateHandler());
     }
 
     @SLog(title = "导入用户")
@@ -217,11 +224,13 @@ public class SysUserController extends BaseController<SysUserService,SysUser> {
     @Operation(summary = "导入用户Excel（密码为初始密码）")
     public R<SysUserImportResult> importExcel(@RequestParam("file") MultipartFile file) throws IOException {
         try (InputStream in = file.getInputStream()) {
-            List<SysUserExcel> rows = ExcelUtil.read(in, SysUserExcel.class);
+            List<SysUserImportExcel> rows = ExcelUtil.read(in, SysUserImportExcel.class);
             if (rows.size() > IMPORT_MAX_ROWS) {
                 return R.error("单次导入不能超过 " + IMPORT_MAX_ROWS + " 行");
             }
-            return R.success(service.importUsers(rows));
+            // 请求线程内固化可见部门：导入服务与异步 worker 只读快照，不查询登录态
+            SysUserImportContext ctx = sysUserImportContextFactory.create();
+            return R.success(service.importUsers(rows, ctx));
         }
     }
 
@@ -275,15 +284,22 @@ public class SysUserController extends BaseController<SysUserService,SysUser> {
     @Idempotent(expire = 5)
     @Operation(summary = "异步导入用户Excel（密码为初始密码）")
     public R importAsync(@RequestParam("file") MultipartFile file) throws IOException {
+        // 必须在请求线程固化导入上下文：worker 没有登录态，届时查部门会退化为全量部门
+        SysUserImportContext ctx = sysUserImportContextFactory.create();
         SysTask task = sysTaskService.createTask("import", "user", "用户异步导入");
         Path temp = sysTaskRunner.taskDir().resolve("import-" + task.getId() + ".xlsx");
         file.transferTo(temp.toFile());
         sysTaskRunner.submit(new SysTaskContext(LoginUtil.getLoginUserId(), null), () -> {
             sysTaskService.markRunning(task.getId());
             try {
-                List<SysUserExcel> rows;
+                List<SysUserImportExcel> rows;
                 try (InputStream in = Files.newInputStream(temp)) {
-                    rows = ExcelUtil.read(in, SysUserExcel.class);
+                    rows = ExcelUtil.read(in, SysUserImportExcel.class);
+                }
+                // 服务层只校验单个分片，整份文件的总行数上限必须在这里拦（与同步导入同文案）
+                if (rows.size() > IMPORT_MAX_ROWS) {
+                    sysTaskService.markFail(task.getId(), "单次导入不能超过 " + IMPORT_MAX_ROWS + " 行");
+                    return;
                 }
                 sysTaskService.markTotal(task.getId(), rows.size());
                 int success = 0;
@@ -291,7 +307,7 @@ public class SysUserController extends BaseController<SysUserService,SysUser> {
                 StringBuilder failDetail = new StringBuilder();
                 for (int start = 0; start < rows.size(); start += ASYNC_BATCH_SIZE) {
                     int end = Math.min(start + ASYNC_BATCH_SIZE, rows.size());
-                    SysUserImportResult result = service.importUsers(rows.subList(start, end), start);
+                    SysUserImportResult result = service.importUsers(rows.subList(start, end), start, ctx);
                     success += result.getSuccessCount();
                     fail += result.getFailureCount();
                     for (String failure : result.getFailures()) {

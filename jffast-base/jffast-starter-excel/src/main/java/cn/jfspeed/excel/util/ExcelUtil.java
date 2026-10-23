@@ -26,6 +26,8 @@ import java.util.List;
 import cn.idev.excel.FastExcel;
 import cn.idev.excel.context.AnalysisContext;
 import cn.idev.excel.event.AnalysisEventListener;
+import cn.idev.excel.write.builder.ExcelWriterBuilder;
+import cn.idev.excel.write.handler.WriteHandler;
 import cn.idev.excel.write.style.column.LongestMatchColumnWidthStyleStrategy;
 import cn.jfspeed.excel.handler.SensitiveMaskCellWriteHandler;
 import jakarta.servlet.http.HttpServletResponse;
@@ -53,11 +55,16 @@ public class ExcelUtil {
     }
 
     public static <T> void export(HttpServletResponse response, String fileName, List<T> data, Class<T> clazz) {
+        export(response, fileName, data, clazz, new WriteHandler[0]);
+    }
+
+    public static <T> void export(HttpServletResponse response, String fileName, List<T> data, Class<T> clazz,
+                                  WriteHandler... extraHandlers) {
         try {
             response.setContentType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
             response.setCharacterEncoding("utf-8");
             response.setHeader("Content-disposition", "attachment;filename=" + URLEncoder.encode(fileName, StandardCharsets.UTF_8).replace("\\+", "%20"));
-            export(response.getOutputStream(), data, clazz);
+            export(response.getOutputStream(), data, clazz, extraHandlers);
         } catch (IOException e) {
             log.error("导出Excel失败", e);
             throw new RuntimeException("导出Excel失败", e);
@@ -68,10 +75,24 @@ public class ExcelUtil {
      * 导出到任意输出流（异步导出落盘等场景）
      */
     public static <T> void export(OutputStream outputStream, List<T> data, Class<T> clazz) {
-        FastExcel.write(outputStream, clazz)
+        export(outputStream, data, clazz, new WriteHandler[0]);
+    }
+
+    /**
+     * 导出到任意输出流，extraHandlers 用于按场景追加写入处理器（如导入模板的表头说明）
+     */
+    public static <T> void export(OutputStream outputStream, List<T> data, Class<T> clazz,
+                                  WriteHandler... extraHandlers) {
+        ExcelWriterBuilder builder = FastExcel.write(outputStream, clazz)
                 .registerWriteHandler(new LongestMatchColumnWidthStyleStrategy())
-                .registerWriteHandler(new SensitiveMaskCellWriteHandler())
-                .sheet("Sheet1")
-                .doWrite(data);
+                .registerWriteHandler(new SensitiveMaskCellWriteHandler());
+        if (extraHandlers != null) {
+            for (WriteHandler handler : extraHandlers) {
+                if (handler != null) {
+                    builder.registerWriteHandler(handler);
+                }
+            }
+        }
+        builder.sheet("Sheet1").doWrite(data);
     }
 }

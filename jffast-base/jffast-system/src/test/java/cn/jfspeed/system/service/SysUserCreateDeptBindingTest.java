@@ -153,21 +153,37 @@ class SysUserCreateDeptBindingTest {
     }
 
     @Test
-    @DisplayName("方法3：显式 deptList 保持原样，不被 deptId 覆盖")
+    @DisplayName("方法3：显式 deptList 保持原样，不被 deptId 覆盖（须包含归属部门）")
     void superAdminCreateWithExplicitDeptListKeepsExplicitBindings() {
         SysUser user = user(null, DEPT_ID);
-        user.setDeptList(List.of(deptRef(5L), deptRef(7L)));
+        user.setDeptList(List.of(deptRef(5L), deptRef(7L), deptRef(DEPT_ID)));
 
         service.saveUser(user);
 
         verify(sysUserDeptMapper).insertBatch(argThat(list -> {
-            if (list.size() != 2) {
+            if (list.size() != 3) {
                 return false;
             }
             Set<Long> deptIds = list.stream().map(SysUserDept::getDeptId).collect(Collectors.toSet());
-            return deptIds.equals(new HashSet<>(Set.of(5L, 7L)))
+            return deptIds.equals(new HashSet<>(Set.of(5L, 7L, DEPT_ID)))
                     && list.stream().allMatch(row -> GENERATED_ID.equals(row.getUserId()));
         }));
+    }
+
+    @Test
+    @DisplayName("方法3b（INV-3）：显式 deptList 不含 deptId 时拒绝创建，且不写库")
+    void createWithExplicitDeptListMissingOwnerDeptIsRejected() {
+        SysUser user = user(null, DEPT_ID);
+        user.setDeptList(List.of(deptRef(5L), deptRef(7L)));
+
+        cn.jfspeed.common.core.exception.BusinessException ex = org.junit.jupiter.api.Assertions
+                .assertThrows(cn.jfspeed.common.core.exception.BusinessException.class,
+                        () -> service.saveUser(user));
+
+        assertEquals(403, ex.getCode());
+        assertEquals("归属部门须包含在部门绑定中", ex.getMessage());
+        verify(baseMapper, never()).insert(any(SysUser.class));
+        verify(sysUserDeptMapper, never()).insertBatch(any());
     }
 
     @Test

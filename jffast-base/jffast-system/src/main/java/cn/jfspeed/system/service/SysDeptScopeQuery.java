@@ -15,9 +15,12 @@
  */
 package cn.jfspeed.system.service;
 
+import java.util.List;
+
 import cn.jfspeed.security.annotation.DataPermission;
 import cn.jfspeed.system.entity.SysDept;
 import cn.jfspeed.system.mapper.SysDeptMapper;
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import jakarta.annotation.Resource;
 import org.springframework.stereotype.Component;
 
@@ -45,5 +48,15 @@ public class SysDeptScopeQuery {
             return null;
         }
         return sysDeptMapper.selectById(id);
+    }
+
+    /**
+     * 当前登录用户数据权限内的全部部门（只取 id 与名称，供导入按名称解析归属）
+     */
+    @DataPermission(deptField = "id")
+    public List<SysDept> listVisibleDepts() {
+        LambdaQueryWrapper<SysDept> query = new LambdaQueryWrapper<>();
+        query.select(SysDept::getId, SysDept::getDeptName);
+        return sysDeptMapper.selectList(query);
     }
 }
