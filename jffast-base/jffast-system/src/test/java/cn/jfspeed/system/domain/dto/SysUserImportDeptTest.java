@@ -129,9 +129,21 @@ class SysUserImportDeptTest {
         }).when(service).saveBatch(anyList(), anyInt());
     }
 
+    // 姓名（real_name）是 NOT NULL 列：导入时缺姓名会被逐行拒绝（见 SysUserService#importUsers），
+    // 所以默认带上姓名，让本类用例聚焦「归属部门」行为。
     private static SysUserImportExcel row(String userName, String deptText) {
+        return row(userName, userName + "姓名", deptText);
+    }
+
+    /** 姓名为空的行（NOT NULL 列缺失），用于逐行失败校验 */
+    private static SysUserImportExcel rowWithoutRealName(String userName, String deptText) {
+        return row(userName, null, deptText);
+    }
+
+    private static SysUserImportExcel row(String userName, String realName, String deptText) {
         SysUserImportExcel row = new SysUserImportExcel();
         row.setUserName(userName);
+        row.setRealName(realName);
         row.setDeptText(deptText);
         return row;
     }
@@ -295,6 +307,23 @@ class SysUserImportDeptTest {
     }
 
     @Test
+    @DisplayName("姓名为空：逐行失败，同批其他行照常落库")
+    void blankRealNameFailsRowOnly() {
+        // real_name 是 NOT NULL 列：缺姓名若不拦，insert 会触发 NOT NULL 违例把整批 saveBatch 回滚，
+        // 一个空单元格废掉整个文件，且失败明细里看不到是哪一行的问题。
+        SysUserImportContext ctx = context(false, Map.of(10L, "技术部"));
+
+        SysUserImportResult result = service.importUsers(
+                List.of(rowWithoutRealName("imp_noname", "技术部"), row("imp_ok", "技术部")), 0, ctx);
+
+        assertEquals(2, result.getTotal());
+        assertEquals(1, result.getSuccessCount());
+        assertEquals(1, result.getFailureCount());
+        assertTrue(result.getFailures().get(0).contains("姓名不能为空"));
+        verify(service, times(1)).saveBatch(anyList(), anyInt());
+    }
+
+    @Test
     @DisplayName("导入模板：6 列、第 6 列文本格式 + 表头填写说明")
     void importTemplateHasSixColumnsWithTextFormat() throws IOException {
         ByteArrayOutputStream out = new ByteArrayOutputStream();
@@ -311,6 +340,8 @@ class SysUserImportDeptTest {
             assertNotNull(deptColumnStyle);
             assertEquals(49, deptColumnStyle.getDataFormat());
             assertNotNull(head.getCell(5).getCellComment());
+            // 姓名是 NOT NULL 列，表头必须写明必填，否则用户填完才被拒
+            assertNotNull(head.getCell(1).getCellComment());
         }
     }
 
@@ -422,6 +453,8 @@ class SysUserImportDeptTest {
             }
             Row data = sheet.createRow(1);
             data.createCell(0).setCellValue(userName);
+            // 姓名必填（NOT NULL 列）：不填会先被姓名校验拦下，测不到「数字单元格不误绑相邻部门」本身
+            data.createCell(1).setCellValue(userName + "姓名");
             data.createCell(5).setCellValue(deptValue);
             workbook.write(out);
             return out.toByteArray();

@@ -17,6 +17,7 @@ package cn.jfspeed.system.domain.dto;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
 import lombok.Data;
 
 import java.util.List;
@@ -35,12 +36,17 @@ public class SysUserSaveRequest {
     private Long id;
 
     @NotBlank(message = "用户名不能为空")
+    @Size(max = 20, message = "用户名长度不能超过 20 个字符")
     @Schema(description = "用户名")
     private String userName;
 
     @Schema(description = "密码（RSA 加密，仅新增时传入）")
     private String password;
 
+    // sys_user.real_name 是 NOT NULL，缺校验会在落库时抛 NOT NULL 违例，
+    // 而该违例最终只能报成「系统繁忙」，与真实原因无关。
+    @NotBlank(message = "姓名不能为空")
+    @Size(max = 20, message = "姓名长度不能超过 20 个字符")
     @Schema(description = "姓名")
     private String realName;
 

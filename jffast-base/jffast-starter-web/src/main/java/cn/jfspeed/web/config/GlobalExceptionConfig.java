@@ -18,6 +18,8 @@ package cn.jfspeed.web.config;
 import java.nio.charset.StandardCharsets;
 import java.sql.SQLException;
 
+import org.springframework.dao.DataAccessException;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.validation.BindException;
 import org.springframework.validation.BindingResult;
@@ -53,9 +55,21 @@ import lombok.extern.slf4j.Slf4j;
 @RestControllerAdvice
 public class GlobalExceptionConfig {
 
+    /**
+     * 取当前请求 URI，无请求上下文时返回占位符。
+     *
+     * <p>{@link LoginUtil#getRequest()} 在无请求上下文（异步线程、非 servlet 线程、
+     * 容器级错误分发）时返回 null，此前各 handler 直接 {@code .getRequestURI()}，
+     * 异常处理器自己会抛 NPE，把原始异常吞掉、响应退化成 Tomcat 默认错误页。
+     */
+    private static String safeUri() {
+        HttpServletRequest request = LoginUtil.getRequest();
+        return request == null ? "-" : request.getRequestURI();
+    }
+
     @ExceptionHandler(value = BusinessException.class)
     public R processException(BusinessException e) {
-        log.error("自定义异常，uri:{}==>{}", LoginUtil.getRequest().getRequestURI(),e.getLocalizedMessage());
+        log.error("自定义异常，uri:{}==>{}", safeUri(),e.getLocalizedMessage());
         return R.error(e.getCode(), e.getMessage(), IdUtils.snowflakeShort());
     }
 
@@ -100,7 +114,7 @@ public class GlobalExceptionConfig {
 
     @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
     public R httpReqMethodNotSupported(HttpRequestMethodNotSupportedException e) {
-        log.error("请求方式不支持，uri:{}==>{}", LoginUtil.getRequest().getRequestURI(),e.getLocalizedMessage());
+        log.error("请求方式不支持，uri:{}==>{}", safeUri(),e.getLocalizedMessage());
         return R.error(400, "请求方式不支持", IdUtils.snowflakeShort());
     }
 
@@ -112,7 +126,7 @@ public class GlobalExceptionConfig {
     @ExceptionHandler(MissingServletRequestParameterException.class)
     public R missingParameterException(MissingServletRequestParameterException e) {
         log.error("缺少请求参数, uri:{} ==> 参数：{} 类型:{}",
-                LoginUtil.getRequest().getRequestURI(),
+                safeUri(),
                 e.getParameterName(),
                 e.getParameterType());
         String message = String.format("请求缺少必要的参数 [%s]，请检查请求参数是否完整", e.getParameterName());
@@ -122,8 +136,23 @@ public class GlobalExceptionConfig {
     @ResponseStatus(HttpStatus.NOT_FOUND)
     @ExceptionHandler(NoResourceFoundException.class)
     public R noResourceFoundException(NoResourceFoundException e) {
-        log.warn("请求资源不存在, uri:{}==>{}", LoginUtil.getRequest().getRequestURI(), e.getLocalizedMessage());
+        log.warn("请求资源不存在, uri:{}==>{}", safeUri(), e.getLocalizedMessage());
         return R.error(404, "请求资源不存在", IdUtils.snowflakeShort());
+    }
+
+    /**
+     * 数据完整性违例（唯一约束冲突 / NOT NULL 违例 / 长度超限等）。
+     *
+     * <p>此前没有专门处理，会落到兜底 handler 并统一报成「系统繁忙」——
+     * 用户看到的报错与真实原因完全无关（典型：用户名重复、姓名为空）。
+     * 这里给出可操作的提示，真实原因只落服务端日志，不回显给客户端。
+     */
+    @ResponseStatus(HttpStatus.BAD_REQUEST)
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    public R dataIntegrityViolation(DataIntegrityViolationException e) {
+        log.error("数据完整性约束冲突, uri:{} ==> {}", safeUri(), e.getLocalizedMessage(), e);
+        return R.error(400, "数据已存在或不符合约束（可能是用户名/手机号重复），请检查后重试",
+                IdUtils.snowflakeShort());
     }
 
     /**
@@ -133,18 +162,21 @@ public class GlobalExceptionConfig {
     @ResponseStatus(HttpStatus.INTERNAL_SERVER_ERROR)
     @ExceptionHandler(Exception.class)
     public R exception(Exception e) {
-        HttpServletRequest request = LoginUtil.getRequest();
-
         String msg = BaseConstant.UNKNOWN_EXCEPTION;
         if (e instanceof NullPointerException){
             msg = "空指针异常";
         }else if (e instanceof SQLException){
             msg = "SQL异常";
+        }else if (e instanceof DataAccessException){
+            // Spring 的 DataAccessException 体系（DataIntegrityViolationException 等）
+            // **不继承** java.sql.SQLException，原先的 instanceof SQLException 判断对它恒不成立，
+            // 于是所有约束违例都被误报成「系统繁忙」。
+            msg = "数据访问异常";
         }
         R<Object> error = R.error(500, msg, IdUtils.snowflakeShort());
         String safeMessage = SensitiveMaskUtil.maskText(e.getMessage());
         String safeErrorJson = SensitiveMaskUtil.maskText(JSONUtil.toJsonStr(error));
-        log.error("GlobalException: {} [uri: {}] [return：{}]", safeMessage, request.getRequestURI(),
+        log.error("GlobalException: {} [uri: {}] [return：{}]", safeMessage, safeUri(),
                 safeErrorJson, e);
 
         return error;

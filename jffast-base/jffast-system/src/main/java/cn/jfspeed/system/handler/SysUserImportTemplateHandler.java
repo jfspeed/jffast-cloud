@@ -45,9 +45,15 @@ public class SysUserImportTemplateHandler implements SheetWriteHandler, CellWrit
     /** 归属部门列下标（0 基，与 SysUserImportExcel#deptText 的 index 一致） */
     private static final int DEPT_COLUMN_INDEX = 5;
 
+    /** 姓名列下标（0 基，与 SysUserImportExcel#realName 的 index 一致） */
+    private static final int REAL_NAME_COLUMN_INDEX = 1;
+
     private static final String DEPT_HEADER_COMMENT =
             "非超级管理员必填：可填部门名称或部门ID，名称重复时请填写部门ID。"
                     + "请以文本格式粘贴长数字ID，避免被表格软件截断；留空对超级管理员表示不设归属部门。";
+
+    private static final String REAL_NAME_HEADER_COMMENT =
+            "必填：用户真实姓名（库字段非空），最长 20 个字符。留空该行会被逐行标记为失败。";
 
     @Override
     public void afterSheetCreate(WriteWorkbookHolder writeWorkbookHolder, WriteSheetHolder writeSheetHolder) {
@@ -62,7 +68,11 @@ public class SysUserImportTemplateHandler implements SheetWriteHandler, CellWrit
     public void afterCellDispose(WriteSheetHolder writeSheetHolder, WriteTableHolder writeTableHolder,
                                  List<WriteCellData<?>> cellDataList, Cell cell, Head head,
                                  Integer relativeRowIndex, Boolean isHead) {
-        if (!Boolean.TRUE.equals(isHead) || cell == null || cell.getColumnIndex() != DEPT_COLUMN_INDEX) {
+        if (!Boolean.TRUE.equals(isHead) || cell == null) {
+            return;
+        }
+        String commentText = headerCommentFor(cell.getColumnIndex());
+        if (commentText == null) {
             return;
         }
         Sheet sheet = writeSheetHolder.getSheet();
@@ -71,12 +81,23 @@ public class SysUserImportTemplateHandler implements SheetWriteHandler, CellWrit
         Drawing<?> drawing = sheet.createDrawingPatriarch();
         ClientAnchor anchor = creationHelper.createClientAnchor();
         anchor.setCol1(cell.getColumnIndex());
-        anchor.setCol2(cell.getColumnIndex() + 3);
+        anchor.setCol2(cell.getColumnIndex() + 2);
         anchor.setRow1(cell.getRowIndex());
         anchor.setRow2(cell.getRowIndex() + 3);
         Comment comment = drawing.createCellComment(anchor);
-        comment.setString(creationHelper.createRichTextString(DEPT_HEADER_COMMENT));
+        comment.setString(creationHelper.createRichTextString(commentText));
         comment.setAuthor("jffast");
         cell.setCellComment(comment);
+    }
+
+    /** 该列是否有表头填写说明；无则返回 null */
+    private static String headerCommentFor(int columnIndex) {
+        if (columnIndex == DEPT_COLUMN_INDEX) {
+            return DEPT_HEADER_COMMENT;
+        }
+        if (columnIndex == REAL_NAME_COLUMN_INDEX) {
+            return REAL_NAME_HEADER_COMMENT;
+        }
+        return null;
     }
 }

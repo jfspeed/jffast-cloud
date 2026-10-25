@@ -45,7 +45,10 @@ public class SysJobLogController extends BaseController<SysJobLogService, SysJob
 
     @SLog(title = "清空任务执行日志")
     @DeleteMapping("/clean")
-    @SaCheckPermission(orRole = BaseConstant.ROLE_SUPER_ADMIN, value = "system:job:delete")
+    // 用自己的权限位，而不是 system:job:delete：种子里的「日志清空」按钮授的是
+    // system:job:log:clean，之前端点校验的却是 system:job:delete —— 授了按钮权限的人
+    // 点了仍 403，反过来授了「任务删除」的人却能清空全部任务日志，越出了种子声明的授权语义。
+    @SaCheckPermission(orRole = BaseConstant.ROLE_SUPER_ADMIN, value = "system:job:log:clean")
     @Operation(summary = "清空任务执行日志")
     public R clean() {
         service.clean();

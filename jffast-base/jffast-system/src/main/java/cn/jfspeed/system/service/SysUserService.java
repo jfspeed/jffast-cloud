@@ -58,6 +58,7 @@ import cn.jfspeed.system.mapper.SysUserMapper;
 import cn.jfspeed.system.mapper.SysUserRoleMapper;
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.ibatis.exceptions.TooManyResultsException;
 
 /**
  * @author jffast
@@ -374,7 +375,17 @@ public class SysUserService extends BaseService<SysUserMapper, SysUser>{
             map.put("phone",phone);
             msg = phone+"手机号码不存在或未注册";
         }
-        SysUser user = baseMapper.getById(map);
+        SysUser user;
+        try {
+            user = baseMapper.getById(map);
+        } catch (TooManyResultsException e) {
+            // 同名 / 同号重复时，mapper 的 `group by u.id` 会返回多行并抛 TooManyResultsException。
+            // 那是数据异常，但必须翻译成可读的业务异常：一旦让它逃逸，登录接口只会兜底成
+            // 裸 500，客户端看不到原因，sys_log 里也不会留下登录审计。
+            // 新库由 sys_user 的唯一约束从源头杜绝；存量库重复时走这里给出可操作的提示。
+            throw new BusinessException(SystemErrorCode.USER_NOT_FOUND.getCode(),
+                    "用户数据异常（存在重复的用户名或手机号），请联系管理员处理");
+        }
         if (null == user){
             throw new BusinessException(SystemErrorCode.USER_NOT_FOUND.getCode(), msg);
         }
@@ -544,8 +555,20 @@ public class SysUserService extends BaseService<SysUserMapper, SysUser>{
                 failures.add("第" + rowNo + "行：手机号重复 " + phone);
                 continue;
             }
+            // 姓名同样是 NOT NULL 列：不校验就会把 null 带进 insert，
+            // 触发 NOT NULL 违例后整批 saveBatch 回滚——一个空单元格废掉整个文件，
+            // 而且失败明细里看不到是哪一行的问题。
+            String realName = StrUtil.trimToNull(row.getRealName());
+            if (realName == null) {
+                failures.add("第" + rowNo + "行：姓名不能为空");
+                continue;
+            }
+            if (realName.length() > 20) {
+                failures.add("第" + rowNo + "行：姓名长度不能超过 20 个字符");
+                continue;
+            }
             pending.add(new PendingImportRow(rowNo, userName, phone,
-                    StrUtil.trimToNull(row.getRealName()), StrUtil.trimToNull(row.getEmail()),
+                    realName, StrUtil.trimToNull(row.getEmail()),
                     parseStateText(row.getStateText()), row.getDeptText()));
         }
 

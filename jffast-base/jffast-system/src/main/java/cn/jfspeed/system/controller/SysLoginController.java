@@ -375,11 +375,20 @@ public class SysLoginController {
 
     /**
      * 静默查用户：登录失败记录日志时用，用户不存在返回 null 而不抛异常。
+     *
+     * <p>必须兜住所有 RuntimeException，而不只是 BusinessException：本方法会在
+     * catch 分支里被再次调用，一旦抛出未捕获的运行时异常就会逃出外层 catch，
+     * 客户端收到裸 500，且 sys_log 里没有这次登录的审计记录。
      */
     private SysUser findUserQuietly(String userName) {
         try {
             return sysUserService.getUser(null, userName, null);
         } catch (BusinessException e) {
+            return null;
+        } catch (RuntimeException e) {
+            // 数据异常（如存量库里有重名/重号用户）不该让登录变成裸 500；
+            // 按「查不到用户」处理，口径与上面一致。
+            log.error("登录失败记录日志时查询用户异常，userName={}", userName, e);
             return null;
         }
     }

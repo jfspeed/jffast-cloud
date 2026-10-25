@@ -353,6 +353,10 @@ public class SysUserController extends BaseController<SysUserService,SysUser> {
     @PostMapping("/create")
     @SaCheckPermission(orRole = BaseConstant.ROLE_SUPER_ADMIN, value = "system:user:add")
     @RateLimit(value = "default")
+    // 按用户名加锁：应用层的唯一性检查是「先查后插」，两个管理员并发建同名用户会同时
+    // 通过校验（@Idempotent 的键含登录用户 id，互相不阻塞）。加锁把同名的创建请求串行化，
+    // 由 sys_user 的唯一约束 uk_user_name 兜底。
+    @DistributedLock(key = "'user:create:' + #req.userName", expireTime = 10000)
     @Idempotent(expire = 5, message = "请勿重复提交新增用户请求")
     @Operation(summary = "新增用户")
     public R insert(@RequestBody @Validated SysUserSaveRequest req) throws NoSuchAlgorithmException, InvalidKeySpecException {
