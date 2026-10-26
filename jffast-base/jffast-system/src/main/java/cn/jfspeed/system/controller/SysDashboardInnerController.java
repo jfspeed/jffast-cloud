@@ -80,7 +80,7 @@ public class SysDashboardInnerController {
     @Resource
     private SysLogService sysLogService;
 
-    /** 云形态由 cloud-common 提供；单体型无实现，getIfAvailable() 为 null。 */
+    /** 云形态由云版提供；单体型无实现，getIfAvailable() 为 null。 */
     @Resource
     private ObjectProvider<InternalCallDetector> internalCallDetector;
 
