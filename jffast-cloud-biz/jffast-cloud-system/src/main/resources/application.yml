@@ -128,12 +128,12 @@ jffast:
   # 公钥必须与前端 VITE_RSA_PUBLIC_KEY 配对，否则登录必然失败。
   # ⚠️ **必须配置**：缺失时 RSAUtil.decryptPwd 会抛「RSA私钥未配置,请检查环境变量 RSA_PRIVATE_KEY」，
   # 表现为登录接口直接 500 —— 云端链路里这是「登录完全不可用」级别的缺口，2026-09-21 登录冒烟实测暴露。
-  # 下面是与 base（jffast-boot/application-dev.yml）一致的**开发示例**密钥对，
+  # 下面是本仓自带的**开发用**密钥对（2026-10-26 已轮换：原先内置的那把密钥对曾进入过公开仓的 git 历史，已作废，其私钥不再存在于任何仓库），
   # 生产环境必须用 RSA_PRIVATE_KEY / RSA_PUBLIC_KEY 覆盖为重新生成的密钥（RsaKeyGenerator）。
   # 只放在承载登录入口的 system 服务：私钥越少越安全，其它服务不需要解密密码。
   rsa:
-    private-key: ${RSA_PRIVATE_KEY:REDACTED-LEAKED-RSA-PRIVATE-KEY}
-    public-key: ${RSA_PUBLIC_KEY:REDACTED-LEAKED-RSA-PUBLIC-KEY}
+    private-key: ${RSA_PRIVATE_KEY:MIIEvQIBADANBgkqhkiG9w0BAQEFAASCBKcwggSjAgEAAoIBAQCtuZO/Bgv6sXCj/e96GOa3fMC+xDtAi6BJGvPwcx+6zdgOM34NhjtXd1cA/kSBngBQ3doucdpSwgD67B9N44Fe8+4e7LC2K+Pj1y2B9ban/mPOP5hnLo+XHaOrtY6pRYoqjao1b/pGL1jLGPMTSkjMSc3yWQwtHgZtBo/a00CJ1zM0N4KRj3xRIwpZGmijT891Ir+GQAxB/8nfNqPsU5hR/CeUKgRDyM/CgPRLRqgK7VVF8an2oGIN7vS6gWr6EwiQk4Gr5QQZpfnMhgdsiWneUo9wxvAxEGLh/gX8F+5w01602VEjoK3SnyxPfnjZnUFnqYRMF204p/LqQFRtBFgHAgMBAAECggEAVIlQlw0HOUetK2//X6fMZY9kb7AnsSIArnJaMDClSQ6vy0FNXqFqMQbWpJoWlghf2PoMGLu4ZLsZJQFPvmQt6RnETvIYj51N+OoVr/70kk0dHhkePV+P6hY3NfBUapR3RnvHTtedrxeNGs+aQVHNmPN1LzAb17ybneQqjm5sImZzP+cWuw38SNXu6ELNht+9x6Sz6CyD31/00arzvnIE67Had0m4Q3L9Hw0ONPemUa0C+FJ8MNqc+i+t/VCu3ASqAxdQ8ejV7LGBcWHZkgFgbChchfHDuowdebQTif5/SVbcXH9ss+g+I0WN+L1/QPRWLF1BZtumzaffFVdftP3CYQKBgQDh0kUD35891bqEg9xRA6goliKBQUHS7djGocgXP+Z01MQMh1+pccLGfHIwwExd7JTlsH0qiyv0HTx5kc7FE3WzrIUAqwfa0CeULj5Na9lYWz3qtPv0qqRJwr/SGoopO/0nI+Soda4hZwI2oI+N9F2o9UIZBS5CTEf5CJWGDLwFMQKBgQDE8P/zoNORU1/KhXonkYx3TEgE8n4fi7gSvmizyZ+o5+eEk4clOn9XQkypHd8GwB4rEVhuFgNp8bgryuzQEiSFFLlLGyGSVjCFyOUee2sR6LuM8jMuGEfEJWMy4Ii1+taKYab8FsTZNr1O1SfdE6pySYykysBgHCwdEEtcVCZCtwKBgBl6QbMYLb0qOertfZPeV8CMf8QZerWzg/uVESAeY3/W6W+IbnCNly4RqEh7yaHnKT1o1hZQsVrPWZ1VqABwG51z32Wd5jr3tR9wwDK38kOXt7qdRLfr8LEpub6Yo/HXBM6/q/KdpFG8b3F+V/PqGA8R7K0p+ngcZxpfr476LNRhAoGAfHQr2wKsEC9W3n2BF1Y0JQOQk4fGShsaRMYNFmh4u91pAe/UvKL969+a4FhfIz3vEppQfqjsmVvGXe5LvqVobK0O9zZ6/aX33eN5XszxeYzQUJ6R1zRCzeIukO0xl4afYy2Yv7+HwBiGgzXSjjOqR7TQ6yaxcUr8WZV9eig3UXsCgYEAje95bHKbNfKYCeg0qHZ+nGmuk4txUaRpxu08i9GgFSdCNSZRnfASU3kplpNZq0YgCyfrufVsp9cb/H6x1npeNC1yBHfUtjZzL9nKNUUAegc2poMtQDv9O2j7q7eSaQvWuVrJG6LllRMAN2zv6GopiDoJEC+I8sVLZtwvWJd2JaI=}
+    public-key: ${RSA_PUBLIC_KEY:MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEArbmTvwYL+rFwo/3vehjmt3zAvsQ7QIugSRrz8HMfus3YDjN+DYY7V3dXAP5EgZ4AUN3aLnHaUsIA+uwfTeOBXvPuHuywtivj49ctgfW2p/5jzj+YZy6Plx2jq7WOqUWKKo2qNW/6Ri9YyxjzE0pIzEnN8lkMLR4GbQaP2tNAidczNDeCkY98USMKWRpoo0/PdSK/hkAMQf/J3zaj7FOYUfwnlCoEQ8jPwoD0S0aoCu1VRfGp9qBiDe70uoFq+hMIkJOBq+UEGaX5zIYHbIlp3lKPcMbwMRBi4f4F/BfucNNetNlRI6Ct0p8sT3542Z1BZ6mETBdtOKfy6kBUbQRYBwIDAQAB}
   security:
     enabled: true
     # 免登录白名单追加项：仅放行登录前必须匿名可达的端点。
