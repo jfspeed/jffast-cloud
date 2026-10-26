@@ -45,7 +45,7 @@ import cn.jfspeed.common.security.util.LoginUtil;
 import cn.jfspeed.common.web.domain.dto.R;
 import cn.jfspeed.system.domain.dto.SysResetPasswordRequest;
 import cn.jfspeed.system.domain.dto.SysUserSaveRequest;
-import cn.jfspeed.system.entity.SysUser;
+import cn.jfspeed.system.domain.vo.SysUserVO;
 import cn.jfspeed.system.service.SysRoleService;
 import cn.jfspeed.system.service.SysUserService;
 
@@ -94,7 +94,7 @@ class SysUserScopedAccessTest {
     @Test
     @DisplayName("详情：范围外的目标直接返回 403，不加载用户")
     void detailShouldRejectOutOfScopeTarget() {
-        R<SysUser> r = controller.getById(99L);
+        R<SysUserVO> r = controller.getById(99L);
         assertEquals(403, r.getCode());
         assertEquals("用户不存在或无权操作", r.getMessage());
         verify(service, never()).getUser(anyLong(), any(), any());

@@ -26,7 +26,9 @@ package cn.jfspeed.common.core.enums;
 public enum AuthErrorCode implements IErrorCode {
 
     LOGIN_EXPIRED(1003, "登录失效，请重新登录"),
-    NOT_LOGIN(401, "请先登录");
+    NOT_LOGIN(401, "请先登录"),
+    /** 403 Forbidden：授权拒绝（无权操作该资源 / 目标超出数据范围）。与 401 同属鉴权语义 */
+    FORBIDDEN(403, "无权访问该资源");
 
     private final int code;
     private final String msg;

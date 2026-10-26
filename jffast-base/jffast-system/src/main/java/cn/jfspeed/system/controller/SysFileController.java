@@ -72,8 +72,13 @@ public class SysFileController extends BaseController<SysFileService, SysFile> {
     public Object download(@PathVariable("id") Long id, HttpServletResponse response) throws IOException {
         SysFile file = service.getById(id);
         if (file == null || StrUtil.isBlank(file.getUrl())) {
-            // 直接抛业务异常由全局处理器转成错误状态码；返回 R.error 会写成 HTTP 200，
-            // 前端 blob 下载拿到的是看似成功的 JSON 错误体
+            // 抛业务异常（HTTP 200 + 业务码 400），由前端 blob 分支统一解析并弹出 message。
+            //
+            // ⚠️ 不要"改成" HTTP 404/500：全局异常处理对 BusinessException 一律返回
+            // HTTP 200 + body.code（这是全项目约定，见 开发规范.md §11 与
+            // SysUserControllerAuthorizationCodeTest），而前端 shared/src/utils/request.ts
+            // 的 blob 分支正是靠「HTTP 200 + JSON 业务体」识别下载失败并弹错；
+            // 一旦改成 404，前端会走"404 不弹全局提示"分支 ⇒ 下载失败变成**零提示**。
             throw new BusinessException("文件不存在或已清理");
         }
         if (downloadMaxBytes > 0 && file.getSize() != null && file.getSize() > downloadMaxBytes) {

@@ -45,6 +45,16 @@ public class SysDept extends BaseEntity {
     @TableField("level")
     private Integer level;
 
+    /**
+     * 备注。
+     * <p>
+     * 此前 {@code SysDeptRequest} 有 remark、但实体与 {@code sys_dept} 表都没有这一列 ⇒
+     * 前端提交的备注在 {@code BeanUtil.copyProperties} 后被静默丢弃，用户填了等于没填。
+     * 与 {@code sys_role.remark} 同口径补齐。
+     */
+    @TableField("remark")
+    private String remark;
+
     @JsonInclude(JsonInclude.Include.NON_EMPTY)
     public transient List<SysDept> children;
 }

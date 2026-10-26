@@ -35,6 +35,7 @@ import cn.jfspeed.common.core.util.TreeUtil;
 import cn.jfspeed.redis.util.RedisUtil;
 import cn.jfspeed.system.constant.SystemErrorCode;
 import cn.jfspeed.system.domain.dto.RouterVo;
+import cn.jfspeed.system.domain.vo.SysUserVO;
 import cn.jfspeed.system.entity.SysLog;
 import cn.jfspeed.system.entity.SysMenu;
 import cn.jfspeed.system.entity.SysSafe;
@@ -128,11 +129,13 @@ public class SysLoginController {
         sysUserService.setDataScope(user);
         String token = LoginUtil.login(user);
 
+        // 会话对象始终不带凭据（LoginUtil.login 内部已清空，这里再兜一次）
         user.setPassword(null);
         user.setSalt(null);
         Map<String, Object> map = new HashMap<>();
         map.put("token",token);
-        map.put("user",user);
+        // 出参走 VO 白名单：password / salt / dataScope 等内部字段不再随响应外泄
+        map.put("user", SysUserVO.from(user));
 
         // 密码过期检查：pwdCycle > 0 时启用，单位天
         if (safe.getPwdCycle() != null && safe.getPwdCycle() > 0 && user.getUpdatePwdTime() != null) {
@@ -162,7 +165,7 @@ public class SysLoginController {
         }
 
         Map<String, Object> map = new HashMap<>();
-        map.put("user", user);
+        map.put("user", SysUserVO.from(user));
 
         List<Long> roleIdList = LoginUtil.getRoleIdList();
         map.put("permissions", LoginUtil.getPermList(roleIdList));

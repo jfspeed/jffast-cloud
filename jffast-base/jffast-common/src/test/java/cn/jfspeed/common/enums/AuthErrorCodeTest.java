@@ -39,6 +39,14 @@ class AuthErrorCodeTest {
     }
 
     @Test
+    @DisplayName("FORBIDDEN 应为 403 且 message 非空")
+    void forbiddenShouldBe403() {
+        assertEquals(403, AuthErrorCode.FORBIDDEN.getCode());
+        assertNotNull(AuthErrorCode.FORBIDDEN.getMsg());
+        assertFalse(AuthErrorCode.FORBIDDEN.getMsg().isEmpty());
+    }
+
+    @Test
     @DisplayName("BusinessException(IErrorCode) 应带上 code/msg")
     void businessExceptionShouldCarryCodeAndMsg() {
         BusinessException ex = new BusinessException(AuthErrorCode.LOGIN_EXPIRED);

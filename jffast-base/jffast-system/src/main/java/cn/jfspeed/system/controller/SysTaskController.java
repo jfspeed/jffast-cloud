@@ -18,6 +18,7 @@ package cn.jfspeed.system.controller;
 import cn.dev33.satoken.annotation.SaCheckPermission;
 import cn.hutool.core.util.StrUtil;
 import cn.jfspeed.common.core.base.BaseConstant;
+import cn.jfspeed.common.core.enums.AuthErrorCode;
 import cn.jfspeed.common.data.base.BaseController;
 import cn.jfspeed.common.security.util.LoginUtil;
 import cn.jfspeed.common.web.domain.dto.R;
@@ -69,7 +70,7 @@ public class SysTaskController extends BaseController<SysTaskService, SysTask> {
     public R getById(@PathVariable("id") Long id) {
         SysTask task = getOwnedTask(id);
         if (task == null) {
-            return R.error(403, "任务不存在或无权访问");
+            return R.error(AuthErrorCode.FORBIDDEN.getCode(), "任务不存在或无权访问");
         }
         // 不向接口调用方暴露服务器路径
         task.setFilePath(null);
@@ -82,7 +83,7 @@ public class SysTaskController extends BaseController<SysTaskService, SysTask> {
     public Object download(@PathVariable("id") Long id, HttpServletResponse response) throws IOException {
         SysTask task = getOwnedTask(id);
         if (task == null) {
-            return R.error(403, "任务不存在或无权访问");
+            return R.error(AuthErrorCode.FORBIDDEN.getCode(), "任务不存在或无权访问");
         }
         Path file = resolveTaskFile(task);
         if (file == null) {
@@ -105,7 +106,7 @@ public class SysTaskController extends BaseController<SysTaskService, SysTask> {
     public R delete(@PathVariable("id") Long id) {
         SysTask task = getOwnedTask(id);
         if (task == null) {
-            return R.error(403, "任务不存在或无权访问");
+            return R.error(AuthErrorCode.FORBIDDEN.getCode(), "任务不存在或无权访问");
         }
         service.removeById(id);
         if (StrUtil.isNotBlank(task.getFilePath())) {
