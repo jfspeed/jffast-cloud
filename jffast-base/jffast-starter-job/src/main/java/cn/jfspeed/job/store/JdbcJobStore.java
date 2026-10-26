@@ -40,7 +40,7 @@ import java.util.List;
  *       以便 MySQL/PostgreSQL/Oracle/达梦/人大金仓 都能跑（项目支持多数据库）；</li>
  *   <li><b>降级分两类（2026-09-24 整改）</b>：
  *       <ul>
- *         <li><b>结构性错误</b>（缺表 / 缺列，如存量库未执行 `sql/sys_job_alter.sql`）⇒ 永久停用，
+ *         <li><b>结构性错误</b>（缺表 / 缺列，如 sys_job.service_name 缺失）⇒ 永久停用，
  *             打一条可操作的错误日志，服务照常启动（否则客户升级后会直接起不来，违背"可平滑升级"）；</li>
  *         <li><b>瞬时故障</b>（连接超时 / 死锁 / 连接池耗尽…）⇒ 只进入**冷却期**（{@value #COOLDOWN_MILLIS}ms），
  *             冷却结束后自动恢复重试。⚠️ 旧实现是"任何一次读写失败就把 Store 永久置为不可用"
@@ -207,7 +207,7 @@ public class JdbcJobStore implements JobStore {
             if (!schemaMissing) {
                 schemaMissing = true;
                 log.error("【定时任务】读不到 sys_job / sys_job_log（缺表或缺列），本服务的定时任务已停用。"
-                        + "若是存量库升级，请先执行 sql/sys_job_alter.sql（补 sys_job.service_name 列）。原因: {}",
+                        + "请确认数据库已按 sql/system_sql.sql 建表（含 sys_job.service_name 列）。原因: {}",
                         e.getMessage());
             }
             return;
