@@ -6,7 +6,7 @@
 
     <groupId>cn.jfspeed</groupId>
     <artifactId>jffast-cloud</artifactId>
-    <version>1.0.0-SNAPSHOT</version>
+    <version>1.0.0</version>
     <packaging>pom</packaging>
     <name>jffast-cloud</name>
     <description>jffast Cloud - Microservices architecture based on Spring Cloud</description>

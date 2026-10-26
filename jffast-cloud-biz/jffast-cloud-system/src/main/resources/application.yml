@@ -124,6 +124,9 @@ mybatis-plus:
     log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
 
 jffast:
+  file:
+    # 下载上限（字节），0 表示不限制；LocalFileStorageService 全量入堆，不限制会 OOM
+    download-max-bytes: 52428800
   # RSA 密钥对：登录 / 改密时密码的加密传输（前端用公钥加密，后端用私钥解密），
   # 公钥必须与前端 VITE_RSA_PUBLIC_KEY 配对，否则登录必然失败。
   # ⚠️ **必须配置**：缺失时 RSAUtil.decryptPwd 会抛「RSA私钥未配置,请检查环境变量 RSA_PRIVATE_KEY」，
