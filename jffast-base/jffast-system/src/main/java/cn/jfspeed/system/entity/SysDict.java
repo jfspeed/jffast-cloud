@@ -58,4 +58,12 @@ public class SysDict extends BaseEntity {
     private String remark;
 
     public transient List<SysDict> children = new ArrayList<>();
+
+    /**
+     * 是否为「字典类型」节点。`is_type` 列 DDL 允许 NULL，存量空值行直接
+     * {@code getIsType() == 1} 会拆箱 NPE 并中断缓存清理，故统一走本方法。
+     */
+    public static boolean isDictType(SysDict dict) {
+        return dict != null && Integer.valueOf(1).equals(dict.getIsType());
+    }
 }

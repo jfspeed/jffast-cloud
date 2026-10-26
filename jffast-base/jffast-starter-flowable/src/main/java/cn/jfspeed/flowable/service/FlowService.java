@@ -109,9 +109,18 @@ public class FlowService {
      */
     public Deployment deploy(String name, String category, String resourceName, InputStream bpmnStream) {
         validateResourceName(resourceName);
+        byte[] bytes;
+        try {
+            bytes = bpmnStream.readAllBytes();
+        } catch (IOException e) {
+            throw new BusinessException("读取 BPMN 输入流失败：" + e.getMessage());
+        }
+        // 与字符串重载走同一道预校验（禁用 DTD/外部实体 + 根元素必须 definitions）：
+        // 少了这一步，该入口就能把未经检查的 XML 直接交给引擎解析。
+        validateBpmnXml(new String(bytes, StandardCharsets.UTF_8));
         Deployment deployment = repositoryService.createDeployment()
                 .name(name)
-                .addInputStream(resourceName, bpmnStream)
+                .addInputStream(resourceName, new ByteArrayInputStream(bytes))
                 .deploy();
         applyCategory(deployment, category);
         return deployment;

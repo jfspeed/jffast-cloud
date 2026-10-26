@@ -153,7 +153,7 @@ public class SysDictController extends BaseController<SysDictService,SysDict> {
     @Operation(summary = "删除")
     public R delete(@PathVariable("id") Long id) {
         SysDict byId = service.getById(id);
-        if (byId != null && byId.getIsType()==1){
+        if (SysDict.isDictType(byId)) {
             if (service.hasDictByParent(byId.getId())){
                 return R.error("删除失败，该字典类型还存在子项");
             }

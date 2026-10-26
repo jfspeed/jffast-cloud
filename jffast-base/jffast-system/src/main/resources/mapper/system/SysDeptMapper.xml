@@ -4,7 +4,7 @@
 
     <select id="list" resultType="cn.jfspeed.system.entity.SysDept">
         <if test="deptId != null">
-            SELECT b.id,b.parent_id, b.`dept_name`,b.`level`,b.create_time,b.update_time
+            SELECT b.id,b.parent_id, b.`dept_name`,b.`level`,b.`remark`,b.create_time,b.update_time
             FROM(
                 SELECT (SELECT @r := parent_id FROM sys_dept WHERE id = @r) AS id
                 FROM (SELECT @r := #{deptId}) a, sys_dept
@@ -13,7 +13,7 @@
             JOIN sys_dept b ON a.id = b.id
             UNION ALL
         </if>
-        SELECT id,parent_id,`dept_name`,`level`,create_time,update_time
+        SELECT id,parent_id,`dept_name`,`level`,`remark`,create_time,update_time
         FROM sys_dept
         <where>
             <if test="deptName != null">

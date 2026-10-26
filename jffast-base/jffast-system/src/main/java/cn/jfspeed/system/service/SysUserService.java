@@ -15,6 +15,7 @@
  */
 package cn.jfspeed.system.service;
 
+import cn.jfspeed.common.core.enums.AuthErrorCode;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -47,6 +48,7 @@ import cn.jfspeed.security.annotation.DataPermission;
 import cn.jfspeed.system.constant.SystemErrorCode;
 import cn.jfspeed.system.domain.dto.SysUserImportExcel;
 import cn.jfspeed.system.domain.dto.SysUserImportResult;
+import cn.jfspeed.system.domain.vo.SysUserVO;
 import cn.jfspeed.system.entity.SysDept;
 import cn.jfspeed.system.entity.SysRole;
 import cn.jfspeed.system.entity.SysUser;
@@ -150,7 +152,7 @@ public class SysUserService extends BaseService<SysUserMapper, SysUser>{
         // INV-1：更新时不得把非空绑定提交为空（对所有操作者一致）
         if (!create && syncDepts && requestedDeptIds != null && requestedDeptIds.isEmpty()
                 && !currentDeptIds.isEmpty()) {
-            throw new BusinessException(403, "部门绑定不能为空");
+            throw new BusinessException(AuthErrorCode.FORBIDDEN.getCode(), "部门绑定不能为空");
         }
         boolean deptsChanged = !create && requestedDeptIds != null
                 && !sameIdSet(currentDeptIds, requestedDeptIds);
@@ -163,12 +165,12 @@ public class SysUserService extends BaseService<SysUserMapper, SysUser>{
                 : (create ? null : existing.getDeptId());
         if (!create && (deptIdChanged || deptsChanged) && effectiveDeptId != null
                 && !effectiveDeptIds.contains(effectiveDeptId)) {
-            throw new BusinessException(403, "归属部门须包含在部门绑定中");
+            throw new BusinessException(AuthErrorCode.FORBIDDEN.getCode(), "归属部门须包含在部门绑定中");
         }
         // INV-3：创建时显式绑定集合非空，必须包含提交的归属部门
         if (create && requestedDeptIds != null && !requestedDeptIds.isEmpty()
                 && user.getDeptId() != null && !requestedDeptIds.contains(user.getDeptId())) {
-            throw new BusinessException(403, "归属部门须包含在部门绑定中");
+            throw new BusinessException(AuthErrorCode.FORBIDDEN.getCode(), "归属部门须包含在部门绑定中");
         }
 
         if (create) {
@@ -221,18 +223,18 @@ public class SysUserService extends BaseService<SysUserMapper, SysUser>{
      */
     public SysUser getScopedUser(Long id) {
         if (sysUserScopeQuery.findVisibleUser(id) == null) {
-            throw new BusinessException(403, "用户不存在或无权操作");
+            throw new BusinessException(AuthErrorCode.FORBIDDEN.getCode(), "用户不存在或无权操作");
         }
         SysUser user = getUser(id, null, null);
         Set<Long> roleIds = new HashSet<>(listRoleIds(id));
         if (!roleIds.isEmpty()
                 && (user.getRoleList() == null || user.getRoleList().size() != roleIds.size())) {
-            throw new BusinessException(403, "用户角色关系不完整，拒绝操作");
+            throw new BusinessException(AuthErrorCode.FORBIDDEN.getCode(), "用户角色关系不完整，拒绝操作");
         }
         Set<Long> deptIds = new HashSet<>(listDeptIds(id));
         if (!deptIds.isEmpty()
                 && (user.getDeptList() == null || user.getDeptList().size() != deptIds.size())) {
-            throw new BusinessException(403, "用户部门关系不完整，拒绝操作");
+            throw new BusinessException(AuthErrorCode.FORBIDDEN.getCode(), "用户部门关系不完整，拒绝操作");
         }
         return user;
     }
@@ -409,7 +411,7 @@ public class SysUserService extends BaseService<SysUserMapper, SysUser>{
     }
 
     @DataPermission(deptField = "d.id", userField = "u.id")
-    public PageRes<SysUser> page(PageReq<Map<String, Object>> pageReq) {
+    public PageRes<SysUserVO> page(PageReq<Map<String, Object>> pageReq) {
         Map<String,Object> map = pageReq.getQueryBean();
 
         Object createTimeObj = map.get("createTime");
@@ -423,7 +425,10 @@ public class SysUserService extends BaseService<SysUserMapper, SysUser>{
             }
         }
 
-        return PageUtil.resultPageMp(baseMapper.page(pageReq.getPage(),map));
+        // 出参走 VO 白名单（与 /all、/detail 同口径）：列表 SQL 是 `select u.*`，
+        // 直接返回实体把 tenantId / updatePwdTime / isBusinessUser 等内部列一起发给前端。
+        PageRes<SysUser> pageRes = PageUtil.resultPageMp(baseMapper.page(pageReq.getPage(), map));
+        return new PageRes<>(pageRes.getTotal(), pageRes.getPages(), SysUserVO.fromList(pageRes.getList()));
     }
 
     public boolean checkUserNameAndPhone(String userName,String phone,Long id) {

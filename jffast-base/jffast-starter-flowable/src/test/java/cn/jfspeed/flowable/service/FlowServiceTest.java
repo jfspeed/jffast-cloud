@@ -138,7 +138,7 @@ class FlowServiceTest {
         void shouldDeployInputStream() {
             DeploymentBuilder builder = mock(DeploymentBuilder.class);
             Deployment deployment = mock(Deployment.class);
-            InputStream in = new ByteArrayInputStream("<xml/>".getBytes(StandardCharsets.UTF_8));
+            InputStream in = new ByteArrayInputStream(BPMN_XML.getBytes(StandardCharsets.UTF_8));
             when(repositoryService.createDeployment()).thenReturn(builder);
             when(builder.name(anyString())).thenReturn(builder);
             when(builder.addInputStream(anyString(), any())).thenReturn(builder);
@@ -148,6 +148,15 @@ class FlowServiceTest {
 
             assertSame(deployment, result);
             verify(builder).addInputStream(eq("leave.bpmn20.xml"), any(InputStream.class));
+        }
+
+        @Test
+        @DisplayName("deploy 输入流非 BPMN 根元素应拒绝（BusinessException），不触达引擎")
+        void shouldRejectNonBpmnXmlFromInputStream() {
+            InputStream in = new ByteArrayInputStream("<xml/>".getBytes(StandardCharsets.UTF_8));
+            assertThrows(cn.jfspeed.common.core.exception.BusinessException.class,
+                    () -> flowService.deploy("请假流程", null, "leave.bpmn20.xml", in));
+            verify(repositoryService, never()).createDeployment();
         }
 
         @Test

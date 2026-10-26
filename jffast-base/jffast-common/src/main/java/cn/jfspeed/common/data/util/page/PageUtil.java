@@ -68,6 +68,7 @@ public class PageUtil {
      * @return MyBatis Plus 分页对象
      */
     public static <T> com.baomidou.mybatisplus.extension.plugins.pagination.Page<T> getPageMp(PageReq pageReq) {
-        return new com.baomidou.mybatisplus.extension.plugins.pagination.Page<T>(pageReq.getPageNo(), pageReq.getPageSize());
+        // 委托 PageReq.getPage()：pageNo / pageSize 为空时走默认值，避免直接拆箱 Integer 触发 NPE
+        return pageReq.getPage();
     }
 }
