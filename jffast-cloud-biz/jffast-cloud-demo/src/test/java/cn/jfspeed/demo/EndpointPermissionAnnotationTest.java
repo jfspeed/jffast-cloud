@@ -78,6 +78,10 @@ class EndpointPermissionAnnotationTest {
         WHITELIST.put("SysNotificationController#unreadCount", "本人通知未读角标，登录态即可");
         WHITELIST.put("SysNotificationController#userNotificationPage", "本人通知分页，登录态即可");
         WHITELIST.put("SysNotificationController#userNotifications", "本人通知列表，登录态即可");
+        // ---- 字典项查询：前端下拉框/单选组的基础取值接口（base 同步带入） ----
+        WHITELIST.put("SysDictController#getByTypeCode",
+                "登录即可：字典项是全局只读基础数据，任何登录用户的下拉框都要用；"
+                        + "字典管理页（/page、增删改）仍走 system:dict:* 权限码");
     }
 
     private static final Class<? extends Annotation>[] MAPPING_ANNOTATIONS = new Class[]{

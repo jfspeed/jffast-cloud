@@ -56,6 +56,9 @@ class EndpointPermissionAnnotationTest {
         // ---- Base 同步区（与 jffast-boot 的 EndpointPermissionAnnotationTest 逐条一致） ----
         WHITELIST.put("SysLoginController#*",
                 "验证码/登录/手机号登录/登出：登录前匿名可达，走 Sa-Token 登录校验而非权限校验");
+        WHITELIST.put("SysDashboardInnerController#*",
+                "服务间内部端点：路径在 /internal/**（网关无此路由，浏览器不可达），"
+                        + "已验签内部调用放行；非内部调用由控制器显式校验超管 / system:log:view");
         WHITELIST.put("OAuth2ClientFlowController#*",
                 "authorize/callback 回调无法携带登录态，已在 jffast.security.auth-excludes 放行");
         WHITELIST.put("SocialLoginController#*",
@@ -71,6 +74,10 @@ class EndpointPermissionAnnotationTest {
         WHITELIST.put("SysNotificationController#unreadCount", "本人通知未读角标，登录态即可");
         WHITELIST.put("SysNotificationController#userNotificationPage", "本人通知分页，登录态即可");
         WHITELIST.put("SysNotificationController#userNotifications", "本人通知列表，登录态即可");
+        // ---- 字典项查询：前端下拉框/单选组的基础取值接口（base 同步带入） ----
+        WHITELIST.put("SysDictController#getByTypeCode",
+                "登录即可：字典项是全局只读基础数据，任何登录用户的下拉框都要用；"
+                        + "字典管理页（/page、增删改）仍走 system:dict:* 权限码");
     }
 
     private static final Class<? extends Annotation>[] MAPPING_ANNOTATIONS = new Class[]{
