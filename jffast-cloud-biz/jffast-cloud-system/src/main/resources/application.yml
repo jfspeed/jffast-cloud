@@ -184,6 +184,9 @@ jffast:
     # 初始密码（DataInitializer 初始化 admin / 重置密码写入值 / 新密码禁用比对基准）。
     # 生产环境务必用 JFFAST_INIT_PASSWORD 覆盖；不覆盖则沿用下方开箱即用的示例密码。
     init-password: ${JFFAST_INIT_PASSWORD:A@123456}
+    # 与上面开箱即用默认值同源：init-password 落到这个值时，DataInitializer 会打 WARN
+    # 提醒换掉（该值随仓库公开，不是密钥）。它必须与 init-password 的默认值保持一致。
+    public-test-password: ${JFFAST_PUBLIC_TEST_PASSWORD:A@123456}
     notification:
       enabled: ${JFFAST_NOTIFICATION_ENABLED:true}
   cloud:
