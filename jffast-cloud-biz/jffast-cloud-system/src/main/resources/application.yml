@@ -147,12 +147,13 @@ jffast:
     auth-excludes:
       - /sys/rsaPublicKey
     # Sa-Token 1.46.0 起 JSON 多态反序列化白名单（修复 DefaultTyping RCE）。
-    # 登录写入 session 的 SysUser 自带 roleList(List<SysRole>) / deptList(List<SysDept>)，
+    # 登录写入 session 的 SysUser 自带 roleList(List<SysRole>) / deptList(List<SysDept>) / postList(List<SysPost>)，
     # 缺一即拒收，表现为「登录成功但取不到用户」。与 base / pro-boot 同口径。
     sa-json-allow-types:
       - cn.jfspeed.system.entity.SysUser
       - cn.jfspeed.system.entity.SysRole
       - cn.jfspeed.system.entity.SysDept
+      - cn.jfspeed.system.entity.SysPost
   web:
     enabled: true
   mybatis:
@@ -192,7 +193,7 @@ jffast:
   cloud:
     internal:
       # 网关与下游微服务之间的内部签名密钥。**必须**通过环境变量 JFFAST_INTERNAL_SIGN_SECRET 提供
-      # （compose / run-svc.ps1 / CI 均已注入）；为空时服务启动即失败，避免用公开默认值上线
+      # （compose / run_svc.py / CI 均已注入）；为空时服务启动即失败，避免用公开默认值上线
       sign-secret: ${JFFAST_INTERNAL_SIGN_SECRET:}
 
 logging:

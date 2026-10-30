@@ -2,7 +2,7 @@
 
 > 疾风框架 **Spring Cloud 微服务版**。JAVA 21 + Spring Boot 4.1.1 + Spring Cloud 2025.1.3 + SCA 2025.1.0.0。  
 > 最后更新：2026-09-24。结构：协作规范 → 后端规范 → 项目信息。  
-> **复用优先**：Base 已提供能力**禁止重写**（同名 Bean 冲突已多次踩坑）；改 Base 先改源仓再 `sync-base.ps1`，**禁止直接改 `jffast-base/` 同步区**。
+> **复用优先**：Base 已提供能力**禁止重写**（同名 Bean 冲突已多次踩坑）；改 Base 先改源仓再 `sync_base.py`，**禁止直接改 `jffast-base/` 同步区**。
 
 <!-- BEGIN: 协作规范 -->
 
@@ -42,7 +42,7 @@
 | 变更类型 | 需更新的文档 |
 |----------|--------------|
 | 新增/修改服务、路由、验签 | 本文件项目信息 + README + 网关路由表 |
-| 改 Base | 改源仓 → `sync-base.ps1` → verify |
+| 改 Base | 改源仓 → `sync_base.py` → verify |
 | 修改端口 / Nacos 约定 | 本文件 |
 
 ### 2.3 文档组织规范
@@ -303,7 +303,7 @@ system ──► jffast-system（同步区）
 5. **无 Sa-Token 服务**：`sa-token-core` 为 provided，能力探测隔离
 6. **build 不带 clean** 可能不更新胖包内 starter → 改依赖后 clean 打包
 7. **多实例**：限流 / `@RateLimit` 进程内；Quartz 云上需集群锁（见工作区验收文档结论）
-8. **compose 需要 `docker/.env`**：`MYSQL_PASSWORD` / `REDIS_PASSWORD` / `JFFAST_INTERNAL_SIGN_SECRET` 是 `${VAR:?}` 形态，缺失直接启动失败（部署期 fail-fast，模板见 `docker/.env.example`，`.env` 已 gitignore）。**宿主机直跑服务**（`mvn spring-boot:run`）时必须先 `set -a; . docker/.env; set +a`：yml 里是 `${REDIS_PASSWORD:}` 这类占位，不带就用空口令去连带密码的 Redis，表现为网关起得来、登录后每个接口 401/500。**内部签名密钥没有默认值**：`AuthGlobalFilter` / `UserContextFilter` 在 `JFFAST_INTERNAL_SIGN_SECRET` 为空时构造期抛 `IllegalStateException`（拒绝以空密钥启动）；本地脚本 `run-svc.ps1` 与 CI 已自动注入
+8. **compose 需要 `docker/.env`**：`MYSQL_PASSWORD` / `REDIS_PASSWORD` / `JFFAST_INTERNAL_SIGN_SECRET` 是 `${VAR:?}` 形态，缺失直接启动失败（部署期 fail-fast，模板见 `docker/.env.example`，`.env` 已 gitignore）。**宿主机直跑服务**（`mvn spring-boot:run`）时必须先 `set -a; . docker/.env; set +a`：yml 里是 `${REDIS_PASSWORD:}` 这类占位，不带就用空口令去连带密码的 Redis，表现为网关起得来、登录后每个接口 401/500。**内部签名密钥没有默认值**：`AuthGlobalFilter` / `UserContextFilter` 在 `JFFAST_INTERNAL_SIGN_SECRET` 为空时构造期抛 `IllegalStateException`（拒绝以空密钥启动）；本地脚本 `run_svc.py` 与 CI 已自动注入
 9. **Nacos 认证与服务端凭据成对**：compose 默认 `NACOS_AUTH_ENABLE=false`；一旦打开，四个服务的 `NACOS_USERNAME` / `NACOS_PASSWORD` 必须同时给对，否则所有微服务注册被拒（日志是 Nacos 403，不像「网络问题」，容易查错方向）
 10. **Sentinel 样例规则的 resource 名**：服务侧 = **StripPrefix 之后**的路径（`/sys/login`），网关侧 = **带 `/api`** 的原始 URI（`/api/sys/login`）——本栈是 SCG **MVC** + 自写 `SentinelGatewayFilter`（`SphU.entry(request.getRequestURI())`），官方 `gw-flow` 规则**不适用**。写 `GET:/sys/user/page` 或 `POST:/auth/login` 这种带请求方法前缀 / 旧路由名的形式永不匹配，规则看着在、实际不拦
 11. **基础设施端口默认绑 `127.0.0.1`**（Nacos / MySQL / Redis / Sentinel）；对外只发布网关 8080 与便于排障的 7201 / 7203，生产应删掉后两条或同样加前缀——服务侧除内部签名外无独立鉴权

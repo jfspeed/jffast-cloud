@@ -82,10 +82,12 @@ jffast:
     # LoginUtil.getLoginUserId() → 读会话 "user" 对象反序列化 → 不在白名单即静默失败，
     # 「我的待办」会拿 userId="null" 查询、恒为空（不报错，极难排查）。
     # jffast-flow 已依赖 jffast-system（审批人解析），三个类都在 classpath 上。
+    # SysUser 自带 roleList / deptList / postList（List<SysPost>），四者缺一即拒收。
     sa-json-allow-types:
       - cn.jfspeed.system.entity.SysUser
       - cn.jfspeed.system.entity.SysRole
       - cn.jfspeed.system.entity.SysDept
+      - cn.jfspeed.system.entity.SysPost
   web:
     enabled: true
   mybatis:
@@ -95,7 +97,7 @@ jffast:
   cloud:
     internal:
       # 网关与下游微服务之间的内部签名密钥。**必须**通过环境变量 JFFAST_INTERNAL_SIGN_SECRET 提供
-      # （compose / run-svc.ps1 / CI 均已注入）；为空时服务启动即失败，避免用公开默认值上线
+      # （compose / run_svc.py / CI 均已注入）；为空时服务启动即失败，避免用公开默认值上线
       sign-secret: ${JFFAST_INTERNAL_SIGN_SECRET:}
   # ⚠️ 必须打开（缺陷 #37）：流程通知监听器（FlowNotificationEventListener）在**本进程内**直接调用
   # system 的 SysNotificationService —— 它是同进程 Bean（jffast-flow 通过 Maven 依赖把 jffast-system
