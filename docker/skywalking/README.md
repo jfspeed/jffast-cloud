@@ -34,7 +34,7 @@
 
 ```bash
 # 1. 下载 agent（首次）
-powershell docker/skywalking/download-agent.ps1
+python docker/skywalking/download-agent.py
 
 # 2. 一键启动全部（Nacos + MySQL + Redis + Gateway + System + SkyWalking）
 docker compose -f docker/docker-compose.yml `
@@ -57,7 +57,7 @@ docker compose up -d
 
 ```bash
 # 下载 agent 到本地
-powershell docker/skywalking/download-agent.ps1
+python docker/skywalking/download-agent.py
 
 # 启动 gateway
 $env:JAVA_TOOL_OPTIONS="-javaagent:d:/path/to/docker/skywalking/agent/skywalking-agent.jar"

@@ -7,7 +7,7 @@ version: '3.8'
 #                  -f docker/docker-compose.skywalking.yml up -d
 #
 # 前置：先下载 agent 到 docker/skywalking/agent 目录
-#   powershell docker/skywalking/download-agent.ps1
+#   python docker/skywalking/download-agent.py
 #
 # 启动后访问 SkyWalking UI：http://localhost:8088/skywalking
 

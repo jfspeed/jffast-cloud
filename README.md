@@ -67,7 +67,7 @@
 **购买 Pro 商业授权后**，即可把上述商业能力移植到本仓库（或你的派生仓库）：
 
 1. 向作者获取授权与 Pro 源码；
-2. 运行交付脚本 `sync-pro-to-cloud.ps1`——它会把商业模块拷到 `jffast-pro-starters/`、改写 pom parent、
+2. 运行交付脚本 `sync_pro_to_cloud.py`——它会把商业模块拷到 `jffast-pro-starters/`、改写 pom parent、
    登记到顶层 pom，并**生成一份交付 runbook**（含每个模块该装到哪个服务、单体 yml 配置原文、
    网关路由与白名单片段、建表顺序、交付后验证清单）；
 3. 按 runbook 完成 4 层人工步骤：**服务依赖接线 → 配置拆到各服务 / Nacos → 网关路由与白名单 → 执行建表 SQL**；
@@ -299,7 +299,7 @@ docker compose up -d --wait   # 含 Nacos + MySQL + Redis + Gateway + System + F
 
 ```bash
 # 1. 下载 agent（首次）
-powershell docker/skywalking/download-agent.ps1
+python docker/skywalking/download-agent.py
 
 # 2. 用合并 compose 启动完整栈（基础设施 + 应用 + SkyWalking）
 docker compose -f docker/docker-compose.yml \
@@ -475,7 +475,7 @@ java -javaagent:/path/to/skywalking-agent.jar \
 jffast-cloud/
 ├── pom.xml                          # Cloud 父 POM（聚合同步区内联模块 + 依赖管理）
 ├── LICENSE                          # Apache 2.0（仅覆盖基础框架）
-├── jffast-base/                     # Base 同步区（只读，sync-base.ps1 维护）
+├── jffast-base/                     # Base 同步区（只读，sync_base.py 维护）
 │   ├── jffast-bom/
 │   ├── jffast-common/
 │   ├── jffast-system/
