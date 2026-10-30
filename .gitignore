@@ -25,3 +25,7 @@ LOCAL.md
 # compose 的本地口令/密钥（docker/.env.example 是模板，.env 是本机真值，绝不入库）
 .env
 .env.local
+
+# Python 字节码（脚本迁 Python 后由解释器生成，不入库）
+__pycache__/
+*.pyc
