@@ -166,7 +166,7 @@
             <dependency>
                 <groupId>org.springdoc</groupId>
                 <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
-                <version>3.1.1</version>
+                <version>3.2.0</version>
             </dependency>
             <!-- 必须用 -jakarta 构型且版本与 springdoc 3.x 传递引入的 swagger-core-jakarta 一致：
                  非 jakarta 的 swagger-annotations（旧值 2.2.28）与 jakarta 版同包名（io.swagger.v3.oas.annotations），
