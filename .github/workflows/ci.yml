@@ -1,0 +1,149 @@
+name: CI
+
+on:
+  push:
+    branches: [ master, main ]
+  pull_request:
+    branches: [ master, main ]
+
+concurrency:
+  group: ci-cloud-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # 公开仓自查门禁：秒级、无依赖、不用密钥。
+  hygiene:
+    name: Public hygiene & SQL chain
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+
+      # 阳性对照：一个从不证明自己能报错的门禁，等于没有门禁
+      - name: Self-test (public hygiene)
+        run: python .github/scripts/public-hygiene.py --self-test
+
+      - name: Scan tracked files (public hygiene)
+        run: python .github/scripts/public-hygiene.py
+
+      # compose 挂载 / seed-sql.sh / InitDb.java / 3 个必选 SQL 的口径一致性
+      - name: SQL init chain check
+        run: python .github/scripts/check-sql-chain.py
+
+  backend:
+    name: Cloud Backend Build & Test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    strategy:
+      matrix:
+        java-version: [ '21' ]
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up JDK ${{ matrix.java-version }}
+        uses: actions/setup-java@v6
+        with:
+          java-version: ${{ matrix.java-version }}
+          distribution: 'temurin'
+          cache: 'maven'
+
+      # 编译 + 单测（enforcer 的依赖族检查挂在 validate 阶段一并执行）。
+      # 不打 fat jar：镜像构建与发布由 smoke / release 作业按需触发。
+      - name: Compile and run unit tests
+        run: mvn -B test
+
+      - name: Dependency review (PR)
+        uses: actions/dependency-review-action@v5
+        if: github.event_name == 'pull_request'
+        continue-on-error: true
+
+      - name: Upload test results
+        uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: cloud-backend-test-results
+          path: '**/target/surefire-reports/'
+          retention-days: 7
+
+  # 编排静态校验：用 init-env.sh 生成一次性 .env 后逐个配置检查默认栈与各 profile。
+  compose-config:
+    name: Compose config validation
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Generate throwaway docker/.env
+        run: bash deploy/init-env.sh
+
+      - name: Validate compose files and profiles
+        working-directory: docker
+        run: |
+          set -euo pipefail
+          docker compose config -q                                        # 默认栈：nacos/mysql/redis/gateway/system
+          docker compose --profile flow config -q                         # + flow-service
+          docker compose --profile observability config -q                # + sentinel
+          docker compose -f docker-compose.yml -f docker-compose.skywalking.yml \
+                         --profile observability config -q                # + skywalking
+          docker compose -f docker-compose.web.yml --env-file .env config -q   # 前端栈
+          # 默认栈不得把 flow-service / sentinel / skywalking 拉进来
+          default_services="$(docker compose config --services | sort | tr '\n' ' ')"
+          echo "default services: $default_services"
+          for unexpected in flow-service sentinel elasticsearch oap ui; do
+            echo "$default_services" | grep -q "\b${unexpected}\b" && { echo "::error::$unexpected should not be in the default stack"; exit 1; } || true
+          done
+          for expected in nacos mysql redis gateway system-service; do
+            echo "$default_services" | grep -q "\b${expected}\b" || { echo "::error::$expected missing from the default stack"; exit 1; }
+          done
+          # quickstart 文档里的可复制命令，反查默认服务集合
+          echo "compose config OK"
+
+  smoke:
+    name: Docker Compose Smoke Test
+    runs-on: ubuntu-latest
+    needs: [ backend ]
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v6
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+          cache: 'maven'
+
+      # 应用镜像直接 COPY target/*.jar，必须先打包
+      - name: Build Cloud JARs
+        run: mvn -B -DskipTests package
+
+      # 一次性本机口令 / 随机密钥 / RSA 密钥对，不依赖任何 secrets（fork PR 也能跑）
+      - name: Generate throwaway docker/.env
+        run: bash deploy/init-env.sh
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Start default stack (Nacos + MySQL + Redis + Gateway + System)
+        working-directory: docker
+        run: docker compose up -d --build --wait
+        timeout-minutes: 20
+
+      - name: Smoke - health, RSA key, login, authenticated route
+        run: bash .github/scripts/smoke-test.sh
+
+      - name: Show compose status on failure
+        if: failure()
+        working-directory: docker
+        run: |
+          docker compose ps -a
+          docker compose logs --tail=200
+
+      - name: Tear down the stack
+        if: always()
+        working-directory: docker
+        run: docker compose down -v

@@ -1,0 +1,23 @@
+[
+  {
+    "resource": "/sys/user/page",
+    "limitApp": "default",
+    "grade": 0,
+    "count": 500,
+    "strategy": 0,
+    "timeWindow": 10,
+    "minRequestAmount": 5,
+    "statIntervalMs": 1000,
+    "slowRatioThreshold": 1.0
+  },
+  {
+    "resource": "/sys/login",
+    "limitApp": "default",
+    "grade": 1,
+    "count": 0.5,
+    "strategy": 0,
+    "timeWindow": 30,
+    "minRequestAmount": 10,
+    "statIntervalMs": 1000
+  }
+]

@@ -1,0 +1,14 @@
+# 默认代码所有者：jfspeed 组织的 maintainers 团队。
+#
+# 前置条件：该团队必须对本仓库拥有 write（或更高）权限，否则 GitHub 不会分配审查人。
+# 建团队后，在仓库 Settings → Branches 的 master 规则里开启
+# “Require review from Code Owners”，CODEOWNERS 才会真正阻塞合并。
+#
+# Cloud 编排、网关白名单与 SQL 初始化脚本属于安全敏感改动，默认统一由 maintainers 审查。
+* @jfspeed/maintainers
+
+/docker/ @jfspeed/maintainers
+/deploy/ @jfspeed/maintainers
+/sql/ @jfspeed/maintainers
+/.github/ @jfspeed/maintainers
+/jffast-cloud-gateway/src/main/java/cn/jfspeed/gateway/filter/ @jfspeed/maintainers

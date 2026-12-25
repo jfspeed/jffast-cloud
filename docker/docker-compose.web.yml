@@ -1,0 +1,39 @@
+# Cloud 前端栈：nginx 托管 jffast-ui 构建产物（根路径，/api 反代到网关 8080）
+#
+# 与后端栈的关系：**两栈各自独立编排**
+#   - 本文件只管前端（web）；后端栈见同目录 docker-compose.yml
+#   - 不共享 Docker 网络：前端容器通过 host-gateway 访问宿主机上发布的网关 8080 端口
+#     （compose 里把服务名 gateway 指向 host-gateway，nginx 运行时解析该名字）
+#
+# 用法（在 jffast-cloud 仓库根目录）：
+#   ① 与 jffast-cloud 并列 clone jffast-ui 到 ../jffast-ui，并完成 npm ci
+#   ② bash deploy/init-env.sh      # 生成 docker/.env（含与后端同一对的 VITE_RSA_PUBLIC_KEY）
+#   ③ set -a; . docker/.env; set +a; bash docker/build-web-image.sh   # 构建 jffast-cloud-web:latest
+#   ④ docker compose -f docker/docker-compose.web.yml --env-file docker/.env up -d
+#
+# 访问：http://localhost:7205/      （根路径；Cloud 前端不挂子路径，与 Base 一致）
+# 端口说明：7201 已由 system-service 占用，前端默认 7205。
+#
+# 启动顺序：先起后端栈，再起本栈。反过来也不会炸 —— 上游地址用变量 + resolver
+# 运行时解析，后端缺席只是接口 502，前端页面照常可访问。
+#
+# ⚠ name 必须显式设置：compose 默认项目名 = 编排文件所在目录名（docker），
+#   与后端栈撞名后 `down --remove-orphans` 会互相删容器。
+
+name: jffast-cloud-web
+
+services:
+  web:
+    image: ${WEB_IMAGE:-jffast-cloud-web:latest}
+    container_name: jffast-cloud-web
+    restart: unless-stopped
+    environment:
+      # 运行时变量（nginx 启动时渲染）。API_PREFIX 必须与构建镜像时的 VITE_API_URL 一致
+      BACKEND_UPSTREAM: ${BACKEND_UPSTREAM:-http://gateway:8080}
+      API_PREFIX: ${API_PREFIX:-/api}
+      RESOLVER: ${RESOLVER:-127.0.0.11}
+    extra_hosts:
+      # 把上游名 gateway 指到宿主机，由宿主机上发布的 8080 端口进入后端网关
+      - "gateway:host-gateway"
+    ports:
+      - "${WEB_HOST_PORT:-7205}:80"

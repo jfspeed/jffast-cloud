@@ -1,0 +1,55 @@
+name: 缺陷反馈
+description: 提交一个可复现的问题
+title: '[Bug] '
+labels: ['bug']
+body:
+  - type: markdown
+    attributes:
+      value: |
+        提交前请先搜索是否已有相同问题。填写越具体，修复越快。
+        启动类问题请附 `docker compose ps -a` 与相关服务日志（请脱敏）。
+  - type: textarea
+    id: description
+    attributes:
+      label: 问题描述
+      description: 发生了什么？你期望的结果是什么？
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: 复现步骤
+      placeholder: |
+        1. 执行 ...
+        2. 访问 ...
+        3. 出现 ...
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: 版本
+      description: 分支名、tag 或 commit 号
+      placeholder: master@ad48bb4
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: 运行环境
+      placeholder: |
+        启动方式（docker compose / 本地 IDE）：
+        JDK:
+        Maven:
+        Docker / Compose 版本:
+        数据库 / Redis / Nacos 版本:
+        操作系统:
+        使用的前端（jffast-ui 版本或 tag）:
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: 日志
+      description: 相关服务日志或浏览器控制台，敏感信息请自行脱敏
+      render: shell

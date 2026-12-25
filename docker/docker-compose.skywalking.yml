@@ -1,0 +1,104 @@
+# SkyWalking 全链路追踪编排（Elasticsearch + OAP + UI + 应用 Agent 注入）
+#
+# 用法：与主 docker-compose.yml 合并，并启用 observability profile：
+#   python docker/skywalking/download-agent.py     # 首次下载 agent 到 docker/skywalking/agent
+#   docker compose -f docker/docker-compose.yml \
+#                  -f docker/docker-compose.skywalking.yml \
+#                  --profile observability up -d --build --wait
+#
+# 访问 SkyWalking UI：http://localhost:8088/skywalking
+#
+# 说明：
+#   - elasticsearch / oap / ui 带 profiles: ["observability"]，只有显式加 --profile observability 才启动；
+#   - gateway / system-service 段是对主文件的覆盖（注入 agent、等待 OAP 就绪），不加 profile；
+#   - 所有端口只绑 127.0.0.1。
+
+services:
+  # ─── SkyWalking 基础设施 ────────────────────────────────
+  elasticsearch:
+    profiles: ["observability"]
+    image: elasticsearch:8.11.1
+    container_name: jffast-skywalking-es
+    environment:
+      - discovery.type=single-node
+      - xpack.security.enabled=false
+      - ES_JAVA_OPTS=-Xms512m -Xmx512m
+      - cluster.name=skywalking-cluster
+    ports:
+      # 与主 compose 同口径：基础设施只绑 loopback（ES 无鉴权，不得暴露到所有网卡）
+      - "127.0.0.1:9200:9200"
+    volumes:
+      - skywalking-es-data:/usr/share/elasticsearch/data
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:9200/_cluster/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 60s
+    restart: unless-stopped
+
+  oap:
+    profiles: ["observability"]
+    image: apache/skywalking-oap-server:9.4.0
+    container_name: jffast-skywalking-oap
+    depends_on:
+      elasticsearch:
+        condition: service_healthy
+    environment:
+      - SW_STORAGE=elasticsearch
+      - SW_STORAGE_ES_CLUSTER_NODES=elasticsearch:9200
+      - SW_STORAGE_ES_HTTP_PROTOCOL=http
+      - JAVA_OPTS=-Xms512m -Xmx512m
+    ports:
+      # 与主 compose 同口径：OAP 的 gRPC / HTTP 端口只绑 loopback
+      - "127.0.0.1:11800:11800"
+      - "127.0.0.1:12800:12800"
+    healthcheck:
+      test: ["CMD", "/skywalking/bin/swctl", "ch"]
+      interval: 30s
+      timeout: 15s
+      retries: 10
+      start_period: 60s
+    restart: unless-stopped
+
+  ui:
+    profiles: ["observability"]
+    image: apache/skywalking-ui:9.4.0
+    container_name: jffast-skywalking-ui
+    depends_on:
+      oap:
+        condition: service_healthy
+    environment:
+      - SW_OAP_ADDRESS=http://oap:12800
+    ports:
+      # 用 8088 避开 Gateway 的 8080；只绑 loopback，本机浏览器照常访问
+      - "127.0.0.1:8088:8080"
+    restart: unless-stopped
+
+  # ─── 应用 Agent 注入（覆盖主 compose 的同名服务）─────
+  gateway:
+    environment:
+      SW_AGENT_NAME: jffast-gateway
+      SW_AGENT_COLLECTOR_BACKEND_SERVICES: oap:11800
+      SW_AGENT_TRACE_IGNORE_PATH: "/actuator/**"
+      JAVA_TOOL_OPTIONS: "-javaagent:/skywalking/agent/skywalking-agent.jar"
+    volumes:
+      - ./skywalking/agent:/skywalking/agent:ro
+    depends_on:
+      oap:
+        condition: service_healthy
+
+  system-service:
+    environment:
+      SW_AGENT_NAME: jffast-system-service
+      SW_AGENT_COLLECTOR_BACKEND_SERVICES: oap:11800
+      SW_AGENT_TRACE_IGNORE_PATH: "/actuator/**"
+      JAVA_TOOL_OPTIONS: "-javaagent:/skywalking/agent/skywalking-agent.jar"
+    volumes:
+      - ./skywalking/agent:/skywalking/agent:ro
+    depends_on:
+      oap:
+        condition: service_healthy
+
+volumes:
+  skywalking-es-data:

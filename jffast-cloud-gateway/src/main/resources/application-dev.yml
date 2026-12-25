@@ -1,0 +1,5 @@
+# 仅 dev profile 生效：本地联调打开框架 debug。
+# 不要把这些开关放回 application.yml —— 生产会刷出大量调试日志。
+logging:
+  level:
+    cn.jfspeed: debug

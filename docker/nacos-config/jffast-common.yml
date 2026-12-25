@@ -1,0 +1,19 @@
+spring:
+  threads:
+    virtual:
+      enabled: true
+  jackson:
+    date-format: yyyy-MM-dd HH:mm:ss
+    time-zone: Asia/Shanghai
+    default-property-inclusion: non_null
+
+sa-token:
+  token-name: token
+  timeout: 86400
+  # 空闲超时：-1 = 永不过期；7200 = 2 小时无操作失效（与 Base 基线一致）
+  active-timeout: 7200
+  is-concurrent: true
+  is-share: true
+  token-style: uuid
+  # 会话日志会打印账号信息，基线关闭
+  is-log: false

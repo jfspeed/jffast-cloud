@@ -1,0 +1,73 @@
+name: Release
+
+# 打 tag（v*）时构建可执行 jar、用仓库自己的 compose 做一次启动冒烟，然后创建 GitHub Release。
+# 每次发布：先把各 pom 的版本统一改为新版本号，再打同名 tag（当前 1.0.0）。
+
+on:
+  push:
+    tags: [ 'v*' ]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Build, Smoke & Release
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v6
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+          cache: 'maven'
+
+      - name: Public hygiene & SQL chain
+        run: |
+          python3 .github/scripts/public-hygiene.py --self-test
+          python3 .github/scripts/public-hygiene.py
+          python3 .github/scripts/check-sql-chain.py
+
+      - name: Build executable jars
+        run: mvn -B -DskipTests package
+
+      # 发布前的一道闸门：用仓库自己的 compose（默认栈，首启自动播种 SQL）把刚打出来的 jar 真跑起来，
+      # 走完健康检查 → RSA 公钥 → 登录 → 带 token 菜单接口。
+      - name: Generate throwaway docker/.env
+        run: bash deploy/init-env.sh
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Start default stack
+        working-directory: docker
+        run: docker compose up -d --build --wait
+        timeout-minutes: 20
+
+      - name: Smoke test
+        run: bash .github/scripts/smoke-test.sh
+
+      - name: Show compose status on failure
+        if: failure()
+        working-directory: docker
+        run: |
+          docker compose ps -a
+          docker compose logs --tail=200
+
+      - name: Tear down the stack
+        if: always()
+        working-directory: docker
+        run: docker compose down -v
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v3
+        with:
+          generate_release_notes: true
+          files: |
+            jffast-cloud-gateway/target/jffast-cloud-gateway.jar
+            jffast-cloud-biz/jffast-cloud-system/target/jffast-cloud-system.jar
+            jffast-cloud-biz/jffast-cloud-flow/target/jffast-cloud-flow.jar
+            jffast-cloud-biz/jffast-cloud-demo/target/jffast-cloud-demo.jar

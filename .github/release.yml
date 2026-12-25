@@ -1,0 +1,13 @@
+# GitHub 自动生成 Release Notes 的分类规则（打 tag 时 release.yml 的 generate_release_notes 生效）
+changelog:
+  categories:
+    - title: 新功能
+      labels: [ 'feature', 'enhancement' ]
+    - title: 缺陷修复
+      labels: [ 'bug', 'fix' ]
+    - title: 文档与示例
+      labels: [ 'documentation' ]
+    - title: 依赖与构建
+      labels: [ 'dependencies', 'build', 'ci' ]
+    - title: 其他变更
+      labels: [ '*' ]

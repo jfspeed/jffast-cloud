@@ -1,0 +1,40 @@
+HELP.md
+target/
+!.mvn/wrapper/maven-wrapper.jar
+!**/src/main/**/target/
+!**/src/test/**/target/
+
+.idea
+*.iws
+*.iml
+*.ipr
+
+.DS_Store
+Thumbs.db
+
+*.log
+logs/
+### Editor lock files ###
+.LCK*
+*.LCK*
+*~
+
+# 本机私有笔记
+LOCAL.md
+
+# compose 的本地口令/密钥（docker/.env.example 是模板，.env 是本机真值，绝不入库）
+.env
+.env.local
+
+# Python 字节码
+__pycache__/
+*.pyc
+
+### Upload ###
+# 上传落盘目录与异步导入导出的临时 xlsx（jffast.system.task.file-dir 默认值）都是运行时产物，不入库。
+upload/
+task-files/
+
+# 本地端到端运行日志与 SkyWalking agent 二进制（download-agent.py 下载）
+_e2e-logs/
+docker/skywalking/agent/

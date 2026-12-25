@@ -1,0 +1,9 @@
+# 仅 dev profile 生效：本地联调打开 SQL 日志与框架 debug。
+# 不要把这些开关放回 application.yml —— 生产会打印全部 SQL 与参数。
+mybatis-plus:
+  configuration:
+    log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
+
+logging:
+  level:
+    cn.jfspeed: debug

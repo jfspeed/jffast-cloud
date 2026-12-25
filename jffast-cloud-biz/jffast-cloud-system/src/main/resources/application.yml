@@ -1,0 +1,181 @@
+server:
+  port: 7201
+
+spring:
+  application:
+    name: jffast-system-service
+  # Nacos 共享配置必须经 spring.config.import 引入（不要用 spring.cloud.nacos.config.shared-configs，
+  # 本版本 Spring Cloud 2025 + SCA 2025 下不生效；bootstrap.yml 同样不参与加载）。
+  # Nacos 配置优先级高于本地 yml；`optional:` 必须保留：该 data-id 默认不存在，不加会让未发布该配置的部署直接启动失败。
+  config:
+    import:
+      - optional:nacos:jffast-common.yml?group=DEFAULT_GROUP
+  threads:
+    virtual:
+      enabled: true
+  cloud:
+    nacos:
+      discovery:
+        server-addr: ${NACOS_ADDR:127.0.0.1:8848}
+        namespace: ${NACOS_NAMESPACE:}
+        # Nacos 服务端开启鉴权（NACOS_AUTH_ENABLE=true）时客户端必须带凭据，否则注册/配置拉取被拒；
+        # 本机演示栈默认不启用鉴权，生产按需注入这两个环境变量
+        username: ${NACOS_USERNAME:nacos}
+        password: ${NACOS_PASSWORD:nacos}
+      config:
+        server-addr: ${NACOS_ADDR:127.0.0.1:8848}
+        namespace: ${NACOS_NAMESPACE:}
+        # Nacos 服务端开启鉴权（NACOS_AUTH_ENABLE=true）时客户端必须带凭据，否则注册/配置拉取被拒；
+        # 本机演示栈默认不启用鉴权，生产按需注入这两个环境变量
+        username: ${NACOS_USERNAME:nacos}
+        password: ${NACOS_PASSWORD:nacos}
+        file-extension: yml
+    sentinel:
+      # Sentinel Transport 控制台地址
+      transport:
+        dashboard: ${SENTINEL_DASHBOARD:127.0.0.1:8858}
+        heartbeat-interval-ms: 10000
+      eager: true
+      # 服务侧 URL 级流控由 SentinelWebInterceptor（urlPatterns: [/**]）处理，
+      # URL 阻塞响应由 config/SentinelConfig 注册的 BlockExceptionHandler 统一输出；
+      # 方法级 @SentinelResource 阻塞处理在注解的 blockHandler 属性中指定。
+      # 规则变更从 Nacos 推送到生效有数秒延迟，压测验证时留足等待时间。
+      # 方法级 @SentinelResource 阻塞处理在注解的 blockHandler 属性中指定
+      datasource:
+        # 流控规则
+        flow:
+          nacos:
+            server-addr: ${NACOS_ADDR:127.0.0.1:8848}
+            namespace: ${NACOS_NAMESPACE:}
+            group-id: SENTINEL_GROUP
+            data-id: ${spring.application.name}-flow-rules.json
+            data-type: json
+            rule-type: flow
+        # 熔断降级规则
+        degrade:
+          nacos:
+            server-addr: ${NACOS_ADDR:127.0.0.1:8848}
+            namespace: ${NACOS_NAMESPACE:}
+            group-id: SENTINEL_GROUP
+            data-id: ${spring.application.name}-degrade-rules.json
+            data-type: json
+            rule-type: degrade
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    url: jdbc:mysql://${MYSQL_HOST:127.0.0.1}:${MYSQL_PORT:3306}/${MYSQL_DB:jffast}?useUnicode=true&characterEncoding=utf-8&useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true
+    username: ${MYSQL_USER:root}
+    password: ${MYSQL_PASSWORD:root}
+    hikari:
+      maximum-pool-size: 50
+      minimum-idle: 10
+  data:
+    redis:
+      host: ${REDIS_HOST:127.0.0.1}
+      port: ${REDIS_PORT:6379}
+      # Cloud 整套（网关 + 各微服务）必须用同一个 database（默认 db7），
+      # 且与同机其它应用错开，避免共用同一 Sa-Token 会话键空间而互相踢下线
+      database: ${REDIS_DATABASE:7}
+      password: ${REDIS_PASSWORD:}
+      lettuce:
+        pool:
+          max-active: 50
+          max-idle: 20
+  # Quartz：Cloud 各服务默认走 Spring Boot 的内存调度器（RAMJobStore），跨实例一致性由
+  # jffast 自己保证（sys_job 每 N 秒回读 + Redis 执行锁）。
+  # 按服务显式命名 instanceName，为将来切到 JDBC 集群存储（job-store-type=jdbc + isClustered=true）兜底：
+  # instanceName 是 Quartz 的行分区键（QRTZ_*.SCHED_NAME），若各服务都用 Boot 默认的 quartzScheduler，
+  # 同库的多个服务会被并进同一个集群、互相领取对方的 trigger，而对方 job Bean 不在本服务 classpath 里，执行即失败。
+  quartz:
+    properties:
+      org.quartz.scheduler.instanceName: ${spring.application.name}
+
+# Sa-Token。必须与网关及所有服务完全一致：token-name 同时决定
+#   (1) 前端携带 token 的请求头名（网关 AuthGlobalFilter 按 header "token" 取）
+#   (2) Sa-Token 在 Redis 中拼接 key 的前缀 —— 前缀就是 token-name 本身
+# 不一致的后果：登录接口返回 200，但网关算出的 key 与本服务写入的 key 前缀不同，
+# 网关查不到会话 → 登录成功但此后所有业务接口恒 401。
+# 取值与 base 的 jffast-boot/application.yml 对齐。
+sa-token:
+  token-name: token
+  timeout: 86400
+  is-concurrent: true
+  is-read-body: false
+  is-read-cookie: false
+
+mybatis-plus:
+  mapper-locations: classpath*:mapper/**/*.xml
+  # SQL 日志默认关闭（生产会打印全部 SQL 与参数，既有泄敏风险也有吞吐代价）。
+  # 本地联调需要时用 dev profile（application-dev.yml 里打开 StdOutImpl / debug）。
+
+
+jffast:
+  file:
+    # 下载上限（字节），0 表示不限制；LocalFileStorageService 全量入堆，不限制会 OOM
+    download-max-bytes: 52428800
+  # RSA 密钥对：登录 / 改密时密码的加密传输（前端用公钥加密，后端用私钥解密），
+  # 公钥必须与前端 VITE_RSA_PUBLIC_KEY 配对，否则登录必然失败。
+  # 源码不内置任何可用私钥：私钥缺失时 prod 启动直接失败（RsaKeyInitializer），
+  # dev/test 启动自动生成一次性密钥对（仅内存，重启失效），前端经 GET /sys/rsaPublicKey 动态取公钥。
+  # 生产必须用 RSA_PRIVATE_KEY / RSA_PUBLIC_KEY 成对注入（多实例必须一致，否则登录解密失败）。
+  # 只放在承载登录入口的 system 服务：私钥越少越安全，其它服务不需要解密密码。
+  rsa:
+    private-key: ${RSA_PRIVATE_KEY:}
+    public-key: ${RSA_PUBLIC_KEY:}
+  security:
+    enabled: true
+    # 免登录白名单追加项：仅放行登录前必须匿名可达的端点。
+    # /sys/rsaPublicKey —— 登录密码加密用的 RSA 公钥（公钥本身非机密），前端登录页即拉取；
+    # 不放行则本服务（SaTokenConfig 拦截器）对匿名请求抛 NotLoginException → 401 →
+    # 前端拿不到公钥即阻止提交（不降级明文），登录按钮永远点不下去。
+    # 与 base（jffast-boot）、网关 AuthGlobalFilter 的对应白名单三项配套。
+    auth-excludes:
+      - /sys/rsaPublicKey
+    # Sa-Token 1.46.0 起 JSON 多态反序列化白名单（修复 DefaultTyping RCE）。
+    # 登录写入 session 的 SysUser 自带 roleList(List<SysRole>) / deptList(List<SysDept>) / postList(List<SysPost>)，
+    # 缺一即拒收，表现为「登录成功但取不到用户」。与 base 同口径。
+    sa-json-allow-types:
+      - cn.jfspeed.system.entity.SysUser
+      - cn.jfspeed.system.entity.SysRole
+      - cn.jfspeed.system.entity.SysDept
+      - cn.jfspeed.system.entity.SysPost
+  web:
+    enabled: true
+  mybatis:
+    enabled: true
+  log:
+    enabled: true
+  job:
+    scheduler:
+      # cloud 形态下**只有本服务**兼任"默认调度者"：执行 `sys_job` 里**归属为空**的任务
+      # （老数据 / 页面手工新建的）。
+      #
+      # 带 `service_name` 的任务只在**归属服务**里执行 —— 归属由注解 `@JfFastJob` 登记时
+      # 自动填成"声明它的服务名"，例如 demo 服务的示例任务由 `jffast-demo-service` 自己跑。
+      # 其它服务不打开这个开关（默认 false）⇒ 不会出现「system 与 flow 各跑一遍」的重复执行。
+      default-scope: true
+  # 通知中心（base 功能）。SysNotificationController 标有
+  #     @ConditionalOnProperty(name = "jffast.system.notification.enabled", havingValue = "true")
+  # 默认关闭时没有 /sys/notification/**，相关请求 404：
+  #   · 前端外壳每个页面都会轮询 GET /sys/notification/unreadCount；
+  #   · 菜单里有通知入口（base 1009 /system/systemNotification）；
+  #   · 建表脚本 system_sql.sql 本来就有 sys_notification / sys_notification_record。
+  # 因此默认开启；确实不需要通知的部署可用环境变量显式关掉。
+  system:
+    # 初始密码（DataInitializer 初始化 admin / 重置密码写入值 / 新密码禁用比对基准）。
+    # 生产环境务必用 JFFAST_INIT_PASSWORD 覆盖；不覆盖则沿用下方开箱即用的示例密码。
+    init-password: ${JFFAST_INIT_PASSWORD:A@123456}
+    # 与上面开箱即用默认值同源：init-password 落到这个值时，DataInitializer 会打 WARN
+    # 提醒换掉（该值随仓库公开，不是密钥）。它必须与 init-password 的默认值保持一致。
+    public-test-password: ${JFFAST_PUBLIC_TEST_PASSWORD:A@123456}
+    notification:
+      enabled: ${JFFAST_NOTIFICATION_ENABLED:true}
+  cloud:
+    internal:
+      # 网关与下游微服务之间的内部签名密钥。**必须**通过环境变量 JFFAST_INTERNAL_SIGN_SECRET 提供
+      # （compose 与 CI 已注入）；为空时服务启动即失败，避免用公开默认值上线
+      sign-secret: ${JFFAST_INTERNAL_SIGN_SECRET:}
+
+logging:
+  level:
+    # 默认 info；本地需要 debug 时用 dev profile（application-dev.yml 已打开）
+    cn.jfspeed: info

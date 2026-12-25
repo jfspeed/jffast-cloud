@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="cn.jfspeed.system.mapper.SysDeptMapper">
+
+    <select id="list" resultType="cn.jfspeed.system.entity.SysDept">
+        <if test="deptId != null">
+            SELECT b.id,b.parent_id, b.`dept_name`,b.`level`,b.`remark`,b.create_time,b.update_time
+            FROM(
+                SELECT (SELECT @r := parent_id FROM sys_dept WHERE id = @r) AS id
+                FROM (SELECT @r := #{deptId}) a, sys_dept
+                WHERE @r &lt;&gt; 'ROOT'
+            ) a
+            JOIN sys_dept b ON a.id = b.id
+            UNION ALL
+        </if>
+        SELECT id,parent_id,`dept_name`,`level`,`remark`,create_time,update_time
+        FROM sys_dept
+        <where>
+            <if test="deptName != null">
+                AND `dept_name` like concat('%', #{deptName}, '%')
+            </if>
+        </where>
+        ORDER BY `level`,parent_id,create_time ASC
+    </select>
+
+    <select id="selectTreeNodes" resultType="cn.jfspeed.system.entity.SysDept">
+        SELECT id, parent_id, `dept_name`
+        FROM sys_dept
+        ORDER BY id
+    </select>
+
+    <!--
+      子孙部门（含自身）。用递归 CTE，不再用用户变量（@ids）：
+      旧写法把 `@ids AS _ids` 与 `(SELECT @ids := ...)` 放在同一层 select 列表，
+      新连接首个 SQL 时 @ids 初始为 NULL，`WHERE @ids IS NOT NULL` 会把所有行滤掉，
+      导致 data_scope=2 的用户拿到空结果、setDataScope 落 NONE（什么部门都看不到）。
+      递归深度由 cte_max_recursion_depth（默认 1000）兜底；成环已由 updateDept 拒绝。
+    -->
+    <select id="childList" resultType="cn.jfspeed.system.entity.SysDept">
+        WITH RECURSIVE dept_tree AS (
+            SELECT id, parent_id, dept_name, `level`
+            FROM sys_dept
+            WHERE id = #{parentId}
+            UNION ALL
+            SELECT d.id, d.parent_id, d.dept_name, d.`level`
+            FROM sys_dept d
+            JOIN dept_tree t ON d.parent_id = t.id
+        )
+        SELECT id, `dept_name`
+        FROM dept_tree
+        ORDER BY `level`, id
+    </select>
+
+</mapper>

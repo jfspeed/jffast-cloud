@@ -1,0 +1,171 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: jffast-gateway
+  # Nacos 共享配置统一经 spring.config.import 引入（Spring Cloud 2025.1.3 + SCA 2025.1.0.0）。
+  # `optional:` 必须保留：该 data-id 默认不存在，不加会让未发布该配置的部署直接启动失败。
+  config:
+    import:
+      - optional:nacos:jffast-common.yml?group=DEFAULT_GROUP
+  # Redis：网关必须连与 system 同一个实例、同一个 database——Sa-Token 会话存在这里，
+  # 网关校验 token（AuthGlobalFilter 的 StpUtil.getLoginIdByToken）就是查这份会话。
+  # 连错会出现「登录成功但所有业务接口恒 401」，看起来像鉴权逻辑写错。
+  # 生产环境用 REDIS_HOST / REDIS_PORT / REDIS_PASSWORD 注入。
+  data:
+    redis:
+      host: ${REDIS_HOST:127.0.0.1}
+      port: ${REDIS_PORT:6379}
+      # Cloud 整套（网关 + 各微服务）必须用同一个 database（默认 db7），
+      # 且与同机其它应用错开，避免共用同一 Sa-Token 会话键空间而互相踢下线
+      database: ${REDIS_DATABASE:7}
+      password: ${REDIS_PASSWORD:}
+      lettuce:
+        pool:
+          max-active: 50
+          max-idle: 20
+  threads:
+    virtual:
+      enabled: true
+  cloud:
+    nacos:
+      discovery:
+        server-addr: ${NACOS_ADDR:127.0.0.1:8848}
+        namespace: ${NACOS_NAMESPACE:}
+        # Nacos 服务端开启鉴权（NACOS_AUTH_ENABLE=true）时客户端必须带凭据，否则注册/配置拉取被拒；
+        # 本机演示栈默认不启用鉴权，生产按需注入这两个环境变量
+        username: ${NACOS_USERNAME:nacos}
+        password: ${NACOS_PASSWORD:nacos}
+      config:
+        server-addr: ${NACOS_ADDR:127.0.0.1:8848}
+        namespace: ${NACOS_NAMESPACE:}
+        # Nacos 服务端开启鉴权（NACOS_AUTH_ENABLE=true）时客户端必须带凭据，否则注册/配置拉取被拒；
+        # 本机演示栈默认不启用鉴权，生产按需注入这两个环境变量
+        username: ${NACOS_USERNAME:nacos}
+        password: ${NACOS_PASSWORD:nacos}
+        file-extension: yml
+    gateway:
+      server:
+        webmvc:
+          # 路径约定：网关前缀 = 下游路径的第一段；StripPrefix=1 去掉 /api 后正好命中下游控制器，
+          # 因此所有微服务都**不要**设置 server.servlet.context-path。
+          # 前端把 VITE_API_URL 配成 /api 即可：
+          #   /api/sys/user/page       → /sys/user/page        （base jffast-system 控制器）
+          #   /api/sys/login           → /sys/login            （登录，见 AuthGlobalFilter 白名单）
+          #   /api/social/callback     → /social/callback      （base 社交登录回调，路径不在 /sys 下）
+          #   /api/flow/task/todo/page → /flow/task/todo/page  （jffast-flow 控制器）
+          #   /api/demo/example/page   → /demo/example/page    （示例微服务）
+          # 例外：接口文档是唯一「不在 /api 前缀下」的一组路径（根级 /swagger-ui.html、/swagger-ui/**、/v3/api-docs/**），
+          # 因此它那条路由**不带 StripPrefix**，见文末 doc-system-service。
+          routes:
+            - id: system-service
+              uri: lb://jffast-system-service
+              predicates:
+                - Path=/api/sys/**
+              filters:
+                - StripPrefix=1
+            # 社交登录回调在 base 里的路径是 /social/**（不在 /sys 下），单独一条路由，同样指向 system 服务
+            - id: system-social-service
+              uri: lb://jffast-system-service
+              predicates:
+                - Path=/api/social/**
+              filters:
+                - StripPrefix=1
+            - id: flow-service
+              uri: lb://jffast-flow-service
+              predicates:
+                - Path=/api/flow/**
+              filters:
+                - StripPrefix=1
+            - id: demo-service
+              # 注意：docker-compose 演示栈不启动 demo-service 容器（默认栈只有网关与 system，flow 走 --profile flow），
+              # 该模块平时独立运行（IDE 直起）。compose 下打 /api/demo/** 会 503，不是网关故障。
+              uri: lb://jffast-demo-service
+              predicates:
+                - Path=/api/demo/**
+              filters:
+                - StripPrefix=1
+            # 站内通知 WebSocket（jffast-starter-web 的 WebSocketService，握手端点 /ws）。
+            # 前端握手地址是 ${VITE_API_URL}/ws，cloud 下即 /api/ws，去掉前缀后落到 /ws。
+            # 漏掉这条路由，实时铃铛/未读角标在微服务版下会**静默不工作**——不报错、无日志，
+            # 只是永远收不到推送，排查成本很高（会先怀疑后端事件监听，其实是网关没路由）。
+            # 注意：浏览器 WebSocket 无法自定义请求头，token 只能放在查询串里，
+            # 而 AuthGlobalFilter 是从 header 取 token 的 → 必须在白名单放行 /api/ws/**，
+            # 由下游 WebSocketHandshakeInterceptor 用 Sa-Token 校验 ?token= 完成认证。
+            - id: system-ws-service
+              uri: lb://jffast-system-service
+              predicates:
+                - Path=/api/ws/**
+              filters:
+                - StripPrefix=1
+            # 接口文档。Spring Cloud Gateway 的 **WebMVC** 模式没有文档聚合能力
+            # （knife4j 的网关聚合 starter 只支持 WebFlux 网关，本项目网关是 WebMVC + 虚拟线程，
+            # 且 knife4j 官方无 Boot 4 版本，后端已切 springdoc 原生 UI），
+            # 所以这里不做聚合，而是把根级文档路径透传给 system 服务，直接用它的 springdoc：
+            #   http://localhost:8080/swagger-ui.html
+            # 注意：**不带 StripPrefix**——springdoc 的页面会以根路径去请求 /v3/api-docs/swagger-config
+            # 与 /swagger-ui/**，加了 StripPrefix 反而会 404。
+            # 其他服务（flow/demo）的文档需直连各自端口查看；如需网关聚合，得另起一个 WebFlux 网关。
+            # 这些路径仅在非生产环境放行（AuthGlobalFilter.AUTH_EXCLUDE_DEV_ONLY）。
+            - id: doc-system-service
+              uri: lb://jffast-system-service
+              predicates:
+                - Path=/swagger-ui.html,/swagger-ui/**,/v3/api-docs/**
+            # 网关自身的 actuator 由本进程直接处理（不路由），/actuator/** 已在白名单中按环境放行。
+    sentinel:
+      # Sentinel Transport 控制台地址（启动后需在控制台手动接入机器）
+      transport:
+        dashboard: ${SENTINEL_DASHBOARD:127.0.0.1:8858}
+        # 与控制台心跳间隔（毫秒）
+        heartbeat-interval-ms: 10000
+      # 是否提前初始化（避免首次请求才加载）
+      eager: true
+      # 网关侧流控说明：
+      #   · 本网关是 Spring Cloud Gateway MVC（servlet 栈），Sentinel 的 WebMVC 适配器
+      #     （SentinelWebInterceptor）覆盖不到网关自身的路由处理链；
+      #   · 由 cn.jfspeed.gateway.config.SentinelGatewayFilter（Servlet Filter，在任何
+      #     HandlerMapping 之前执行）手工 SphU.entry(资源名)，资源名 = 带 /api 的请求路径
+      #     （如 /api/sys/getCode），与下面 datasource 的规则 resource 约定一致；
+      #   · actuator 路径由 shouldNotFilter 排除（健康检查高频，被限流会被误判不健康）；
+      #   · 阻塞响应由 SentinelConfig#writeBlockResponse 统一输出 JSON（429 流控 / 503 熔断 / 403 拒绝）。
+      datasource:
+        # 网关 URL 级流控规则（WebMVC 模式，resource 为 URL path）
+        flow:
+          nacos:
+            server-addr: ${NACOS_ADDR:127.0.0.1:8848}
+            namespace: ${NACOS_NAMESPACE:}
+            group-id: SENTINEL_GROUP
+            data-id: ${spring.application.name}-flow-rules.json
+            data-type: json
+            rule-type: flow
+        # 熔断降级规则
+        degrade:
+          nacos:
+            server-addr: ${NACOS_ADDR:127.0.0.1:8848}
+            namespace: ${NACOS_NAMESPACE:}
+            group-id: SENTINEL_GROUP
+            data-id: ${spring.application.name}-degrade-rules.json
+            data-type: json
+            rule-type: degrade
+
+jffast:
+  cloud:
+    internal:
+      # 网关与下游微服务之间的内部签名密钥。**必须**通过环境变量 JFFAST_INTERNAL_SIGN_SECRET 提供
+      # （compose 与 CI 已注入）；为空时服务启动即失败，避免用公开默认值上线
+      sign-secret: ${JFFAST_INTERNAL_SIGN_SECRET:}
+
+sa-token:
+  token-name: token
+  timeout: 86400
+  is-concurrent: true
+  is-share: true
+  token-style: uuid
+  is-log: false
+
+logging:
+  level:
+    # 默认 info；本地需要 debug 时用 dev profile（application-dev.yml 已打开）
+    cn.jfspeed: info
+    org.springframework.cloud.gateway: info

@@ -1,0 +1,122 @@
+server:
+  port: 7202
+
+spring:
+  application:
+    name: jffast-demo-service
+  # Nacos 共享配置必须经 spring.config.import 引入（不要用 shared-configs；Nacos 优先级高于本地 yml）。
+  # `optional:` 必须保留：该 data-id 默认不存在，不加会让未发布该配置的部署直接启动失败。
+  config:
+    import:
+      - optional:nacos:jffast-common.yml?group=DEFAULT_GROUP
+  threads:
+    virtual:
+      enabled: true
+  cloud:
+    nacos:
+      discovery:
+        server-addr: ${NACOS_ADDR:127.0.0.1:8848}
+        namespace: ${NACOS_NAMESPACE:}
+        # Nacos 服务端开启鉴权（NACOS_AUTH_ENABLE=true）时客户端必须带凭据，否则注册/配置拉取被拒；
+        # 本机演示栈默认不启用鉴权，生产按需注入这两个环境变量
+        username: ${NACOS_USERNAME:nacos}
+        password: ${NACOS_PASSWORD:nacos}
+      config:
+        server-addr: ${NACOS_ADDR:127.0.0.1:8848}
+        namespace: ${NACOS_NAMESPACE:}
+        # Nacos 服务端开启鉴权（NACOS_AUTH_ENABLE=true）时客户端必须带凭据，否则注册/配置拉取被拒；
+        # 本机演示栈默认不启用鉴权，生产按需注入这两个环境变量
+        username: ${NACOS_USERNAME:nacos}
+        password: ${NACOS_PASSWORD:nacos}
+        file-extension: yml
+    sentinel:
+      # Sentinel Transport 控制台地址
+      transport:
+        dashboard: ${SENTINEL_DASHBOARD:127.0.0.1:8858}
+        heartbeat-interval-ms: 10000
+      eager: true
+      # URL 级别阻塞处理由 cn.jfspeed.demo.config.SentinelConfig 注册 BlockExceptionHandler Bean
+      # 方法级 @SentinelResource 阻塞处理在注解的 blockHandler 属性中指定
+      datasource:
+        # 流控规则
+        flow:
+          nacos:
+            server-addr: ${NACOS_ADDR:127.0.0.1:8848}
+            namespace: ${NACOS_NAMESPACE:}
+            group-id: SENTINEL_GROUP
+            data-id: ${spring.application.name}-flow-rules.json
+            data-type: json
+            rule-type: flow
+        # 熔断降级规则
+        degrade:
+          nacos:
+            server-addr: ${NACOS_ADDR:127.0.0.1:8848}
+            namespace: ${NACOS_NAMESPACE:}
+            group-id: SENTINEL_GROUP
+            data-id: ${spring.application.name}-degrade-rules.json
+            data-type: json
+            rule-type: degrade
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    url: jdbc:mysql://${MYSQL_HOST:127.0.0.1}:${MYSQL_PORT:3306}/${MYSQL_DB:jffast}?useUnicode=true&characterEncoding=utf-8&useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true
+    username: ${MYSQL_USER:root}
+    password: ${MYSQL_PASSWORD:root}
+    hikari:
+      maximum-pool-size: 50
+      minimum-idle: 10
+  data:
+    redis:
+      host: ${REDIS_HOST:127.0.0.1}
+      port: ${REDIS_PORT:6379}
+      # Cloud 整套（网关 + 各微服务）必须用同一个 database（默认 db7），
+      # 且与同机其它应用错开，避免共用同一 Sa-Token 会话键空间而互相踢下线
+      database: ${REDIS_DATABASE:7}
+      password: ${REDIS_PASSWORD:}
+      lettuce:
+        pool:
+          max-active: 50
+          max-idle: 20
+  # Quartz：Cloud 各服务默认走 Spring Boot 的内存调度器（RAMJobStore），跨实例一致性由
+  # jffast 自己保证（sys_job 每 N 秒回读 + Redis 执行锁）。
+  # 按服务显式命名 instanceName，为将来切到 JDBC 集群存储（job-store-type=jdbc + isClustered=true）兜底：
+  # instanceName 是 Quartz 的行分区键（QRTZ_*.SCHED_NAME），若各服务都用 Boot 默认的 quartzScheduler，
+  # 同库的多个服务会被并进同一个集群、互相领取对方的 trigger，而对方 job Bean 不在本服务 classpath 里，执行即失败。
+  quartz:
+    properties:
+      org.quartz.scheduler.instanceName: ${spring.application.name}
+
+# Sa-Token。**必须与网关及所有服务完全一致**：token-name 决定前端请求头名，
+# 同时决定 Sa-Token 在 Redis 里拼接 key 的前缀；不一致会导致网关查不到会话
+# （登录 200 但业务接口恒 401）。取值与 base 的 jffast-boot 对齐。
+sa-token:
+  token-name: token
+  timeout: 86400
+  is-concurrent: true
+  is-read-body: false
+  is-read-cookie: false
+
+mybatis-plus:
+  mapper-locations: classpath*:mapper/**/*.xml
+
+jffast:
+  security:
+    enabled: true
+    # 刻意**不配** sa-json-allow-types：本服务 classpath 上没有 jffast-system
+    # （SysUser 类不存在，配了也无法反序列化，属死配置）。代价已评估且可接受：
+    # @SLog 写日志时操作人字段退化为 "unknown"（LoginUtil 读会话失败一律吞掉返回 null）。
+    # 需要完整操作人信息时，把 jffast-system 加进本服务依赖（参见 DemoController 类注释的取舍说明）。
+  web:
+    enabled: true
+  mybatis:
+    enabled: true
+  log:
+    enabled: true
+  cloud:
+    internal:
+      # 网关与下游微服务之间的内部签名密钥。**必须**通过环境变量 JFFAST_INTERNAL_SIGN_SECRET 提供
+      # （compose 与 CI 已注入）；为空时服务启动即失败，避免用公开默认值上线
+      sign-secret: ${JFFAST_INTERNAL_SIGN_SECRET:}
+
+logging:
+  level:
+    cn.jfspeed: debug

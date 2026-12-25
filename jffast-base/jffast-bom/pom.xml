@@ -1,0 +1,341 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <groupId>cn.jfspeed</groupId>
+    <artifactId>jffast-bom</artifactId>
+    <version>1.0.0</version>
+    <packaging>pom</packaging>
+    <name>jffast-bom</name>
+    <description>jffast BOM - Bill of Materials for version management</description>
+
+    <dependencyManagement>
+        <dependencies>
+            <dependency>
+                <groupId>cn.jfspeed</groupId>
+                <artifactId>jffast-common</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>cn.jfspeed</groupId>
+                <artifactId>jffast-starter-mybatis</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>cn.jfspeed</groupId>
+                <artifactId>jffast-starter-web</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>cn.jfspeed</groupId>
+                <artifactId>jffast-starter-security</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>cn.jfspeed</groupId>
+                <artifactId>jffast-starter-redis</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>cn.jfspeed</groupId>
+                <artifactId>jffast-starter-log</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>cn.jfspeed</groupId>
+                <artifactId>jffast-starter-file</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>cn.jfspeed</groupId>
+                <artifactId>jffast-starter-excel</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>cn.jfspeed</groupId>
+                <artifactId>jffast-system</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>cn.jfspeed</groupId>
+                <artifactId>jffast-demo</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>cn.jfspeed</groupId>
+                <artifactId>jffast-starter-job</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>cn.jfspeed</groupId>
+                <artifactId>jffast-starter-flowable</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>cn.jfspeed</groupId>
+                <artifactId>jffast-starter-demo-mode</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>cn.jfspeed</groupId>
+                <artifactId>jffast-flow</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>cn.jfspeed</groupId>
+                <artifactId>jffast-starter-social</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>cn.jfspeed</groupId>
+                <artifactId>jffast-starter-oauth2-client</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>cn.jfspeed</groupId>
+                <artifactId>jffast-ai</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+
+            <!-- MyBatis-Plus 整族锁在同一个版本上：这一族在 3.5.17 起把 IService/ServiceImpl
+                 的包名从 extension.service 挪到 spring.service（MybatisSqlSessionFactoryBean 同样
+                 从 extension.spring 挪到 spring），属破坏性变更，跨版本混用会在运行期抛
+                 NoClassDefFoundError，且构建期无任何告警（Maven 的 dependencyManagement 覆盖
+                 传递依赖版本默认静默）。因此本族 6 个坐标必须同版本升级/降级，不允许只升一半。
+                 构建期兜底：根 pom 的 maven-enforcer-plugin（requireUpperBoundDeps）。 -->
+            <dependency>
+                <groupId>com.baomidou</groupId>
+                <artifactId>mybatis-plus-spring-boot4-starter</artifactId>
+                <version>3.5.18.1</version>
+            </dependency>
+            <dependency>
+                <groupId>com.baomidou</groupId>
+                <artifactId>mybatis-plus-annotation</artifactId>
+                <version>3.5.18.1</version>
+            </dependency>
+            <dependency>
+                <groupId>com.baomidou</groupId>
+                <artifactId>mybatis-plus-core</artifactId>
+                <version>3.5.18.1</version>
+            </dependency>
+            <dependency>
+                <groupId>com.baomidou</groupId>
+                <artifactId>mybatis-plus-extension</artifactId>
+                <version>3.5.18.1</version>
+            </dependency>
+            <dependency>
+                <groupId>com.baomidou</groupId>
+                <artifactId>mybatis-plus-spring</artifactId>
+                <version>3.5.18.1</version>
+            </dependency>
+            <dependency>
+                <groupId>com.baomidou</groupId>
+                <artifactId>mybatis-plus-jsqlparser</artifactId>
+                <version>3.5.18.1</version>
+            </dependency>
+            <dependency>
+                <groupId>cn.dev33</groupId>
+                <artifactId>sa-token-spring-boot4-starter</artifactId>
+                <version>1.46.0</version>
+            </dependency>
+            <dependency>
+                <groupId>cn.dev33</groupId>
+                <artifactId>sa-token-core</artifactId>
+                <version>1.46.0</version>
+            </dependency>
+            <dependency>
+                <groupId>cn.dev33</groupId>
+                <artifactId>sa-token-redis-template</artifactId>
+                <version>1.46.0</version>
+            </dependency>
+            <!-- Jackson 3（Spring Boot 4 基线）下的序列化插件，替代 sa-token-jackson -->
+            <dependency>
+                <groupId>cn.dev33</groupId>
+                <artifactId>sa-token-jackson3</artifactId>
+                <version>1.46.0</version>
+            </dependency>
+            <dependency>
+                <groupId>cn.dev33</groupId>
+                <artifactId>sa-token-oauth2</artifactId>
+                <version>1.46.0</version>
+            </dependency>
+            <!-- Knife4j 官方截至 4.5.0 未适配 Spring Boot 4（底层 springdoc 2.x 绑定 Jackson 2），
+                 改用 springdoc-openapi 原生。Knife4jConfig 本就是 springdoc 原生写法，回切成本仅一个坐标。 -->
+            <dependency>
+                <groupId>org.springdoc</groupId>
+                <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
+                <version>3.1.1</version>
+            </dependency>
+            <!-- 必须用 -jakarta 构型且版本与 springdoc 3.x 传递引入的 swagger-core-jakarta 一致：
+                 非 jakarta 的 swagger-annotations（旧值 2.2.28）与 jakarta 版同包名（io.swagger.v3.oas.annotations），
+                 两者同时在 classpath 时旧版胜出，而 2.2.30 才加入 Schema.$dynamicRef()——
+                 springdoc 3 调用即 NoSuchMethodError，症状是 /v3/api-docs 恒 500、Swagger UI 打不开接口定义。 -->
+            <dependency>
+                <groupId>io.swagger.core.v3</groupId>
+                <artifactId>swagger-annotations-jakarta</artifactId>
+                <version>2.2.55</version>
+            </dependency>
+            <dependency>
+                <groupId>cn.hutool</groupId>
+                <artifactId>hutool-all</artifactId>
+                <version>5.8.43</version>
+            </dependency>
+        <!-- Hutool PinyinUtil 的拼音引擎（TinyPinyin，Apache-2.0）：createDictCode 用，缺它时返回 500 -->        <!-- Hutool PinyinUtil 的拼音引擎（Bopomofo4j，Apache-2.0）：「生成代号」。
+             TinyPinyin 引擎在 hutool 5.8.43 下 getFirstLetter 对中文返回空；
+             jpinyin/pinyin4j license 均含 GPL 分支，公开仓不用；Bopomofo4j 是 hutool
+             5.8.40+ 官方引擎且零外部词库依赖。其默认「沙盒模式」运行期连 Maven 下载新 jar，
+             框架在 SysRoleController 静态块强制 local()（离线/内网边界）。 -->
+        <dependency>
+            <groupId>com.rnkrsoft.bopomofo4j</groupId>
+            <artifactId>bopomofo4j</artifactId>
+            <version>1.0.1</version>
+        </dependency>
+            <dependency>
+                <groupId>com.github.yitter</groupId>
+                <artifactId>yitter-idgenerator</artifactId>
+                <version>1.0.6</version>
+            </dependency>
+            <dependency>
+                <groupId>cn.idev.excel</groupId>
+                <artifactId>fastexcel</artifactId>
+                <version>1.3.0</version>
+            </dependency>
+        <!-- FastExcel 1.3.0 -> POI 5.4.1 需要 commons-compress >= 1.26 的新
+             `putArchiveEntry(ZipArchiveEntry)`；直接依赖（minio 等）把版本拉回 1.24.0
+             时会在 Excel 导出触发 NoSuchMethodError。显式管理。
+             1.28.0：既满足 POI 的 >= 1.26，也是 minio 8.6.0 自己要的版本——
+             钉在更低版本时，minio 要求的 1.28.0 会被 dependencyManagement 静默降级。 -->
+        <dependency>
+            <groupId>org.apache.commons</groupId>
+            <artifactId>commons-compress</artifactId>
+            <version>1.28.0</version>
+        </dependency>
+            <!-- 安全：8.5.7 及更早受 CVE-2025-59952（CVSS 8.7 High，GHSA-h7rh-xfpj-hpcm）影响——
+                 解析 S3 返回的 XML 时会把标签值里的 ${...} 替换成系统属性/环境变量的真值，
+                 等价于让不可信 XML 回带 MYSQL_PASSWORD / RSA_PRIVATE_KEY 等凭据。8.6.0 起关闭该替换。
+                 升级只需改坐标，官方无 API 破坏变更。 -->
+            <dependency>
+                <groupId>io.minio</groupId>
+                <artifactId>minio</artifactId>
+                <version>8.6.0</version>
+            </dependency>
+            <!-- 对象存储多云 SDK（按存储类型选用） -->
+            <dependency>
+                <groupId>com.aliyun.oss</groupId>
+                <artifactId>aliyun-sdk-oss</artifactId>
+                <version>3.18.1</version>
+            </dependency>
+            <dependency>
+                <groupId>com.qcloud</groupId>
+                <artifactId>cos_api</artifactId>
+                <version>5.6.281</version>
+            </dependency>
+            <!-- okhttp 5.1.0 = minio 8.6.0 要求的版本。本项目源码零引用 okhttp API
+                 （只在 jffast-starter-file 里声明一次用于「最近路径优先」覆盖）。
+                 此前钉在 4.12.0（首发时带进来的旧版），把 minio 要的 5.1.0 静默降级了
+                 一个**大版本**——4.x 与 5.x 的 API 不兼容，minio 走网络时才会炸，
+
+                 ⚠️ okhttp 5 是 Kotlin 多平台布局：okhttp:5.1.0 在 Maven 里是个
+                 **767 字节的空壳 jar**（只有 META-INF，真实类一个都没有），
+                 真正的类在 okhttp-jvm:5.1.0。Gradle 靠 .module 元数据自动换，
+                 Maven 不认那份元数据 → 只依赖 okhttp 会得到一个没有任何类的 jar。
+                 所以 okhttp-jvm 必须显式声明（见 jffast-starter-file/pom.xml）。 -->
+            <dependency>
+                <groupId>com.squareup.okhttp3</groupId>
+                <artifactId>okhttp</artifactId>
+                <version>5.1.0</version>
+            </dependency>
+            <dependency>
+                <groupId>com.squareup.okhttp3</groupId>
+                <artifactId>okhttp-jvm</artifactId>
+                <version>5.1.0</version>
+            </dependency>
+            <dependency>
+                <groupId>io.github.resilience4j</groupId>
+                <artifactId>resilience4j-spring-boot4</artifactId>
+                <version>2.4.0</version>
+            </dependency>
+            <!-- resilience4j 是一族坐标，必须同版本：spring-boot4:2.4.0 的传递依赖要求
+                 spring6 / micrometer 也是 2.4.0，而 Spring Cloud 的 circuitbreaker BOM 把这两个
+                 钉在 2.3.0。只升 spring-boot4 会变成「依赖族只升一半」（见根 pom enforcer 说明），
+                 Cloud 构建期即报 requireUpperBoundDeps 失败。 -->
+            <dependency>
+                <groupId>io.github.resilience4j</groupId>
+                <artifactId>resilience4j-spring6</artifactId>
+                <version>2.4.0</version>
+            </dependency>
+            <dependency>
+                <groupId>io.github.resilience4j</groupId>
+                <artifactId>resilience4j-micrometer</artifactId>
+                <version>2.4.0</version>
+            </dependency>
+            <dependency>
+                <groupId>org.mapstruct</groupId>
+                <artifactId>mapstruct</artifactId>
+                <version>1.6.3</version>
+            </dependency>
+            <!--
+              注解处理器与运行时必须同版本（processor < runtime 是 MapStruct 不支持的组合）。
+              processor 必须在这里显式管理，否则子模块 <annotationProcessorPaths> 省略版本时解析不到。
+            -->
+            <dependency>
+                <groupId>org.mapstruct</groupId>
+                <artifactId>mapstruct-processor</artifactId>
+                <version>1.6.3</version>
+            </dependency>
+            <dependency>
+                <groupId>org.dom4j</groupId>
+                <artifactId>dom4j</artifactId>
+                <version>2.1.4</version>
+            </dependency>
+            <!-- 安全：bcprov 是 commons-compress（经 POI）的传递依赖，本项目源码零引用，
+                 但依赖扫描仍会按字面命中告警，故由 BOM 统一钉住版本。
+                 当前版本 1.86（1.x 线最新），相关告警全部消除：
+                   CVE-2025-14813 GOST 28147 CTR 密钥流复用（CRITICAL）→ 修复于 1.80.2
+                   CVE-2026-0636  LDAP 注入（MEDIUM）              → 修复于 1.84
+                   CVE-2026-13506 ASN.1 嵌套深度守卫重置（HIGH）  → 修复于 1.85
+                   CVE-2026-8763  X.509 Name Constraints 绕过（CRITICAL）→ 修复于 1.85
+                 1.86 起公开漏洞库对本构件零命中。1.x 线 API 兼容，无需连带改 bcpkix / bcutil；
+                 本仓未使用 2.x，故不涉及大版本迁移。
+                 背景与残留说明见 jffast/SECURITY.md「依赖版本管理」。 -->
+            <dependency>
+                <groupId>org.bouncycastle</groupId>
+                <artifactId>bcprov-jdk18on</artifactId>
+                <version>1.86</version>
+            </dependency>
+
+            <!-- ─── Flowable 工作流引擎 ─── -->
+            <!-- 仅引入 process starter（BPMN 2.0）；注意它经 flowable-spring-security -->
+            <!-- 传递带入 flowable-idm-engine（IdentityService 被 FlowService 注入，属实需）， -->
+            <!-- 但不含 CMMN/DMN。IDM 引擎启动时同样做 schema 管理，种子版本必须同步（见 FlowableConfigTest）。 -->
+            <!-- Base 版定位为轻量工作流，复杂能力（动态表单/案例管理）由 Pro 扩展 -->
+            <!-- Flowable 8 是首个基于 Spring Framework 7 / Spring Boot 4 的版本，强制 Jackson 3 并收紧 ISO 8601 解析；
+                 7.x 线（含 7.2.0）仍绑定 Spring Boot 3，不可与 Boot 4 混用 -->
+            <dependency>
+                <groupId>org.flowable</groupId>
+                <artifactId>flowable-spring-boot-starter-process</artifactId>
+                <version>8.0.0</version>
+            </dependency>
+
+            <!-- ─── 多数据库 JDBC 驱动版本管理 ─── -->
+            <!-- MyBatis-Plus 代码层原生支持多数据库（PaginationInnerInterceptor 自动识别 DbType）， -->
+            <!-- 业务项目按需在 jffast-starter-mybatis 之外引入对应驱动即可。 -->
+            <!-- MySQL / PostgreSQL / Oracle 驱动版本由 Spring Boot 自带 BOM 管理，此处不重复声明； -->
+            <!-- DM / Kingbase 驱动 Spring Boot 不管理，由 jffast-bom 统一管控版本。 -->
+            <!-- 注意：DM / Kingbase 驱动可能不在 Maven Central，需用户从官方获取后 install 到本地仓库或私服。 -->
+            <dependency>
+                <groupId>com.dameng</groupId>
+                <artifactId>DmJdbcDriver18</artifactId>
+                <version>8.1.3.140</version>
+            </dependency>
+            <dependency>
+                <groupId>cn.com.kingbase</groupId>
+                <artifactId>kingbase8</artifactId>
+                <version>8.6.0</version>
+            </dependency>
+        </dependencies>
+    </dependencyManagement>
+
+</project>

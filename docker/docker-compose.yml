@@ -1,0 +1,262 @@
+# jffast-cloud 默认栈：Nacos + MySQL + Redis + Gateway + System
+#
+# 用法（在 docker/ 目录下执行，compose 会自动读取同目录的 .env）：
+#   bash deploy/init-env.sh                  # 首次生成 docker/.env（随机口令 + RSA 密钥对）
+#   mvn clean package -DskipTests            # 应用镜像只 COPY target/*.jar
+#   docker compose up -d --build --wait      # 默认栈全部 healthy 才返回
+#
+# 可选 profile：
+#   docker compose --profile flow up -d --build --wait        # 追加 Flow Service（工作流，7203）
+#   docker compose --profile observability up -d              # 追加 Sentinel 控制台（8858）
+#   docker compose -f docker-compose.yml -f docker-compose.skywalking.yml \
+#                  --profile observability up -d --build --wait   # 追加 SkyWalking 链路追踪
+#
+# 说明：
+#   - 不写顶层 version（Compose v2 已废弃）；也不写顶层 name（默认项目名 docker 与历史数据卷名保持一致）。
+#   - 所有基础设施端口只绑 127.0.0.1；对外只发布网关 8080，业务服务 7201/7203 仅供本机直连排障。
+#   - 不声明自定义外部网络：默认栈自用 compose 默认网络即可（前端栈见 docker-compose.web.yml）。
+services:
+  nacos:
+    image: nacos/nacos-server:v3.0.3
+    container_name: jffast-nacos
+    environment:
+      MODE: standalone
+      # 鉴权开关：本 compose 是**本机/CI 演示栈**，默认关闭。
+      # 开启（生产必开）需同时提供下面三个密钥，并给各服务注入 NACOS_USERNAME / NACOS_PASSWORD
+      # （yml 里已留占位），否则客户端注册会被服务端以「unknown user!」拒绝——
+      # 现象是网关能起、/actuator/health 也绿，但路由表为空、所有下游 404/401。
+      NACOS_AUTH_ENABLE: ${NACOS_AUTH_ENABLE:-false}
+      # 以下三项在 Nacos 官方文档里就是示例值，不得原样用于生产，因此不提供默认值：
+      # NACOS_AUTH_TOKEN 缺失时 compose 直接失败（docker/.env 或 shell 里必须显式提供）。
+      NACOS_AUTH_TOKEN: ${NACOS_AUTH_TOKEN:?必须设置 NACOS_AUTH_TOKEN（生成方式见 docker/.env.example 或 bash deploy/init-env.sh）}
+      NACOS_AUTH_IDENTITY_KEY: ${NACOS_AUTH_IDENTITY_KEY:-serverIdentity}
+      NACOS_AUTH_IDENTITY_VALUE: ${NACOS_AUTH_IDENTITY_VALUE:-security}
+    ports:
+      # 基础设施端口只绑回环：本机调试够用，避免 3306/6379/8848 暴露到局域网
+      - "127.0.0.1:8848:8848"
+      - "127.0.0.1:9848:9848"
+      # Nacos 3.x 控制台在容器 8080 端口，映射到宿主 8849（避开网关 8080）
+      - "127.0.0.1:8849:8080"
+    volumes:
+      - nacos-data:/home/nacos/data
+    healthcheck:
+      # Nacos 3.x 的就绪端点在**控制台端口 8080**（3.0 起控制台与主 API 分端口）：
+      # 8848 上的 /nacos/v1/... 旧路径已废弃（返回 410 Gone），v3 控制台路径在 8080 返回 200。
+      test: ["CMD", "curl", "-fsS", "http://localhost:8080/v3/console/health/readiness"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 60s
+    restart: unless-stopped
+
+  mysql:
+    image: mysql:8.0
+    container_name: jffast-mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_PASSWORD:?必须设置 MySQL root 口令（本机演示可用任意非空值）}
+      MYSQL_DATABASE: ${MYSQL_DB:-jffast}
+      MYSQL_CHARACTER_SET_SERVER: utf8mb4
+      # 与业务 SQL 的表级 COLLATE 同一口径（sql/*.sql 新建表统一 utf8mb4_general_ci）；
+      # 若写成 utf8mb4_unicode_ci，只声明 CHARSET=utf8mb4 的表会继承服务端排序规则，
+      # 跨表 JOIN 时暴露 "Illegal mix of collations"
+      MYSQL_COLLATION_SERVER: utf8mb4_general_ci
+    ports:
+      - "127.0.0.1:3306:3306"
+    volumes:
+      - mysql-data:/var/lib/mysql
+      # 空数据卷首启自动播种（顺序由 /seed-sql/ 下文件名决定，见 deploy/seed-sql.sh）：
+      # 默认 3 个必选脚本；04 demo / 05 ai 为可选脚本，取消注释即可随空卷首启导入。
+      - ../deploy/seed-sql.sh:/docker-entrypoint-initdb.d/00-seed-sql.sh:ro
+      - ../sql/system_sql.sql:/seed-sql/01-system_sql.sql:ro
+      - ../sql/flowable_schema/flowable_mysql_all.sql:/seed-sql/02-flowable_mysql_all.sql:ro
+      - ../sql/system_init_data.sql:/seed-sql/03-system_init_data.sql:ro
+      # - ../sql/demo_all.sql:/seed-sql/04-demo_all.sql:ro
+      # - ../sql/ai_knowledge.sql:/seed-sql/05-ai_knowledge.sql:ro
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-p${MYSQL_PASSWORD}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    container_name: jffast-redis
+    ports:
+      - "127.0.0.1:6379:6379"
+    # 口令为空时 Redis 无鉴权，只绑回环仍可被本机任意进程读写（Sa-Token 会话在里面）；
+    # 因此要求显式提供，与 MySQL 同一口径
+    command: redis-server --requirepass ${REDIS_PASSWORD:?必须设置 Redis 口令（本机演示可用任意非空值）}
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      # 口令由 compose 在解析期插入，因此需要引号包裹（含特殊字符时不被 shell 拆词）
+      test: ["CMD-SHELL", "redis-cli -a '${REDIS_PASSWORD}' ping | grep PONG"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+    restart: unless-stopped
+
+  gateway:
+    build:
+      context: ../jffast-cloud-gateway
+      dockerfile: ../docker/gateway.Dockerfile
+    container_name: jffast-gateway
+    environment:
+      NACOS_ADDR: nacos:8848
+      NACOS_NAMESPACE: ""
+      # Nacos 开启鉴权（NACOS_AUTH_ENABLE=true）时客户端必须带凭据，否则整个栈注册不上；
+      # 与 nacos 服务段的口令保持同一来源
+      NACOS_USERNAME: ${NACOS_USERNAME:-nacos}
+      NACOS_PASSWORD: ${NACOS_PASSWORD:-nacos}
+      # 网关必须连与 system 同一个 Redis：Sa-Token 的会话存在那里，
+      # 网关校验 token 就是去这份会话查登录态；漏配 REDIS_* 会回落到容器内 127.0.0.1:6379，
+      # 读不到会话 ⇒ 登录成功但所有业务接口恒 401。
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?必须设置 Redis 口令（本机演示可用任意非空值）}
+      # Sentinel 控制台地址为可选（仅用于规则可视化）：默认指向容器自身回环（无监听，仅心跳失败，
+      # 不影响启动与限流）；启用 --profile observability 后在 docker/.env 设 SENTINEL_DASHBOARD=sentinel:8858。
+      SENTINEL_DASHBOARD: ${SENTINEL_DASHBOARD:-127.0.0.1:8858}
+      # 内部调用签名密钥：必须显式提供（compose 变量缺失时直接启动失败=部署期 fail-fast）。
+      # 不设的话任何人都能用公开默认密钥伪造 X-User-Id 直连服务。
+      JFFAST_INTERNAL_SIGN_SECRET: ${JFFAST_INTERNAL_SIGN_SECRET:?必须设置内部调用签名密钥（例如 openssl rand -hex 32）}
+    ports:
+      - "8080:8080"
+    depends_on:
+      nacos:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:8080/actuator/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 60s
+    restart: unless-stopped
+
+  system-service:
+    build:
+      # build context 必须指向模块目录本身（Dockerfile 里要 COPY target/<finalName>.jar）
+      context: ../jffast-cloud-biz/jffast-cloud-system
+      # dockerfile 路径是相对 build context 解析的：context 在两级目录深，故写 ../..
+      dockerfile: ../../docker/system-service.Dockerfile
+    container_name: jffast-system-service
+    environment:
+      NACOS_ADDR: nacos:8848
+      NACOS_NAMESPACE: ""
+      NACOS_USERNAME: ${NACOS_USERNAME:-nacos}
+      NACOS_PASSWORD: ${NACOS_PASSWORD:-nacos}
+      # 必须与网关使用同一个内部调用签名密钥（缺失时 compose 直接报错，见 gateway 段说明）
+      JFFAST_INTERNAL_SIGN_SECRET: ${JFFAST_INTERNAL_SIGN_SECRET:?必须设置内部调用签名密钥（例如 openssl rand -hex 32）}
+      # 文件归属 / 签名 URL 密钥：生产环境必填且多实例必须一致（缺失会启动失败）
+      JFFAST_FILE_SIGN_SECRET: ${JFFAST_FILE_SIGN_SECRET:?必须设置文件签名密钥（例如 openssl rand -hex 32）}
+      MYSQL_HOST: mysql
+      MYSQL_PORT: 3306
+      MYSQL_DB: ${MYSQL_DB:-jffast}
+      MYSQL_USER: root
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?必须设置 MySQL 口令（本机演示可用任意非空值）}
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?必须设置 Redis 口令（本机演示可用任意非空值）}
+      SENTINEL_DASHBOARD: ${SENTINEL_DASHBOARD:-127.0.0.1:8858}
+      # 登录密码解密用（前端用配套公钥加密），必填：源码不内置任何默认密钥对（前端镜像构建期
+      # 也会拒绝示例公钥），且必须与 VITE_RSA_PUBLIC_KEY 同一对
+      RSA_PRIVATE_KEY: ${RSA_PRIVATE_KEY:?必须设置 RSA 私钥（bash deploy/gen-rsa.sh 或 deploy/init-env.sh 生成）}
+      RSA_PUBLIC_KEY: ${RSA_PUBLIC_KEY:?必须设置 RSA 公钥}
+      # 可信反向代理网段：system-service 收到的 TCP 对端是网关容器。不配 ⇒ 所有请求
+      # 被判成同一个 IP，per-IP 限流（登录 30 次/分、验证码 10 次/分）退化成全站一个桶。
+      # 网关会追加 X-Forwarded-For，配上「网关 + 前端 nginx」所在网段即可回溯到真实客户端。
+      # 默认给 Docker bridge 段；自定义网络若不在该段内，需在 .env 覆盖。
+      JFFAST_SECURITY_TRUSTED_PROXIES: ${JFFAST_SECURITY_TRUSTED_PROXIES:-172.16.0.0/12}
+    ports:
+      # 只绑回环：本机开发仍可用 http://127.0.0.1:7201 直连调试/看健康检查；
+      # 跨机访问一律走网关 8080（否则服务端口可绕过网关鉴权直接暴露到局域网）。
+      - "127.0.0.1:7201:7201"
+    depends_on:
+      nacos:
+        condition: service_healthy
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:7201/actuator/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 90s
+    restart: unless-stopped
+
+  flow-service:
+    # 可选：docker compose --profile flow up -d --build --wait
+    profiles: ["flow"]
+    build:
+      # build context 必须指向模块目录本身（Dockerfile 里要 COPY target/<finalName>.jar）
+      context: ../jffast-cloud-biz/jffast-cloud-flow
+      # 同 system-service：相对 build context 两级深，需要 ../../
+      dockerfile: ../../docker/flow-service.Dockerfile
+    container_name: jffast-flow-service
+    environment:
+      NACOS_ADDR: nacos:8848
+      NACOS_NAMESPACE: ""
+      NACOS_USERNAME: ${NACOS_USERNAME:-nacos}
+      NACOS_PASSWORD: ${NACOS_PASSWORD:-nacos}
+      # 必须与网关使用同一个内部调用签名密钥（缺失时 compose 直接报错，见 gateway 段说明）
+      JFFAST_INTERNAL_SIGN_SECRET: ${JFFAST_INTERNAL_SIGN_SECRET:?必须设置内部调用签名密钥（例如 openssl rand -hex 32）}
+      # 文件归属 / 签名 URL 密钥：生产环境必填且多实例必须一致（缺失会启动失败）
+      JFFAST_FILE_SIGN_SECRET: ${JFFAST_FILE_SIGN_SECRET:?必须设置文件签名密钥（例如 openssl rand -hex 32）}
+      # 与 system 服务同库：Flowable 引擎表（ACT_*）必须与业务数据同库同事务
+      MYSQL_HOST: mysql
+      MYSQL_PORT: 3306
+      MYSQL_DB: ${MYSQL_DB:-jffast}
+      MYSQL_USER: root
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?必须设置 MySQL 口令（本机演示可用任意非空值）}
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?必须设置 Redis 口令（本机演示可用任意非空值）}
+      SENTINEL_DASHBOARD: ${SENTINEL_DASHBOARD:-127.0.0.1:8858}
+    ports:
+      # 同 system-service：默认只绑回环，跨机走网关；本机 127.0.0.1:7203 仍可直连调试。
+      - "127.0.0.1:7203:7203"
+    depends_on:
+      nacos:
+        condition: service_healthy
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:7203/actuator/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      # 引擎首次建表/校验较慢，给更长的启动宽限
+      start_period: 120s
+    restart: unless-stopped
+
+  sentinel:
+    # 可选：docker compose --profile observability up -d
+    # 仅用于规则可视化；规则本身存 Nacos，不启动控制台不影响服务启动与限流。
+    profiles: ["observability"]
+    image: bladex/sentinel-dashboard:latest
+    container_name: jffast-sentinel
+    ports:
+      - "127.0.0.1:8858:8858"
+    environment:
+      - JAVA_OPT=-Dserver.port=8858 -Dcsp.sentinel.dashboard.server=localhost:8858 -Dproject.name=sentinel-dashboard
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8858/"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    restart: unless-stopped
+
+volumes:
+  nacos-data:
+  mysql-data:
+  redis-data:

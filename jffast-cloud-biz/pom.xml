@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>cn.jfspeed</groupId>
+        <artifactId>jffast-cloud</artifactId>
+        <version>1.0.0</version>
+        <relativePath>../pom.xml</relativePath>
+    </parent>
+
+    <artifactId>jffast-cloud-biz</artifactId>
+    <packaging>pom</packaging>
+    <name>jffast-cloud-biz</name>
+    <description>jffast Cloud Biz - Aggregator for cloud business microservices</description>
+
+    <modules>
+        <module>jffast-cloud-system</module>
+        <module>jffast-cloud-demo</module>
+        <module>jffast-cloud-flow</module>
+    </modules>
+
+</project>

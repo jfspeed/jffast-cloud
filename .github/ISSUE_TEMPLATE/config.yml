@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: 使用文档
+    url: https://github.com/jfspeed/jffast-cloud/blob/master/docs/quickstart.md
+    about: 使用问题请先查阅 README 与 docs/quickstart.md
+  - name: 交流讨论
+    url: https://github.com/jfspeed/jffast-cloud/discussions
+    about: 想法交流与使用提问请到 Discussions
