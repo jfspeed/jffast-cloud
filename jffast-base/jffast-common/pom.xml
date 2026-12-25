@@ -6,8 +6,9 @@
 
     <parent>
         <groupId>cn.jfspeed</groupId>
-        <artifactId>jffast</artifactId>
+        <artifactId>jffast-cloud</artifactId>
         <version>1.0.0</version>
+        <relativePath>../../pom.xml</relativePath>
     </parent>
 
     <artifactId>jffast-common</artifactId>

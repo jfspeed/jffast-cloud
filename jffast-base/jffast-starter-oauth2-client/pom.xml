@@ -6,9 +6,9 @@
 
     <parent>
         <groupId>cn.jfspeed</groupId>
-        <artifactId>jffast-starters</artifactId>
+        <artifactId>jffast-cloud</artifactId>
         <version>1.0.0</version>
-        <relativePath>../pom.xml</relativePath>
+        <relativePath>../../pom.xml</relativePath>
     </parent>
 
     <artifactId>jffast-starter-oauth2-client</artifactId>
