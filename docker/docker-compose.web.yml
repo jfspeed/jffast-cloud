@@ -2,8 +2,8 @@
 #
 # 与后端栈的关系：**两栈各自独立编排**
 #   - 本文件只管前端（web）；后端栈见同目录 docker-compose.yml
-#   - 不共享 Docker 网络：前端容器通过 host-gateway 访问宿主机上发布的网关 8080 端口
-#     （compose 里把服务名 gateway 指向 host-gateway，nginx 运行时解析该名字）
+#   - 两栈共用固定名称的 Docker 网络 jffast-cloud-net（后端 compose 也声明同名 default 网络），
+#     nginx 运行时经 Docker 内置 DNS（127.0.0.11）把 gateway 解析到后端网关容器
 #
 # 用法（在 jffast-cloud 仓库根目录）：
 #   ① 与 jffast-cloud 并列 clone jffast-ui 到 ../jffast-ui，并完成 npm ci
@@ -32,8 +32,10 @@ services:
       BACKEND_UPSTREAM: ${BACKEND_UPSTREAM:-http://gateway:8080}
       API_PREFIX: ${API_PREFIX:-/api}
       RESOLVER: ${RESOLVER:-127.0.0.11}
-    extra_hosts:
-      # 把上游名 gateway 指到宿主机，由宿主机上发布的 8080 端口进入后端网关
-      - "gateway:host-gateway"
     ports:
       - "${WEB_HOST_PORT:-7205}:80"
+
+networks:
+  default:
+    # 与后端栈共用固定网络名：gateway 作为后端 compose 的服务名可由 Docker DNS 解析
+    name: jffast-cloud-net

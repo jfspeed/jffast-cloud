@@ -16,7 +16,7 @@
 
 services:
   elasticsearch:
-    image: elasticsearch:8.11.1
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.11.1
     container_name: jffast-skywalking-es
     environment:
       - discovery.type=single-node

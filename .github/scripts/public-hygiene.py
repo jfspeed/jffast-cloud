@@ -77,7 +77,7 @@ COMPANION = {
     # Nacos 服务名（spring.application.name）与 compose 容器名
     'jffast-gateway', 'jffast-system-service', 'jffast-flow-service', 'jffast-demo-service',
     'jffast-nacos', 'jffast-sentinel', 'jffast-skywalking-es', 'jffast-skywalking-oap',
-    'jffast-skywalking-ui', 'jffast-cloud-web',
+    'jffast-skywalking-ui', 'jffast-cloud-web', 'jffast-cloud-net',
     # Nacos 限流规则 data-id（docker/nacos-config/sentinel/ 下的示例文件）
     'jffast-gateway-flow-rules', 'jffast-system-service-flow-rules',
     'jffast-system-service-degrade-rules',

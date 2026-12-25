@@ -259,7 +259,7 @@ docker compose -f docker/docker-compose.web.yml --env-file docker/.env up -d
 # 访问：http://localhost:7205/
 ```
 
-前端 nginx 反代 `BACKEND_UPSTREAM`（默认 `http://gateway:8080`），通过 `host-gateway` 回连宿主机上发布的后端栈，无需额外创建 Docker 网络。
+前端 nginx 反代 `BACKEND_UPSTREAM`（默认 `http://gateway:8080`）；前后端两栈共用固定名称 Docker 网络 `jffast-cloud-net`，web 容器经 Docker 内置 DNS 解析后端服务名 `gateway`。
 镜像内 `VITE_API_URL` 固定为 `/api`、`VITE_PROXY_TARGET` 在构建期不需要；运行时反代目标由 `BACKEND_UPSTREAM` 控制，改它不用重建镜像。
 
 ### 端口暴露

@@ -26,7 +26,7 @@
 | SkyWalking Java Agent | `apache/skywalking-java-agent:9.4.0-java21` | - | 字节码注入，无侵入采集 trace |
 | OAP Server | `apache/skywalking-oap-server:9.4.0` | 11800 / 12800 | 接收 agent 上报，聚合分析 |
 | UI | `apache/skywalking-ui:9.4.0` | 8088 | Web 可视化 |
-| Elasticsearch | `elasticsearch:8.11.1` | 9200 | 链路数据存储 |
+| Elasticsearch | `docker.elastic.co/elasticsearch/elasticsearch:8.11.1` | 9200 | 链路数据存储 |
 
 ## 🚀 部署方式
 

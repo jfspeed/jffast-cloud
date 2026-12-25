@@ -260,3 +260,8 @@ volumes:
   nacos-data:
   mysql-data:
   redis-data:
+
+networks:
+  default:
+    # 固定网络名：前端栈（docker-compose.web.yml）也加入本网络，nginx 才能经 Docker DNS 解析 gateway 服务名
+    name: jffast-cloud-net
