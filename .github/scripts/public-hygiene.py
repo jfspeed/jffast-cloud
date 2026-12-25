@@ -60,7 +60,7 @@ COMPANION = {
     # published companion
     'jffast-ui', 'jffast-ui-dist', 'jffast-api',
     # backend modules referred to by name from the front end
-    'jffast-biz', 'jffast-starter', 'jffast-starter-web', 'jffast-starter-locale',
+    'jffast-biz', 'jffast-starters', 'jffast-starter', 'jffast-starter-web', 'jffast-starter-locale',
     'jffast-system-service',
     # identifiers owned by this project's own style / config / examples
     'jffast-breadcrumb', 'jffast-logo', 'jffast-setting', 'jffast-setting-close',
