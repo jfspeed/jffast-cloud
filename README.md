@@ -185,6 +185,8 @@ npx vite --mode cloud --port 7211
 dev 代理由 `jffast-ui/vite.config.ts` 按这两个变量自动生成（`ws: true`，站内通知 WebSocket 走 `/api/ws`）；`/api/sys/file/view/{id}` 等文件直显路径也经同一条 `/api` 代理转发，无需额外 `/upload` 规则。
 生产部署用 nginx 把 `/api` 反代到网关 8080（保留 `Upgrade` / `Host` 头），或使用下方「Docker 部署 → 前端栈」。
 
+> **已有共用的 Nacos / MySQL / Redis（不跑 Docker）**：不用启动任何中间件容器，为项目建专用 Nacos namespace、独立 MySQL 库和独立 `REDIS_DATABASE`，按 [docs/quickstart.md 方式 C](docs/quickstart.md#方式-c接入已有中间件共用-nacos--mysql--redis) 配环境变量、`java deploy/InitDb.java` 初始化后直接启动 System 与 Gateway。
+
 ### 数据库初始化（不经 Docker 自动播种时）
 
 - **本地 `InitDb.java`**（JDK 21 单文件源码，免编译）：

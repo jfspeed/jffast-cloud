@@ -5,9 +5,10 @@
 | 方式 | 适合 | 需要 | 入口命令 |
 | ---- | ---- | ---- | -------- |
 | **A Docker 一键（推荐）** | 看效果、联调、演示 | Docker 24+、Compose v2、JDK 21、Maven 3.9+ | `bash deploy/init-env.sh` + `docker compose up -d --build --wait` |
-| **B 本地进程** | 改代码、调试 | JDK 21、Maven 3.9+、Docker（起中间件）或自备 Nacos/MySQL 8/Redis 7 | `mvn spring-boot:run` |
+| **B 本地进程** | 改代码、调试（中间件用 Docker 起） | JDK 21、Maven 3.9+、Docker（起中间件） | `mvn spring-boot:run` |
+| **C 接入已有中间件** | 团队/本机已有共用的 Nacos、MySQL、Redis | JDK 21、Maven 3.9+、已有 Nacos / MySQL 8 / Redis 7 | 配环境变量 + `java deploy/InitDb.java` + `mvn spring-boot:run` |
 
-默认启动集合：**Nacos + MySQL + Redis + Gateway + System**；Flow 服务、Sentinel 控制台、SkyWalking 均为可选，按需开启。
+默认启动集合：**Nacos + MySQL + Redis + Gateway + System**；Flow 服务、Sentinel 控制台、SkyWalking 均为可选，按需开启。中间件已经由其他项目或团队搭好时不用 Docker，直接看 [方式 C](#方式-c接入已有中间件共用-nacos--mysql--redis)。
 
 ---
 
@@ -95,7 +96,7 @@ cd jffast-cloud
 docker compose -f docker/docker-compose.yml up -d --wait nacos mysql redis
 ```
 
-MySQL 首启已自动播种；若用自备 MySQL，则自己按 `sql/` 顺序导入（见 README「数据库初始化」）。
+MySQL 首启已自动播种；若用已有/自备 MySQL，则按 [方式 C](#方式-c接入已有中间件共用-nacos--mysql--redis) 初始化数据库并配置连接，或自行按 `sql/` 顺序导入（见 README「数据库初始化」）。
 
 ### 2. 导出环境变量并启动服务
 
@@ -111,7 +112,84 @@ cd jffast-cloud-biz/jffast-cloud-system && mvn spring-boot:run
 cd jffast-cloud-gateway && mvn spring-boot:run
 ```
 
-网关与 System 连接 Nacos 的地址默认为 `127.0.0.1:8848`，MySQL `127.0.0.1:3306`，Redis `127.0.0.1:6379`，与 `docker/docker-compose.yml` 的 loopback 端口一致。若数据库不是用 compose 起的那份，设置 `MYSQL_PASSWORD` 或自备一个库并导入 `sql/` 三个脚本。
+网关与 System 连接 Nacos 的地址默认为 `127.0.0.1:8848`，MySQL `127.0.0.1:3306`，Redis `127.0.0.1:6379`，与 `docker/docker-compose.yml` 的 loopback 端口一致。若数据库不是用 compose 起的那份，转到下方「方式 C：接入已有中间件」。
+
+---
+
+## 方式 C：接入已有中间件（共用 Nacos / MySQL / Redis）
+
+团队/本机已经有一套多个项目共用的 Nacos、MySQL、Redis 时，**不需要启动任何中间件容器，也不需要 Docker**：给本项目做好隔离，把地址与口令配给服务，直接启动 System 与 Gateway（以及可选 Flow）。
+
+### 1. 准备隔离资源
+
+多个项目共用同一套中间件时，数据库、Redis 分库、Nacos namespace 都要各用各的，否则会互相串数据/踢会话：
+
+| 资源 | 要做的事 | 为什么 |
+| ---- | -------- | ------ |
+| **Nacos** | 新建一个**专用 namespace**（记下 namespace ID）；Nacos 开启鉴权时准备可读写的 `NACOS_USERNAME` / `NACOS_PASSWORD` | 服务名（`jffast-gateway`、`jffast-system-service`…）与可选的 `jffast-common.yml` 都在 namespace 内隔离，放在 `public` 里会和其他项目撞服务名/配置 |
+| **MySQL** | 新建独立库（如 `jffast_cloud`，字符集 `utf8mb4_general_ci`）；不要和 Base 单体的库或其他项目共用库 | 表结构与种子数据独立；Flowable 引擎表必须在**首次启动前**导入本库 |
+| **Redis** | 选一个**未被其他项目占用**的 `REDIS_DATABASE` 序号（默认是 `7`，先和中间件管理员确认没被占用）；有口令就记下 `REDIS_PASSWORD`，无口令则留空 | Sa-Token 会话和缓存按 database 分库，两个项目共用同库会互相覆盖会话（表现为刚登录就掉线） |
+| **密钥** | 生成 `JFFAST_INTERNAL_SIGN_SECRET`、`JFFAST_FILE_SIGN_SECRET`（如 `openssl rand -hex 32`，两个值不同）；`RSA_PRIVATE_KEY` / `RSA_PUBLIC_KEY` 可用 `bash deploy/gen-rsa.sh` 生成（本机 dev 调试也可不配，见第 4 步） | 内部签名密钥为空时服务启动失败；RSA 密钥用于登录密码加解密，必须成对 |
+
+> Nacos 地址填 OpenAPI/注册端口（通常是 `8848`；Nacos 3.x 控制台是另一个端口）。项目默认栈使用 Nacos 3.0.3，已有 Nacos 需与 Spring Cloud Alibaba 客户端版本兼容。
+
+### 2. 初始化数据库（只做一次）
+
+用 `deploy/InitDb.java` 连已有 MySQL，建库并按固定顺序导入 3 个必选脚本（`--with-demo` / `--with-ai` 追加可选模块）：
+
+```bash
+cd jffast-cloud
+export MYSQL_HOST=10.0.0.10  MYSQL_PORT=3306  MYSQL_DB=jffast_cloud  MYSQL_USER=jffast  MYSQL_PASSWORD='<MySQL 口令>'
+java deploy/InitDb.java
+```
+
+`InitDb.java` 读 `MYSQL_*` 环境变量，也支持 `--host --port --user --password --db` 参数；库已有表时会拒绝重复导入（要重来先手动删库或换 `--db`）。驱动查找、手工 `mysql` 导入清单见 [README「数据库初始化」](../README.md#数据库初始化不经-docker-自动播种时)。
+
+### 3. 导出环境变量
+
+下面所有变量在**每个要启动的服务所在终端**里都需生效（可以在同一个终端启动，也可以写成不入库的本地 `.env` 文件加载）；`REDIS_DATABASE`、签名密钥、Gateway 与 System 必须完全一致：
+
+```bash
+export NACOS_ADDR=10.0.0.11:8848  NACOS_NAMESPACE='<专用 namespace ID>'  NACOS_USERNAME=nacos  NACOS_PASSWORD='<Nacos 口令>'
+export MYSQL_HOST=10.0.0.10  MYSQL_PORT=3306  MYSQL_DB=jffast_cloud  MYSQL_USER=jffast  MYSQL_PASSWORD='<MySQL 口令>'
+export REDIS_HOST=10.0.0.12  REDIS_PORT=6379  REDIS_DATABASE=7  REDIS_PASSWORD='<Redis 口令，无口令留空>'
+
+export JFFAST_INTERNAL_SIGN_SECRET='<随机串 1>'
+export JFFAST_FILE_SIGN_SECRET='<随机串 2>'
+export RSA_PRIVATE_KEY='<RSA 私钥>'  RSA_PUBLIC_KEY='<对应公钥>'
+export JFFAST_INIT_PASSWORD='<admin 初始口令，可选，默认 A@123456>'
+```
+
+PowerShell 用 `$env:变量名='值'` 逐项设置，例如：
+
+```powershell
+$env:NACOS_ADDR='10.0.0.11:8848'; $env:NACOS_NAMESPACE='<专用 namespace ID>'; $env:NACOS_USERNAME='nacos'; $env:NACOS_PASSWORD='<Nacos 口令>'
+$env:MYSQL_HOST='10.0.0.10'; $env:MYSQL_PORT='3306'; $env:MYSQL_DB='jffast_cloud'; $env:MYSQL_USER='jffast'; $env:MYSQL_PASSWORD='<MySQL 口令>'
+$env:REDIS_HOST='10.0.0.12'; $env:REDIS_PORT='6379'; $env:REDIS_DATABASE='7'; $env:REDIS_PASSWORD='<Redis 口令，无口令留空>'
+$env:JFFAST_INTERNAL_SIGN_SECRET='<随机串 1>'; $env:JFFAST_FILE_SIGN_SECRET='<随机串 2>'
+$env:RSA_PRIVATE_KEY='<RSA 私钥>'; $env:RSA_PUBLIC_KEY='<对应公钥>'
+```
+
+> 登录公钥由 System 下发：只在本机 dev 调试且不想先生成 RSA 密钥时，可改为给 System 加 `-Dspring-boot.run.profiles=dev`（或导出 `SPRING_PROFILES_ACTIVE=dev`），启动时会自动生成一次性密钥对并经 `GET /api/sys/rsaPublicKey` 下发；**生产环境 / 多实例部署必须成对配置 `RSA_PRIVATE_KEY` / `RSA_PUBLIC_KEY`**，非 `dev/test` 缺失时 System 直接启动失败。
+
+### 4. 启动服务
+
+```bash
+cd jffast-cloud
+mvn clean install -DskipTests       # 首次先把 jffast-base 装进本地仓库
+
+# 终端 1：先起 System（环境变量已导出）
+cd jffast-cloud-biz/jffast-cloud-system && mvn spring-boot:run
+
+# 终端 2：同样导出环境变量后起 Gateway
+cd jffast-cloud-gateway && mvn spring-boot:run
+```
+
+- 也可以在 IDE 里跑对应主类：把第 3 步变量填进 Run Configuration 的 Environment variables；或 `mvn clean package -DskipTests` 后 `java -jar .../target/*.jar`。
+- 只在本机 dev 调试、未配 RSA 密钥时，System 改用 `mvn spring-boot:run -Dspring-boot.run.profiles=dev`；Gateway 不需要 RSA。
+- 默认端口：System `7201`（直连健康 <http://127.0.0.1:7201/actuator/health>），Gateway `8080`（健康 <http://localhost:8080/actuator/health>、登录公钥 <http://localhost:8080/api/sys/rsaPublicKey>）。本机端口被占用时给对应服务加 `--server.port=<端口>`（`mvn spring-boot:run -Dspring-boot.run.arguments=--server.port=7211`），前端 `VITE_PROXY_TARGET` 跟着改。
+- 可选 Flow 服务：用同一组环境变量进入 `jffast-cloud-biz/jffast-cloud-flow` 启动，默认端口 `7203`；不启动时 `/api/flow/**` 返回 503，不影响登录与系统管理。
+- 前端与验证同方式 A：在 `jffast-ui` 的 `.env.cloud` 里把 `VITE_PROXY_TARGET` 指向你的 Gateway（默认 `http://localhost:8080`），`npx vite --mode cloud --port 7211`；然后访问 `http://localhost:7211`，账号 `admin` / `JFFAST_INIT_PASSWORD`（默认 `A@123456`）。
 
 ---
 
@@ -188,6 +266,8 @@ Get-Content docker/.env | Where-Object { $_ -match '^\s*[^#\s=]+=' } | ForEach-O
 }
 ```
 
+方式 C 接入已有中间件时没有 `docker/.env`，按方式 C 第 3 步用 `$env:变量名='值'` 逐项设置（注意每个新开的 PowerShell 终端都要重新设置）。
+
 创建 `.env.cloud`（先回到 `jffast-cloud` 仓库根，且 `../jffast-ui` 已 clone 并执行过 `npm ci`）：
 
 ```powershell
@@ -210,9 +290,9 @@ VITE_PROXY_TARGET=http://localhost:8080
 3. **登录失败 / 提示解密错误**
    确认网关、System 健康且 `GET /api/sys/rsaPublicKey` 有返回；确认 `RSA_PRIVATE_KEY` / `RSA_PUBLIC_KEY` 成对，前端镜像或 `.env.cloud` 对应的 `VITE_RSA_PUBLIC_KEY` 是同一对公钥；`admin` 口令以 `JFFAST_INIT_PASSWORD`（默认 `A@123456`）为准。
 4. **登录 200，但业务接口一律 401**
-   网关与 System 的 Redis 不是同一个 / 口令不一致，或 `sa-token.token-name`、Redis `database` 不一致。检查 `docker/.env` 的 `REDIS_PASSWORD` 是否被 `set -a; . docker/.env; set +a` 导出到本地进程。
+   网关与 System 的 Redis 不是同一个 / 口令不一致，或 `sa-token.token-name`、Redis `database` 不一致。检查 `docker/.env` 的 `REDIS_PASSWORD` 是否被 `set -a; . docker/.env; set +a` 导出到本地进程；方式 C 接入已有中间件时确认 Gateway、System 的 `REDIS_HOST` / `REDIS_PORT` / `REDIS_PASSWORD` / `REDIS_DATABASE` 完全一致，且该 database 没和其他项目撞库（见下方第 10 条）。
 5. **`Table 'jffast.xxx' doesn't exist` 或菜单为空**
-   数据库没有播种或播种不全。Docker 路径：确认 `docker compose up` 时数据卷为空（旧卷不会重跑 initdb，`docker compose down -v` 后重来）；本地路径：按 README「数据库初始化」跑 `java deploy/InitDb.java`。Flowable 表必须在首次启动前导入。
+   数据库没有播种或播种不全。Docker 路径：确认 `docker compose up` 时数据卷为空（旧卷不会重跑 initdb，`docker compose down -v` 后重来）；本地路径：按 README「数据库初始化」跑 `java deploy/InitDb.java`（方式 C 带上 `MYSQL_*` 环境变量或 `--host/--port/--user/--password/--db` 参数）。Flowable 表必须在首次启动前导入。
 6. **端口被占用（3306 / 6379 / 8848 / 8849 / 7201 / 7203 / 8858 / 8080 / 8888 / 7205 / 7211）**
    停掉本机占用进程，或改 `docker/.env` 中的端口映射变量（`WEB_HOST_PORT` 等）与 compose 端口。前端 dev 端口必须避开 `7201`（System Service 直连端口）。
 7. **镜像构建报 `COPY ... target/*.jar` 源不存在**
@@ -221,6 +301,11 @@ VITE_PROXY_TARGET=http://localhost:8080
    `cd docker && docker compose down -v` 会同时删除 MySQL/Nacos/Redis 数据卷，再 `docker compose up -d --build --wait` 会重新播种。
 9. **前端页面能打开但接口 404 / 通知不推送**
    确认 `.env.cloud` 中 `VITE_API_URL=/api`、`VITE_PROXY_TARGET=http://localhost:8080`，并以 `npx vite --mode cloud --port 7211` 启动（不要用默认 development 模式，否则代理仍指向单体的 `/jffast-api` → 7200；也不要占用 7201，那是 System 直连端口）。生产 nginx 反代 `/api` 时需转发 `Upgrade` / `Host` 头。
+10. **接入已有中间件（方式 C）启动报错：服务注册到别处、刚登录就掉线、或内部调用 401/403**
+    - 服务注册/配置串到别的项目：确认所有服务的 `NACOS_ADDR` 是同一套 Nacos，并设置同一个专用 `NACOS_NAMESPACE`（填 namespace **ID** 而不是显示名）；已有 Nacos 开启鉴权时还要配上 `NACOS_USERNAME` / `NACOS_PASSWORD`。
+    - 刚登录就掉线 / 登录后 401：Gateway 与 System 的 `REDIS_HOST` / `REDIS_PORT` / `REDIS_PASSWORD` / `REDIS_DATABASE` 要一致，且 `REDIS_DATABASE` 选一个没被其他项目占用的序号。
+    - 网关到下游 401/403 或 Feign 调用失败：确认 Gateway 与 System（以及 Flow 等）的 `JFFAST_INTERNAL_SIGN_SECRET` 是同一个非空值；文件验签/多实例还要保证 `JFFAST_FILE_SIGN_SECRET` 一致。
+    - Nacos 连接超时 / 鉴权失败：`NACOS_ADDR` 填 Nacos 注册/OpenAPI 端口（通常 `8848`），不是控制台端口；确认本机能访问该地址。
 
 ---
 
