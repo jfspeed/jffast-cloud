@@ -131,7 +131,7 @@ cd jffast-cloud-gateway && mvn spring-boot:run
 | **Redis** | 选一个**未被其他项目占用**的 `REDIS_DATABASE` 序号（默认是 `7`，先和中间件管理员确认没被占用）；有口令就记下 `REDIS_PASSWORD`，无口令则留空 | Sa-Token 会话和缓存按 database 分库，两个项目共用同库会互相覆盖会话（表现为刚登录就掉线） |
 | **密钥** | 生成 `JFFAST_INTERNAL_SIGN_SECRET`、`JFFAST_FILE_SIGN_SECRET`（如 `openssl rand -hex 32`，两个值不同）；`RSA_PRIVATE_KEY` / `RSA_PUBLIC_KEY` 可用 `bash deploy/gen-rsa.sh` 生成（本机 dev 调试也可不配，见第 4 步） | 内部签名密钥为空时服务启动失败；RSA 密钥用于登录密码加解密，必须成对 |
 
-> Nacos 地址填 OpenAPI/注册端口（通常是 `8848`；Nacos 3.x 控制台是另一个端口）。项目默认栈使用 Nacos 3.0.3，已有 Nacos 需与 Spring Cloud Alibaba 客户端版本兼容。
+> Nacos 地址填 OpenAPI/注册端口（通常是 `8848`；Nacos 3.x 控制台是另一个端口）。项目默认栈使用 Nacos 3.0.3，已实测 Nacos 2.5.4（standalone）也能正常注册与路由；使用其他版本时请确保与 Spring Cloud Alibaba 客户端兼容。
 
 ### 2. 初始化数据库（只做一次）
 
