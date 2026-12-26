@@ -121,7 +121,8 @@
 
 - JDK 21+、Maven 3.9+
 - Docker + Docker Compose v2（`docker compose version` 可用）
-- 可选：Node.js 22+（运行 `jffast-ui` 前端时需要）
+- 部署脚本需要 `bash` 与 `openssl`（Windows 用 WSL / Git Bash；PowerShell 写法见 [docs/quickstart.md](docs/quickstart.md)）
+- 可选：Node.js 22.22.1+（推荐 24 LTS；运行 `jffast-ui` 前端时需要，见其 `package.json` 的 `engines`）
 
 ### 1. 生成部署环境变量（一次）
 
@@ -164,7 +165,8 @@ docker compose up -d --build --wait    # 等到所有容器 healthy 才返回
 前端不感知后端是单体还是微服务，只认 `VITE_API_URL` / `VITE_PROXY_TARGET`，**不改一行前端代码**：
 
 ```bash
-# 与 jffast-cloud 并列 clone jffast-ui
+# 先回到 jffast-cloud 仓库根（如果刚执行过上一步的 cd docker，先 cd ..）
+# 与 jffast-cloud 并列 clone jffast-ui（不要放到 jffast-cloud 仓库内部）
 git clone https://github.com/jfspeed/jffast-ui.git ../jffast-ui
 cd ../jffast-ui && npm ci
 
@@ -174,10 +176,11 @@ VITE_API_URL=/api
 VITE_PROXY_TARGET=http://localhost:8080
 EOF
 
-npx vite --mode cloud
+# 7201 是 Docker 栈里 System Service 的宿主直连端口，dev 显式换用 7211
+npx vite --mode cloud --port 7211
 ```
 
-打开 <http://localhost:7201>，账号 `admin` / `A@123456`。
+打开 <http://localhost:7211>，账号 `admin` / `A@123456`。
 
 dev 代理由 `jffast-ui/vite.config.ts` 按这两个变量自动生成（`ws: true`，站内通知 WebSocket 走 `/api/ws`）；`/api/sys/file/view/{id}` 等文件直显路径也经同一条 `/api` 代理转发，无需额外 `/upload` 规则。
 生产部署用 nginx 把 `/api` 反代到网关 8080（保留 `Upgrade` / `Host` 头），或使用下方「Docker 部署 → 前端栈」。
@@ -453,7 +456,7 @@ jffast-cloud/
 6. 在 Gateway `application.yml` 加路由规则（并同步白名单与限流资源名）
 7. 启用虚拟线程：`spring.threads.virtual.enabled=true`
 8. 配置 Nacos 共享配置：用 `spring.config.import: optional:nacos:jffast-common.yml?group=DEFAULT_GROUP` 引入 `jffast-common.yml`；同时确认本服务的 `spring.data.redis.database` 与其它服务一致（否则会话不通，表现为「登录 200 但业务接口恒 401」）
-9. 在 `jffast-cloud-biz/{模块}` 补 `Dockerfile` 与 compose 服务段（可参考 `flow-service` 的 profile 方式）
+9. 在 `docker/` 下新增 `{name}-service.Dockerfile`（只 `COPY` 模块 `target/*.jar`，参考 `docker/flow-service.Dockerfile`），并在 `docker/docker-compose.yml` 补服务段（可参考 `flow-service` 的 profile 方式）
 
 ---
 
