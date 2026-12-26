@@ -62,7 +62,7 @@ bash .github/scripts/smoke-test.sh
 | 网关 | <http://localhost:8080> |
 | System（仅本机直连） | <http://127.0.0.1:7201/actuator/health> |
 | Nacos 控制台（3.x 控制台端口映射） | <http://localhost:8849> |
-| 默认账号 | `admin` / `A@123456`（`JFFAST_INIT_PASSWORD` 可覆盖，首次部署请修改） |
+| 默认账号 | `admin` / `test1234`（`JFFAST_INIT_PASSWORD` 可覆盖，首次部署请修改） |
 
 ### 4. 启动前端（`jffast-ui` 接网关）
 
@@ -78,7 +78,7 @@ EOF
 npx vite --mode cloud --port 7211
 ```
 
-打开 <http://localhost:7211>，用 `admin` / `A@123456` 登录。菜单、权限与 Base 单体一致；`jffast-ui/vite.config.ts` 会按 `.env.cloud` 自动生成 `/api` 代理（`ws: true`，站内通知和 `/api/sys/file/view/{id}` 都走这条规则）。
+打开 <http://localhost:7211>，用 `admin` / `test1234` 登录。菜单、权限与 Base 单体一致；`jffast-ui/vite.config.ts` 会按 `.env.cloud` 自动生成 `/api` 代理（`ws: true`，站内通知和 `/api/sys/file/view/{id}` 都走这条规则）。
 
 > `jffast-ui` 默认 dev 端口是 `7201`（`strictPort: true`），会与 Docker 栈里 System Service 的宿主直连端口 `127.0.0.1:7201` 撞车，所以 cloud 下显式用 `--port 7211`。
 > 需要 Docker 托管前端（`http://localhost:7205`）时见 README「前端栈（可选）」。
@@ -157,7 +157,7 @@ export REDIS_HOST=10.0.0.12  REDIS_PORT=6379  REDIS_DATABASE=7  REDIS_PASSWORD='
 export JFFAST_INTERNAL_SIGN_SECRET='<随机串 1>'
 export JFFAST_FILE_SIGN_SECRET='<随机串 2>'
 export RSA_PRIVATE_KEY='<RSA 私钥>'  RSA_PUBLIC_KEY='<对应公钥>'
-export JFFAST_INIT_PASSWORD='<admin 初始口令，可选，默认 A@123456>'
+export JFFAST_INIT_PASSWORD='<admin 初始口令，可选，默认 test1234>'
 ```
 
 PowerShell 用 `$env:变量名='值'` 逐项设置，例如：
@@ -189,7 +189,7 @@ cd jffast-cloud-gateway && mvn spring-boot:run
 - 只在本机 dev 调试、未配 RSA 密钥时，System 改用 `mvn spring-boot:run -Dspring-boot.run.profiles=dev`；Gateway 不需要 RSA。
 - 默认端口：System `7201`（直连健康 <http://127.0.0.1:7201/actuator/health>），Gateway `8080`（健康 <http://localhost:8080/actuator/health>、登录公钥 <http://localhost:8080/api/sys/rsaPublicKey>）。本机端口被占用时给对应服务加 `--server.port=<端口>`（`mvn spring-boot:run -Dspring-boot.run.arguments=--server.port=7211`），前端 `VITE_PROXY_TARGET` 跟着改。
 - 可选 Flow 服务：用同一组环境变量进入 `jffast-cloud-biz/jffast-cloud-flow` 启动，默认端口 `7203`；不启动时 `/api/flow/**` 返回 503，不影响登录与系统管理。
-- 前端与验证同方式 A：在 `jffast-ui` 的 `.env.cloud` 里把 `VITE_PROXY_TARGET` 指向你的 Gateway（默认 `http://localhost:8080`），`npx vite --mode cloud --port 7211`；然后访问 `http://localhost:7211`，账号 `admin` / `JFFAST_INIT_PASSWORD`（默认 `A@123456`）。
+- 前端与验证同方式 A：在 `jffast-ui` 的 `.env.cloud` 里把 `VITE_PROXY_TARGET` 指向你的 Gateway（默认 `http://localhost:8080`），`npx vite --mode cloud --port 7211`；然后访问 `http://localhost:7211`，账号 `admin` / `JFFAST_INIT_PASSWORD`（默认 `test1234`）。
 
 ---
 
@@ -288,7 +288,7 @@ VITE_PROXY_TARGET=http://localhost:8080
 2. **Nacos 还没就绪 / Gateway 一直重启**
    Nacos 3.x 首次启动较慢（`start_period` 60s），`--wait` 会等到 healthy；查看日志 `docker compose logs -f nacos`。Nacos 控制台在 <http://localhost:8849>（8848 是 OpenAPI/注册端口）。
 3. **登录失败 / 提示解密错误**
-   确认网关、System 健康且 `GET /api/sys/rsaPublicKey` 有返回；确认 `RSA_PRIVATE_KEY` / `RSA_PUBLIC_KEY` 成对，前端镜像或 `.env.cloud` 对应的 `VITE_RSA_PUBLIC_KEY` 是同一对公钥；`admin` 口令以 `JFFAST_INIT_PASSWORD`（默认 `A@123456`）为准。
+   确认网关、System 健康且 `GET /api/sys/rsaPublicKey` 有返回；确认 `RSA_PRIVATE_KEY` / `RSA_PUBLIC_KEY` 成对，前端镜像或 `.env.cloud` 对应的 `VITE_RSA_PUBLIC_KEY` 是同一对公钥；`admin` 口令以 `JFFAST_INIT_PASSWORD`（默认 `test1234`）为准。
 4. **登录 200，但业务接口一律 401**
    网关与 System 的 Redis 不是同一个 / 口令不一致，或 `sa-token.token-name`、Redis `database` 不一致。检查 `docker/.env` 的 `REDIS_PASSWORD` 是否被 `set -a; . docker/.env; set +a` 导出到本地进程；方式 C 接入已有中间件时确认 Gateway、System 的 `REDIS_HOST` / `REDIS_PORT` / `REDIS_PASSWORD` / `REDIS_DATABASE` 完全一致，且该 database 没和其他项目撞库（见下方第 10 条）。
 5. **`Table 'jffast.xxx' doesn't exist` 或菜单为空**

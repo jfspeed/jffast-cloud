@@ -26,7 +26,7 @@
 ## 安全基线（部署检查）
 
 - 生产环境关闭接口文档：`jffast.swagger.enabled=false`
-- **管理员初始口令**：`deploy/init-env.sh` 生成的 `JFFAST_INIT_PASSWORD` 或默认值 `A@123456` 仅用于本地演示；上线前必须替换并在首次登录后改密
+- **管理员初始口令**：`deploy/init-env.sh` 生成的 `JFFAST_INIT_PASSWORD` 或默认值 `test1234` 仅用于本地演示；上线前必须替换并在首次登录后改密
 - **RSA 密钥对**：必须用 `bash deploy/gen-rsa.sh` 或 `bash deploy/init-env.sh` 生成自己的密钥对并写入 `docker/.env`；禁止使用仓库示例值。更换密钥后重启 `system-service` 与 `gateway`，前端需同步新的 `VITE_RSA_PUBLIC_KEY`
 - **内部签名密钥**：`JFFAST_INTERNAL_SIGN_SECRET`（以及可选的 `JFFAST_INTERNAL_SIGN_SECRET_PREVIOUS`）决定网关内部调用签名，泄露即可能伪造内部请求；多服务/多实例必须一致，轮换时用 `_PREVIOUS` 平滑过渡
 - **Nacos**：默认关闭鉴权（`NACOS_AUTH_ENABLE` 默认 `false`、`NACOS_AUTH_TOKEN` 默认空）。生产启用鉴权时需为 Nacos 与服务端同时配置 `NACOS_AUTH_TOKEN`、为控制台创建管理员账号，Nacos 不得暴露到公网；控制台端口 8849 只绑回环

@@ -100,7 +100,7 @@ jffast:
   system:
     # 初始密码（DataInitializer 初始化 admin / 重置密码写入值 / 新密码禁用比对基准）。
     # 生产环境务必用 JFFAST_INIT_PASSWORD 覆盖；不覆盖则沿用下方开箱即用的示例密码。
-    init-password: ${JFFAST_INIT_PASSWORD:A@123456}
+    init-password: ${JFFAST_INIT_PASSWORD:test1234}
     notification:
       enabled: ${JFFAST_NOTIFICATION_ENABLED:true}
   flow:

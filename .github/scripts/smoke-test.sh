@@ -4,7 +4,7 @@
 #
 # 前置：docker compose up -d --build --wait 成功（Nacos + MySQL + Redis + Gateway + System 全部 healthy）。
 # 用法：bash .github/scripts/smoke-test.sh
-# 可用环境变量：GATEWAY_URL（默认 http://127.0.0.1:8080）、JFFAST_INIT_PASSWORD（默认 A@123456）
+# 可用环境变量：GATEWAY_URL（默认 http://127.0.0.1:8080）、JFFAST_INIT_PASSWORD（默认 test1234）
 #
 # 校验项：
 #   1. 网关 /actuator/health
@@ -18,7 +18,7 @@
 set -euo pipefail
 
 BASE="${GATEWAY_URL:-http://127.0.0.1:8080}"
-PASSWORD="${JFFAST_INIT_PASSWORD:-A@123456}"
+PASSWORD="${JFFAST_INIT_PASSWORD:-test1234}"
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 

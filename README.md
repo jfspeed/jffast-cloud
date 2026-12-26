@@ -156,7 +156,7 @@ docker compose up -d --build --wait    # 等到所有容器 healthy 才返回
 | Gateway 健康 | <http://localhost:8080/actuator/health> |
 | System 路由（经网关） | <http://localhost:8080/api/sys/rsaPublicKey>（登录公钥，匿名可达，可证明网关 → System 链路通；`/api/sys/actuator/**` 不在网关匿名白名单，会返回 401） |
 | Nacos 控制台 | <http://localhost:8849>（Nacos 3.x 控制台端口 8080 映射到宿主 8849） |
-| 默认账号 | `admin` / `A@123456`（`JFFAST_INIT_PASSWORD` 可覆盖，首次部署请修改） |
+| 默认账号 | `admin` / `test1234`（`JFFAST_INIT_PASSWORD` 可覆盖，首次部署请修改） |
 
 > 路径约定：网关前缀 = 下游路径第一段，`StripPrefix=1` 去掉 `/api` 后直接命中下游控制器（`/api/sys/**` → `/sys/**`、`/api/flow/**` → `/flow/**`、`/api/demo/**` → `/demo/**`、`/api/social/**` → `/social/**`、`/api/ws/**` → WebSocket）。各微服务**不要**设置 `server.servlet.context-path`。
 
@@ -180,7 +180,7 @@ EOF
 npx vite --mode cloud --port 7211
 ```
 
-打开 <http://localhost:7211>，账号 `admin` / `A@123456`。
+打开 <http://localhost:7211>，账号 `admin` / `test1234`。
 
 dev 代理由 `jffast-ui/vite.config.ts` 按这两个变量自动生成（`ws: true`，站内通知 WebSocket 走 `/api/ws`）；`/api/sys/file/view/{id}` 等文件直显路径也经同一条 `/api` 代理转发，无需额外 `/upload` 规则。
 生产部署用 nginx 把 `/api` 反代到网关 8080（保留 `Upgrade` / `Host` 头），或使用下方「Docker 部署 → 前端栈」。
