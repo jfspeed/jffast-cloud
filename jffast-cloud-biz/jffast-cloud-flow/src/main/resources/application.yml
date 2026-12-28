@@ -85,6 +85,17 @@ jffast:
     enabled: true
   mybatis:
     enabled: true
+    # 多租户基线：与 Base 保持一致，默认开启；sys_tenant 等全局表通过 ignore-tables 放行。
+    tenant:
+      enabled: ${JFFAST_TENANT_ENABLED:true}
+      ignore-tables:
+        - sys_menu
+        - sys_safe
+        - sys_role_menu
+        - sys_tenant
+        - sys_notification_template_group
+        - demo_example
+        - demo_leave_application
   log:
     enabled: true
   cloud:
